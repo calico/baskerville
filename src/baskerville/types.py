@@ -17,11 +17,14 @@ class ModelOutput:
             None if model has no gene head.
         mpra: MPRA head predictions with shape (B, num_targets, 1). Set only by a
             forward pass with task="mpra".
+        mpra_logprobs: MPRA bin log-probabilities (B, bins), when the MPRA head
+            predicts a bin distribution (training loss only).
     """
 
     coverage: Optional[torch.Tensor] = None
     gene: Optional[torch.Tensor] = None
     mpra: Optional[torch.Tensor] = None
+    mpra_logprobs: Optional[torch.Tensor] = None
 
     @property
     def has_coverage(self) -> bool:

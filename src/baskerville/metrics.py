@@ -408,15 +408,68 @@ class PoissonLoss(_Loss):
         return weighted_reduce(loss, target_weights, self.reduction)
 
 
+def singleton_mask(y):
+    """MPRA labels that are integers: expression from very few reads (LegNet's singletons)."""
+    y = y.float()
+    return torch.isclose(y, torch.round(y))
+
+
 class MSELoss(_Loss):
     """Mean squared error, with optional per-track loss weights.
 
     Matches torch.nn.MSELoss when unweighted.
+
+    Args:
+        singleton_weight: loss weight of examples whose label is an integer (MPRA
+            singletons); 1 keeps the plain mean.
     """
+
+    def __init__(self, singleton_weight: float = 1, reduction: str = "mean"):
+        super().__init__(reduction=reduction)
+        self.singleton_weight = singleton_weight
 
     def forward(self, y_pred, y_true, target_weights=None):
         loss = nn.functional.mse_loss(y_pred, y_true, reduction="none")
-        return weighted_reduce(loss, target_weights, self.reduction)
+        if self.singleton_weight == 1:
+            return weighted_reduce(loss, target_weights, self.reduction)
+        w = torch.where(singleton_mask(y_true), self.singleton_weight, 1.0)
+        return (loss * w).sum() / (w.sum() * loss[0].numel())
+
+
+class BinKLLoss(_Loss):
+    """KL divergence between a soft label and the predicted bin distribution (LegNet).
+
+    The soft label is a Gaussian centred at label + 0.5 with s.d. soft_label_sd,
+    integrated over bins 0..B-1 (edges 1..B-1, open at both ends). Integer labels
+    (singletons) can get their own s.d. and loss weight.
+    Takes the bin log-probabilities (N, B) and the labels (N, 1, 1).
+    """
+
+    uses_logprobs = True
+
+    def __init__(
+        self,
+        soft_label_sd: float = 0.5,
+        singleton_soft_label_sd: float | None = None,
+        singleton_weight: float = 1,
+        reduction: str = "mean",
+    ):
+        super().__init__(reduction=reduction)
+        self.sd = soft_label_sd
+        self.singleton_sd = singleton_soft_label_sd or soft_label_sd
+        self.singleton_weight = singleton_weight
+
+    def forward(self, logprobs, y_true, target_weights=None):
+        y = y_true.float().reshape(-1, 1)
+        singleton = singleton_mask(y)
+        sd = torch.where(singleton, self.singleton_sd, self.sd)
+        edges = torch.arange(1, logprobs.shape[1], device=y.device, dtype=torch.float32)
+        cdf = torch.distributions.Normal(y + 0.5, sd).cdf(edges)
+        ones, zeros = torch.ones_like(y), torch.zeros_like(y)
+        target = torch.diff(torch.cat([zeros, cdf, ones], dim=1), dim=1)
+        kl = (target * (torch.log(target.clamp_min(1e-12)) - logprobs.float())).sum(dim=1)
+        w = torch.where(singleton[:, 0], self.singleton_weight, 1.0)
+        return (kl * w).sum() / w.sum()
 
 
 class PoissonMultinomialLoss(_Loss):

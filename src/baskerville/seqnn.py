@@ -1080,7 +1080,10 @@ class SeqNNMod(nn.Module):
 
             # MPRA branch: stop the trunk here and run only the MPRA head
             if task == "mpra" and bi == self.mpra_attach_after:
-                return ModelOutput(mpra=self.mpra_head(x))
+                out = self.mpra_head(x)
+                if isinstance(out, tuple):  # bin head: (expected bin, log-probabilities)
+                    return ModelOutput(mpra=out[0], mpra_logprobs=out[1])
+                return ModelOutput(mpra=out)
 
         # Process heads for each species
         coverage_preds = []

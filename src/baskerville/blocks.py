@@ -501,6 +501,10 @@ class FinalMPRA(nn.Module):
         act_func (str): Name of the activation function.
         norm_type (str): Type of normalization.
         output_act (str): Output activation passed to Final.
+        dropout (float): Dropout after each conv block.
+        bins (int): If > 0, predict a distribution over expression bins 0..bins-1
+            (LegNet): Final outputs bins logits, the prediction is the expected bin,
+            and forward returns (prediction, log-probabilities).
     """
 
     def __init__(
@@ -512,8 +516,16 @@ class FinalMPRA(nn.Module):
         act_func="gelu",
         norm_type="batch",
         output_act="linear",
+        dropout=0,
+        bins=0,
     ):
         super().__init__()
+        if bins and num_targets != 1:
+            raise ValueError("FinalMPRA bins mode needs num_targets = 1.")
+        self.bins = bins
+        if bins:
+            self.register_buffer("bin_values", torch.arange(bins, dtype=torch.float32))
+        self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
         self.convs = nn.ModuleList()
         channels = in_channels
         for out_channels in conv_channels:
@@ -530,10 +542,10 @@ class FinalMPRA(nn.Module):
         self.pool = nn.AdaptiveAvgPool1d(1)
         self.final = Final(
             in_channels=channels,
-            num_targets=num_targets,
+            num_targets=bins or num_targets,
             act_func=act_func,
             norm_type=norm_type,
-            output_act=output_act,
+            output_act="linear" if bins else output_act,
         )
 
     def forward(self, x):
@@ -542,11 +554,17 @@ class FinalMPRA(nn.Module):
             x : Input tensor of shape (N, C, L)
 
         Returns:
-            Output tensor of shape (N, num_targets, 1)
+            Output tensor of shape (N, num_targets, 1); in bins mode, a tuple of the
+            expected bin (N, 1, 1) and the log-probabilities over bins (N, bins).
         """
         for conv in self.convs:
-            x = conv(x)
-        return self.final(self.pool(x))
+            x = self.dropout(conv(x))
+        x = self.final(self.pool(x))
+        if not self.bins:
+            return x
+        logprobs = torch.log_softmax(x.squeeze(-1).float(), dim=1)
+        expected = (logprobs.exp() * self.bin_values).sum(dim=1, keepdim=True)
+        return expected.unsqueeze(-1), logprobs
 
 
 class FinalBorzoi(nn.Module):

@@ -412,3 +412,76 @@ def make_params_dict():
     params = copy.deepcopy(BASE_PARAMS)
     params["mpra_head"] = dict(MPRA_HEAD)
     return params
+
+
+# --- bin head, soft-label KL loss, singleton weights, schedule-free eval prep ---
+
+
+def test_bin_head_outputs_expected_bin():
+    model = make_model(bins=18)
+    out = model.model(one_hot(4, MPRA_LEN), task="mpra")
+    assert out.mpra.shape == (4, 1, 1) and out.mpra_logprobs.shape == (4, 18)
+    probs = out.mpra_logprobs.exp()
+    assert torch.allclose(probs.sum(1), torch.ones(4), atol=1e-5)
+    assert torch.allclose(
+        out.mpra[:, 0, 0], (probs * torch.arange(18)).sum(1), atol=1e-5
+    )
+    # the RC ensemble still averages the scalar prediction
+    model.ensemble_rc = True
+    assert model(one_hot(4, MPRA_LEN), task="mpra").mpra.shape == (4, 1, 1)
+
+
+def test_bin_kl_loss():
+    from baskerville.metrics import BinKLLoss
+
+    loss_fn = BinKLLoss(soft_label_sd=0.5)
+    y = torch.tensor([3.0, 10.4, 16.9]).reshape(-1, 1, 1)
+    # soft labels sum to one and peak in the label's bin
+    uniform = torch.full((3, 18), 1 / 18).log()
+    assert loss_fn(uniform, y) > 0
+    edges = torch.arange(1, 18, dtype=torch.float32)
+    cdf = torch.distributions.Normal(y.reshape(-1, 1) + 0.5, 0.5).cdf(edges)
+    target = torch.diff(torch.cat([torch.zeros(3, 1), cdf, torch.ones(3, 1)], 1), dim=1)
+    assert torch.allclose(target.sum(1), torch.ones(3))
+    assert target.argmax(1).tolist() == [3, 10, 17]  # label + 0.5 shift (LegNet)
+    assert loss_fn(target.clamp_min(1e-12).log(), y) < 1e-4
+
+
+def test_singleton_weights():
+    from baskerville.metrics import BinKLLoss, MSELoss
+
+    y = torch.tensor([3.0, 10.4]).reshape(-1, 1, 1)
+    pred = torch.tensor([4.0, 10.4]).reshape(-1, 1, 1)
+    assert torch.isclose(MSELoss()(pred, y), torch.tensor(0.5))
+    # singleton (integer label 3.0) weighted 0.3: 0.3 * 1 / (0.3 + 1)
+    assert torch.isclose(
+        MSELoss(singleton_weight=0.3)(pred, y), torch.tensor(0.3 / 1.3)
+    )
+    uniform = torch.full((2, 18), 1 / 18).log()
+    plain, down = BinKLLoss()(uniform, y), BinKLLoss(singleton_weight=0.0)(uniform, y)
+    assert not torch.isclose(plain, down)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {
+            "losses": ["kl_bins", "poisson_mn"],
+            "soft_label_sd": 0.5,
+            "singleton_soft_label_sd": 1.0,
+        },
+        {"schedule": "free", "eval_prep_batches": 2},
+    ],
+)
+def test_joint_training_variants(tmp_path, mpra_tvt_dir, data_me_dir, overrides):
+    params = joint_params(**overrides)
+    if overrides.get("losses", [None])[0] == "kl_bins":
+        params["model"]["mpra_head"]["bins"] = 18
+    out_dir, params_file = run_joint(tmp_path, params, mpra_tvt_dir, data_me_dir)
+    log = [line.strip() for line in open(out_dir / "log.txt")]
+    for di in (0, 1):
+        for line in [line for line in log if line.startswith(f"Data {di}")]:
+            stats = epoch_stats(line)
+            assert np.isfinite(stats["train_loss"]) and np.isfinite(stats["valid_loss"])
+    model = SeqNN(json.load(open(params_file))["model"])
+    model.restore(str(out_dir / "model_best.pth"), strict=True)

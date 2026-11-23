@@ -215,6 +215,12 @@ class Trainer:
         losses = [label.lower() for label in self._per_dataset("losses", self.loss)]
         if "mlm" in losses and set(losses) != {"mlm"}:
             raise ValueError("The mlm loss cannot be combined with other losses.")
+        # MPRA label options for the mse / kl_bins losses (defaults: off)
+        mpra_options = {
+            k: self.params[k]
+            for k in ("singleton_weight", "soft_label_sd", "singleton_soft_label_sd")
+            if k in self.params
+        }
         if not self.is_mlm:
             # one loss function per distinct label, shared by the datasets using it
             loss_fn_by_label = {
@@ -224,6 +230,7 @@ class Trainer:
                     self.total_weight,
                     self.weight_range,
                     self.weight_exp,
+                    mpra_options,
                 )
                 for label in dict.fromkeys(losses)
             }
@@ -388,6 +395,37 @@ class Trainer:
             )
         return values
 
+    def _eval_prep_joint(self):
+        """Recompute BatchNorm running stats at the eval-point weights (joint training).
+
+        The stats are reset and accumulated as a cumulative average (momentum None)
+        over training batches in loader order, until every dataset has contributed
+        eval_prep_batches batches. A shared BatchNorm thus sees the training mix of
+        datasets, and per-dataset BatchNorm groups each get eval_prep_batches batches.
+        """
+        bn_layers = [
+            m
+            for m in self.model_eval.modules()
+            if isinstance(m, torch.nn.modules.batchnorm._BatchNorm)
+        ]
+        momenta = [m.momentum for m in bn_layers]
+        for m in bn_layers:
+            m.reset_running_stats()
+            m.momentum = None
+        seen = [0] * self.num_datasets
+        with torch.no_grad():
+            for di_tensor, batch_data in self.train_dataload:
+                di = di_tensor[0].item()
+                seen[di] += 1
+                x, _, _, gene_presence, gene_out_mask = self._unpack_batch(batch_data)
+                with torch.autocast(device_type=self.device, dtype=self.mix_dtype):
+                    self._forward(self.model_eval, di, x, gene_out_mask, gene_presence)
+                if min(seen) >= self.eval_prep_batches:
+                    break
+        for m, momentum in zip(bn_layers, momenta):
+            m.momentum = momentum
+        torch.cuda.empty_cache()
+
     def _check_joint_model(self):
         """Check that the model and data fit joint MPRA + genomic training."""
         if self.model.mpra_head is None:
@@ -424,7 +462,7 @@ class Trainer:
         norm_group = di if self.model_di is None else self.model_di
         if self.tasks[di] == "mpra":
             yh = model(x, di=norm_group, task="mpra")
-            return ModelOutput(coverage=yh.mpra)
+            return ModelOutput(coverage=yh.mpra, mpra_logprobs=yh.mpra_logprobs)
         return model(
             x,
             0,
@@ -457,7 +495,9 @@ class Trainer:
         loss = torch.tensor(0.0, device=self.device)
 
         if yh.has_coverage and y is not None:
-            cov_loss = self.loss_fns[di](yh.coverage, y, self.target_weights[di])
+            loss_fn = self.loss_fns[di]
+            pred = yh.mpra_logprobs if getattr(loss_fn, "uses_logprobs", False) else yh.coverage
+            cov_loss = loss_fn(pred, y, self.target_weights[di])
             loss = loss + cov_loss * species_weight
 
         if yh.has_gene and yg is not None:
@@ -508,6 +548,9 @@ class Trainer:
         self.optimizer.eval()
         # Only BatchNorm-style running stats go stale at the eval-point weights.
         if not self._has_running_stats:
+            return
+        if self.joint:
+            self._eval_prep_joint()
             return
         with torch.no_grad():
             evalprep_iter = iter(self.train_dataload)
@@ -1458,6 +1501,7 @@ def parse_loss(
     total_weight: float = 1,
     weight_range: float = 1,
     weight_exp: int = 1,
+    mpra_options: dict | None = None,
 ):
     """Parse loss function from label, strategy, and fitting method.
 
@@ -1478,7 +1522,10 @@ def parse_loss(
             total_weight=total_weight, weight_range=weight_range, weight_exp=weight_exp
         )
     elif loss_label == "mse":
-        loss_fn = metrics.MSELoss()
+        opts = mpra_options or {}
+        loss_fn = metrics.MSELoss(singleton_weight=opts.get("singleton_weight", 1))
+    elif loss_label == "kl_bins":
+        loss_fn = metrics.BinKLLoss(**(mpra_options or {}))
     else:
         raise ValueError(f"Loss function {loss_label} not recognized")
 
