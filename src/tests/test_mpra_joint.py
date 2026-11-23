@@ -1,10 +1,14 @@
 """Tests for the MPRA head and task="mpra" routing (joint MPRA + genomic models)."""
 
 import copy
+import json
 
+import numpy as np
 import pytest
 import torch
 
+from baskerville.dataset import MultiDataset, MultiSampler, SeqDataset
+from baskerville.scripts import hound_data_mpra
 from baskerville.seqnn import SeqNN
 
 GENOMIC_LEN = 1024
@@ -132,3 +136,90 @@ def test_trunk_only_restore_skips_mpra_head(tmp_path):
     dst.restore(str(path), trunk_only=True)
     for k, v in dst.model.mpra_head.state_dict().items():
         assert torch.equal(v, before[k])
+
+
+# --- data: per-dataset batch sizes, preloading, MPRA data builder ---
+
+
+def test_sampler_per_dataset_batch_sizes():
+    datasets = [list(range(100)), list(range(30))]
+    sampler = MultiSampler(MultiDataset(datasets), batch_size=[16, 4])
+    batches = list(sampler)
+    assert len(sampler) == len(batches) == 100 // 16 + 30 // 4
+    for batch in batches:
+        size = 16 if batch[0] < 100 else 4
+        assert len(batch) == size
+        assert all((i < 100) == (batch[0] < 100) for i in batch)
+
+
+def test_sampler_scalar_batch_size_unchanged():
+    datasets = [list(range(10)), list(range(5))]
+    scalar = MultiSampler(MultiDataset(datasets), batch_size=3, mode="test")
+    listed = MultiSampler(MultiDataset(datasets), batch_size=[3, 3], mode="test")
+    assert list(scalar) == list(listed)
+
+
+@pytest.fixture
+def mpra_data_dir(tmp_path):
+    """A small MPRA data directory built with hound_data_mpra."""
+    rng = np.random.default_rng(0)
+    insert = lambda: "".join(rng.choice(list("ACGT"), 80))  # noqa: E731
+    left, right = hound_data_mpra.LEFT_ADAPTER, "GGTTACGGCTGTT"
+    table = tmp_path / "mpra.txt"
+    with open(table, "w") as out:
+        for i in range(200):
+            out.write(f"{left}{insert()}{right}\t{rng.uniform(0, 17):.3f}\n")
+    data_dir = tmp_path / "mpra_data"
+    hound_data_mpra.main([str(table), str(data_dir), "--folds", "4"])
+    return table, data_dir
+
+
+def test_hound_data_mpra_outputs(mpra_data_dir):
+    table, data_dir = mpra_data_dir
+    stats = json.load(open(data_dir / "statistics.json"))
+    assert stats["seq_length"] == MPRA_LEN and stats["num_targets"] == 1
+    assert sum(stats[f"fold{i}_seqs"] for i in range(4)) == 200
+
+    # every stored sequence is the LegNet-style 150 bp construct of its input row
+    rows = open(table).read().split("\n")
+    bed = [
+        line.split("\t")
+        for line in open(data_dir / "sequences.bed").read().split("\n")[:-1]
+    ]
+    insert_start = hound_data_mpra.PLASMID.find("N" * 80)
+    context = hound_data_mpra.PLASMID[insert_start - MPRA_LEN : insert_start]
+    fold0 = SeqDataset(str(data_dir), "fold0", mode="eval")
+    fold0_rows = [int(b[1]) for b in bed if b[3] == "fold0"]
+    for k in range(5):
+        seq, label = rows[fold0_rows[k]].split("\t")
+        expected = hound_data_mpra.preprocess_seq(seq, context, MPRA_LEN)
+        stored = "".join("ACGT"[i] for i in fold0[k].sequence.argmax(0))
+        assert stored == expected
+        assert float(fold0[k].coverage_targets) == pytest.approx(float(label), abs=0.01)
+
+    # rebuilding with the same seed gives identical files
+    data_dir2 = data_dir.parent / "mpra_data2"
+    hound_data_mpra.main([str(table), str(data_dir2), "--folds", "4"])
+    assert (
+        open(data_dir / "sequences.bed").read()
+        == open(data_dir2 / "sequences.bed").read()
+    )
+
+
+@pytest.mark.parametrize("mode", ["eval", "train"])
+def test_preload_matches_zarr_reads(mpra_data_dir, mode):
+    _, data_dir = mpra_data_dir
+    lazy = SeqDataset(str(data_dir), "fold1", mode="eval")
+    loaded = SeqDataset(str(data_dir), "fold1", mode=mode, preload_data=True)
+    assert len(lazy) == len(loaded)
+    if mode == "eval":
+        for i in range(len(lazy)):
+            assert torch.equal(lazy[i].sequence, loaded[i].sequence)
+            assert torch.equal(lazy[i].coverage_targets, loaded[i].coverage_targets)
+    else:
+        # augmentation must not modify the preloaded arrays
+        before = loaded.preloaded["sequence"].copy()
+        for _ in range(3):
+            for i in range(len(loaded)):
+                loaded[i]
+        assert np.array_equal(before, loaded.preloaded["sequence"])

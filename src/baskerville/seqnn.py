@@ -839,7 +839,7 @@ class SeqNNMod(nn.Module):
         # blocks sized for the genomic length cannot see a different input length
         for bi in range(self.mpra_attach_after + 1):
             block_name = self.trunk_def[bi]["name"]
-            child_name = block_name[:-5] + "Block" if block_name.endswith("Tower") else ""
+            child_name = block_name.removesuffix("Tower") + "Block"
             signatures = str(blocks.name_init.get(block_name, "")) + str(
                 blocks.name_init.get(child_name, "")
             )

@@ -71,6 +71,7 @@ notebooks = [
 hound_data = "baskerville.scripts.hound_data:main"
 hound_data_align = "baskerville.scripts.hound_data_align:main"
 hound_data_distill = "baskerville.scripts.hound_data_distill:main"
+hound_data_mpra = "baskerville.scripts.hound_data_mpra:main"
 hound_data_qc = "baskerville.scripts.hound_data_qc:main"
 hound_data_read = "baskerville.scripts.hound_data_read:main"
 hound_data_read_gene = "baskerville.scripts.hound_data_read_gene:main"

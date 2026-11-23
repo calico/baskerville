@@ -125,6 +125,8 @@ class SeqDataset(Dataset):
       targets_file (str): Targets table.
       extra_crop_bp (int): Optional input cropping in basepairs.
       extra_crop_bins (int): Optional output cropping in bins.
+      preload_data (bool): Read the whole split into RAM at init. For datasets of
+        many short sequences (e.g. MPRA), where per-example zarr reads dominate.
     """
 
     def __init__(
@@ -138,6 +140,7 @@ class SeqDataset(Dataset):
         skip_genes: bool = False,
         fold: int | None = None,
         cross: int = 0,
+        preload_data: bool = False,
     ):
         super().__init__()
         self.data_dir = data_dir
@@ -216,6 +219,19 @@ class SeqDataset(Dataset):
             else:
                 self.num_gene_targets = 0
 
+        # optionally read every array of this split into RAM
+        self.preloaded = None
+        if preload_data:
+            fields = ["sequence"]
+            if self.has_coverage:
+                fields.append("target")
+            if self.has_genes:
+                fields += ["gene_target", "gene_presence", "gene_out_mask"]
+            self.preloaded = {
+                field: np.concatenate([zd[field][:] for zd in zarr_data])
+                for field in fields
+            }
+
     def _open_zarr(self):
         """Open zarr stores (called lazily so each DataLoader worker gets its own handles)."""
         self.zarr_data = [zarr.open(zf, mode="r") for zf in self.zarr_files]
@@ -223,27 +239,31 @@ class SeqDataset(Dataset):
     def __len__(self):
         return self.zarr_cumseqs[-1]
 
-    def __getitem__(self, idx):
+    def _read(self, field, idx):
+        """Read one example's array from RAM (if preloaded) or from zarr."""
+        if self.preloaded is not None:
+            # a view into the preloaded array; __getitem__ must not modify it in place
+            return self.preloaded[field][idx]
         if self.zarr_data is None:
             self._open_zarr()
-
-        # determine zarr indexes
         zi = np.searchsorted(self.zarr_cumseqs[1:], idx, side="right")
         si = idx - self.zarr_cumseqs[zi]
+        return self.zarr_data[zi][field][si]
 
+    def __getitem__(self, idx):
         # read example
-        seq_indexes = self.zarr_data[zi]["sequence"][si]
+        seq_indexes = self._read("sequence", idx)
 
         # read coverage targets if available
         targets = None
         if self.has_coverage:
-            targets = self.zarr_data[zi]["target"][si]
+            targets = self._read("target", idx)
 
         # read gene data if available
         if self.has_genes:
-            gene_targets = self.zarr_data[zi]["gene_target"][si]
-            gene_presence = self.zarr_data[zi]["gene_presence"][si]
-            gene_out_mask = self.zarr_data[zi]["gene_out_mask"][si]
+            gene_targets = self._read("gene_target", idx)
+            gene_presence = self._read("gene_presence", idx)
+            gene_out_mask = self._read("gene_out_mask", idx)
 
             # Error if sequence has no valid genes for gene-only datasets
             # (should be filtered during data construction)
@@ -634,22 +654,33 @@ class SeqDatasetTeacher(Dataset):
 
 
 class MultiSampler(Sampler):
-    """Sampler to ensure that batches are drawn from the same dataset."""
+    """Sampler to ensure that batches are drawn from the same dataset.
+
+    Args:
+        batch_size (int or list[int]): Batch size, or one batch size per dataset.
+    """
 
     def __init__(self, multi_dataset, batch_size, upsampling_rates=None, mode="train"):
         self.multi_dataset = multi_dataset
+        num_datasets = len(self.multi_dataset.datasets)
         self.batch_size = batch_size
+        if isinstance(batch_size, (list, tuple)):
+            self.batch_sizes = list(batch_size)
+        else:
+            self.batch_sizes = [batch_size] * num_datasets
         self.upsampling_rates = upsampling_rates
         if self.upsampling_rates is None:
-            self.upsampling_rates = [1 for _ in range(len(self.multi_dataset.datasets))]
+            self.upsampling_rates = [1 for _ in range(num_datasets)]
         self.mode = mode
 
     def __len__(self):
         return sum(
             [
-                (len(dataset) // self.batch_size) * upsampling_rate
-                for dataset, upsampling_rate in zip(
-                    self.multi_dataset.datasets, self.upsampling_rates
+                (len(dataset) // batch_size) * upsampling_rate
+                for dataset, batch_size, upsampling_rate in zip(
+                    self.multi_dataset.datasets,
+                    self.batch_sizes,
+                    self.upsampling_rates,
                 )
             ]
         )
@@ -657,8 +688,8 @@ class MultiSampler(Sampler):
     def __iter__(self):
         batch_indices = []
         examples_start = 0
-        for di, [dataset, upsampling_rate] in enumerate(
-            zip(self.multi_dataset.datasets, self.upsampling_rates)
+        for di, [dataset, batch_size, upsampling_rate] in enumerate(
+            zip(self.multi_dataset.datasets, self.batch_sizes, self.upsampling_rates)
         ):
             # make example index list
             num_examples = len(dataset)
@@ -673,14 +704,14 @@ class MultiSampler(Sampler):
                     np.random.shuffle(examples_indices)
 
                 # truncate to batch size
-                overhang = num_examples % self.batch_size
+                overhang = num_examples % batch_size
                 num_examples_batch = num_examples - overhang
                 examples_indices = examples_indices[:num_examples_batch]
 
                 # form batch tuples
                 examples_batches = [
-                    examples_indices[i : i + self.batch_size]
-                    for i in range(0, len(examples_indices), self.batch_size)
+                    examples_indices[i : i + batch_size]
+                    for i in range(0, len(examples_indices), batch_size)
                 ]
                 batch_indices.extend(examples_batches)
 
