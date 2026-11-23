@@ -104,7 +104,17 @@ class Trainer:
         # sync is upload-only and would otherwise leak snapshots in the bucket).
         self.prune_callback = prune_callback
         self.model_di = self.params.get("model_di", None)
-        self.batch_size = self.params["batch_size"]
+        self.num_datasets = len(self.train_data)
+
+        # per-dataset settings, one entry per data directory (defaults: one setting
+        # for all datasets, as for single-task training)
+        self.tasks = self._per_dataset("tasks", "genomic")
+        self.batch_sizes = self._per_dataset("batch_sizes", params.get("batch_size"))
+        self.batch_size = self.batch_sizes[0]
+        unknown = set(self.tasks) - {"genomic", "mpra"}
+        if unknown:
+            raise ValueError(f"Unknown tasks {unknown}; expected 'genomic' or 'mpra'.")
+        self.joint = "mpra" in self.tasks
         self.num_workers = self.params.get("num_workers", 0)
         self.num_eval_workers = self.params.get("num_eval_workers", None)
 
@@ -132,12 +142,11 @@ class Trainer:
         upsampling_rates = self.params.get("upsampling_rates", None)
 
         # combine training datasets into single dataloader
-        self.num_datasets = len(self.train_data)
         train_multidata = dataset.MultiDataset(self.train_data)
 
         train_sampler = dataset.MultiSampler(
             train_multidata,
-            batch_size=self.batch_size,
+            batch_size=self.batch_sizes,
             upsampling_rates=upsampling_rates,
             mode="train",
         )
@@ -160,11 +169,11 @@ class Trainer:
 
         # create separate eval dataloaders, using basic in-order sampling
         self.eval_dataload = []
-        for ed in self.eval_data:
+        for ei, ed in enumerate(self.eval_data):
             self.eval_dataload.append(
                 torch.utils.data.DataLoader(
                     ed,
-                    batch_size=self.batch_size,
+                    batch_size=self.batch_sizes[ei],
                     num_workers=self.num_eval_workers,
                     drop_last=False,
                     pin_memory=pin_mem,
@@ -203,14 +212,34 @@ class Trainer:
         self.weight_exp = self.params.get("weight_exp", 1)
         self.loss = self.params.get("loss", "poisson").lower()
         self.is_mlm = self.loss == "mlm"
-        if self.loss != "mlm":
-            self.loss_fn = parse_loss(
-                self.loss,
-                self.spec_weight,
-                self.total_weight,
-                self.weight_range,
-                self.weight_exp,
-            )
+        losses = [label.lower() for label in self._per_dataset("losses", self.loss)]
+        if "mlm" in losses and set(losses) != {"mlm"}:
+            raise ValueError("The mlm loss cannot be combined with other losses.")
+        if not self.is_mlm:
+            # one loss function per distinct label, shared by the datasets using it
+            loss_fn_by_label = {
+                label: parse_loss(
+                    label,
+                    self.spec_weight,
+                    self.total_weight,
+                    self.weight_range,
+                    self.weight_exp,
+                )
+                for label in dict.fromkeys(losses)
+            }
+            self.loss_fns = [loss_fn_by_label[label] for label in losses]
+            self.loss_fn = self.loss_fns[0]
+
+        if self.num_datasets > 1:
+            rates = self.params.get("upsampling_rates") or [1] * self.num_datasets
+            print("dataset  task     loss        batch  upsample  preload  data_dir")
+            for di, data in enumerate(self.train_data):
+                preload = getattr(data, "preloaded", None) is not None
+                print(
+                    f"{di:<8} {self.tasks[di]:<8} {losses[di]:<11} "
+                    f"{self.batch_sizes[di]:<6} {rates[di]:<9} {str(preload):<8} "
+                    f"{getattr(data, 'data_dir', '-')}"
+                )
 
         # gene expression loss
         self.loss_gene = self.params.get("loss_gene", "poisson").lower()
@@ -346,6 +375,64 @@ class Trainer:
 
         return target_weights
 
+    def _per_dataset(self, key, default):
+        """Read a per-dataset setting: a list with one entry per data directory,
+        or a single value (or the default) applied to every dataset."""
+        values = self.params.get(key, default)
+        if not isinstance(values, list):
+            return [values] * self.num_datasets
+        if len(values) != self.num_datasets:
+            raise ValueError(
+                f"'{key}' needs one entry per dataset ({self.num_datasets}), "
+                f"got {len(values)}."
+            )
+        return values
+
+    def _check_joint_model(self):
+        """Check that the model and data fit joint MPRA + genomic training."""
+        if self.model.mpra_head is None:
+            raise ValueError('tasks include "mpra" but the model has no mpra_head.')
+        if self.model.heads_cov is None or len(self.model.heads_cov) != 1:
+            raise ValueError("Joint MPRA training needs exactly one genomic head.")
+        mpra_seq_length = self.model.mpra_seq_length
+        for di, task in enumerate(self.tasks):
+            data_length = self.train_data[di].seq_length
+            if task == "mpra" and mpra_seq_length not in (None, data_length):
+                raise ValueError(
+                    f"mpra_head seq_length {mpra_seq_length} differs from dataset "
+                    f"{di} seq_length {data_length}."
+                )
+
+    def _forward(self, model, di, x, gene_out_mask=None, gene_presence=None):
+        """Run the model on a batch from dataset di.
+
+        Without MPRA tasks, the head and BatchNorm group follow the existing rules.
+        In joint training (any "mpra" task), genomic batches use the single genomic
+        head, and every batch uses BatchNorm group di. MPRA batches run the MPRA
+        head, whose prediction is returned in the coverage field so the shared loss
+        and metric code compares it with the dataset's (B, 1, 1) targets.
+        """
+        if not self.joint:
+            hi = di if self.model_heads is None else self.model_heads
+            return model(
+                x,
+                hi,
+                di=self.model_di,
+                gene_out_mask=gene_out_mask,
+                gene_presence=gene_presence,
+            )
+        norm_group = di if self.model_di is None else self.model_di
+        if self.tasks[di] == "mpra":
+            yh = model(x, di=norm_group, task="mpra")
+            return ModelOutput(coverage=yh.mpra)
+        return model(
+            x,
+            0,
+            di=norm_group,
+            gene_out_mask=gene_out_mask,
+            gene_presence=gene_presence,
+        )
+
     @staticmethod
     def _collate_multi(batch):
         """Collate function for MultiDataset that returns (dataset_idx, BatchData).
@@ -370,7 +457,7 @@ class Trainer:
         loss = torch.tensor(0.0, device=self.device)
 
         if yh.has_coverage and y is not None:
-            cov_loss = self.loss_fn(yh.coverage, y, self.target_weights[di])
+            cov_loss = self.loss_fns[di](yh.coverage, y, self.target_weights[di])
             loss = loss + cov_loss * species_weight
 
         if yh.has_gene and yg is not None:
@@ -444,14 +531,9 @@ class Trainer:
                     x, _, _, gene_presence, gene_out_mask = self._unpack_batch(
                         batch_data
                     )
-                    hi = di if self.model_heads is None else self.model_heads
                     with torch.autocast(device_type=self.device, dtype=self.mix_dtype):
-                        self.model_eval(
-                            x,
-                            hi,
-                            di=self.model_di,
-                            gene_out_mask=gene_out_mask,
-                            gene_presence=gene_presence,
+                        self._forward(
+                            self.model_eval, di, x, gene_out_mask, gene_presence
                         )
         torch.cuda.empty_cache()
 
@@ -468,6 +550,8 @@ class Trainer:
         """
         self.seqnn_model = seqnn_model
         self.model = self.seqnn_model.model
+        if self.joint:
+            self._check_joint_model()
         self._setup_optimization()
         self._init_metrics()
         epoch_start, valid_best, unimproved = self._load_checkpoint()
@@ -1159,7 +1243,11 @@ class Trainer:
             # Compiled, the elementwise loss over B x T x L is ~9x faster with ~1/5 the
             # transient memory. Static shapes: one specialization per dataset/batch shape.
             if not self.is_mlm:
-                self.loss_fn = torch.compile(self.loss_fn, dynamic=False)
+                compiled = {
+                    id(fn): torch.compile(fn, dynamic=False) for fn in self.loss_fns
+                }
+                self.loss_fns = [compiled[id(fn)] for fn in self.loss_fns]
+                self.loss_fn = self.loss_fns[0]
 
         # Eager handle for eval forwards: schedule-free optimizer.eval() weight swaps
         # and BatchNorm running-stat recompute don't propagate through the compiled
@@ -1173,16 +1261,9 @@ class Trainer:
         sw = torch.tensor(self.species_weights[di]).to(
             device=self.device, dtype=torch.float32
         )
-        hi = di if self.model_heads is None else self.model_heads
 
         with torch.autocast(device_type=self.device, dtype=self.mix_dtype):
-            yh = self.model(
-                x,
-                hi,
-                di=self.model_di,
-                gene_out_mask=gene_out_mask,
-                gene_presence=gene_presence,
-            )
+            yh = self._forward(self.model, di, x, gene_out_mask, gene_presence)
             loss = self._compute_loss(yh, y, yg, gene_presence, sw, di)
 
         if not score:
@@ -1289,7 +1370,6 @@ class Trainer:
             n_eval_datasets = len(self.eval_dataload)
 
         for di in range(n_eval_datasets):
-            hi = di if self.model_heads is None else self.model_heads
             val_t0 = time.time()
             last_progress = val_t0
             val_batch_i = 0
@@ -1302,12 +1382,8 @@ class Trainer:
                     device=self.device, dtype=torch.float32
                 )
                 with torch.autocast(device_type=self.device, dtype=self.mix_dtype):
-                    yh = self.model_eval(
-                        x,
-                        hi,
-                        di=self.model_di,
-                        gene_out_mask=gene_out_mask,
-                        gene_presence=gene_presence,
+                    yh = self._forward(
+                        self.model_eval, di, x, gene_out_mask, gene_presence
                     )
                     loss = self._compute_loss(yh, y, yg, gene_presence, sw, di)
                 self.valid_metrics[di].update(
@@ -1401,6 +1477,8 @@ def parse_loss(
         loss_fn = metrics.PoissonMultinomialLoss(
             total_weight=total_weight, weight_range=weight_range, weight_exp=weight_exp
         )
+    elif loss_label == "mse":
+        loss_fn = metrics.MSELoss()
     else:
         raise ValueError(f"Loss function {loss_label} not recognized")
 

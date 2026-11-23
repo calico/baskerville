@@ -8,8 +8,11 @@ import pytest
 import torch
 
 from baskerville.dataset import MultiDataset, MultiSampler, SeqDataset
-from baskerville.scripts import hound_data_mpra
+from baskerville.scripts import hound_data_mpra, hound_train
 from baskerville.seqnn import SeqNN
+
+from .conftest import DATA_DIR, make_tvt
+from .test_train import epoch_stats
 
 GENOMIC_LEN = 1024
 MPRA_LEN = 150
@@ -223,3 +226,95 @@ def test_preload_matches_zarr_reads(mpra_data_dir, mode):
             for i in range(len(loaded)):
                 loaded[i]
         assert np.array_equal(before, loaded.preloaded["sequence"])
+
+
+# --- trainer: joint MPRA + genomic training ---
+
+
+def joint_params(**train_overrides):
+    """params_sc3 (the repo's small genomic test model) plus an MPRA head."""
+    with open(DATA_DIR / "params_sc3.json") as f:
+        params = json.load(f)
+    train = params["train"]
+    train.pop("batch_size")
+    train.update(
+        {
+            "tasks": ["mpra", "genomic"],
+            "losses": ["mse", "poisson_mn"],
+            "batch_sizes": [32, 16],
+            "upsampling_rates": [1, 2],
+            "preload_data": [True, False],
+            "train_epochs_max": 2,
+            "learning_rate": 0.001,
+        }
+    )
+    train.update(train_overrides)
+    params["model"]["mpra_head"] = {
+        "attach_after": 1,
+        "seq_length": MPRA_LEN,
+        "name": "FinalMPRA",
+        "in_channels": 32,
+        "conv_channels": [32],
+        "num_targets": 1,
+    }
+    return params
+
+
+@pytest.fixture
+def mpra_tvt_dir(mpra_data_dir, tmp_path):
+    """The MPRA folds as a train/valid/test directory, like the genomic test data."""
+    _, folds_dir = mpra_data_dir
+    tvt_dir = tmp_path / "mpra_tvt"
+    make_tvt(str(folds_dir), str(tvt_dir))
+    return str(tvt_dir)
+
+
+def run_joint(tmp_path, params, mpra_dir, genomic_dir):
+    params_file = tmp_path / "params_joint.json"
+    with open(params_file, "w") as f:
+        json.dump(params, f)
+    out_dir = tmp_path / "joint_model"
+    hound_train.main(["-o", str(out_dir), str(params_file), mpra_dir, genomic_dir])
+    return out_dir, params_file
+
+
+def test_joint_training_runs(tmp_path, mpra_tvt_dir, data_me_dir, capsys):
+    out_dir, params_file = run_joint(
+        tmp_path, joint_params(), mpra_tvt_dir, data_me_dir
+    )
+
+    # both datasets are trained and validated every epoch, with finite losses
+    log = [line.strip() for line in open(out_dir / "log.txt")]
+    for di in (0, 1):
+        lines = [line for line in log if line.startswith(f"Data {di}")]
+        assert len(lines) == 2
+        for line in lines:
+            stats = epoch_stats(line)
+            assert np.isfinite(stats["train_loss"]) and np.isfinite(stats["valid_loss"])
+
+    # the per-dataset table is printed
+    table = capsys.readouterr().out
+    assert "mpra     mse" in table and "genomic  poisson_mn" in table
+
+    # the saved model reloads strictly with the same params
+    params = json.load(open(params_file))
+    model = SeqNN(params["model"])
+    model.restore(str(out_dir / "model_best.pth"), strict=True)
+
+
+def test_joint_config_errors(tmp_path, mpra_tvt_dir, data_me_dir):
+    with pytest.raises(ValueError, match="needs one entry per dataset"):
+        run_joint(tmp_path, joint_params(losses=["mse"]), mpra_tvt_dir, data_me_dir)
+    with pytest.raises(ValueError, match="Unknown tasks"):
+        params = joint_params(tasks=["protein", "genomic"])
+        run_joint(tmp_path, params, mpra_tvt_dir, data_me_dir)
+
+    params = joint_params()
+    del params["model"]["mpra_head"]
+    with pytest.raises(ValueError, match="no mpra_head"):
+        run_joint(tmp_path, params, mpra_tvt_dir, data_me_dir)
+
+    params = joint_params()
+    params["model"]["mpra_head"]["seq_length"] = 120
+    with pytest.raises(ValueError, match="differs from dataset"):
+        run_joint(tmp_path, params, mpra_tvt_dir, data_me_dir)

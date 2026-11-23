@@ -408,6 +408,17 @@ class PoissonLoss(_Loss):
         return weighted_reduce(loss, target_weights, self.reduction)
 
 
+class MSELoss(_Loss):
+    """Mean squared error, with optional per-track loss weights.
+
+    Matches torch.nn.MSELoss when unweighted.
+    """
+
+    def forward(self, y_pred, y_true, target_weights=None):
+        loss = nn.functional.mse_loss(y_pred, y_true, reduction="none")
+        return weighted_reduce(loss, target_weights, self.reduction)
+
+
 class PoissonMultinomialLoss(_Loss):
     """Poisson decomposition with multinomial specificity term."""
 

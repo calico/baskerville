@@ -106,10 +106,17 @@ def main(argv=None):
         with open(f"{args.out_dir}/folds.json", "w") as f:
             json.dump(folds_log, f, indent=2)
 
+    # optional RAM preloading: one bool for all datasets, or one per data dir
+    preload_data = params["train"].get("preload_data", False)
+    if not isinstance(preload_data, list):
+        preload_data = [preload_data] * len(args.data_dirs)
+    if len(preload_data) != len(args.data_dirs):
+        parser.error("'preload_data' needs one entry per data directory.")
+
     # read datasets
     train_data = []
     eval_data = []
-    for data_dir in args.data_dirs:
+    for data_dir, preload in zip(args.data_dirs, preload_data):
         if args.whole:
             train_data.append(
                 dataset.SeqDataset(
@@ -120,6 +127,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    preload_data=preload,
                 )
             )
         else:
@@ -133,6 +141,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    preload_data=preload,
                 )
             )
 
@@ -146,6 +155,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    preload_data=preload,
                 )
             )
 
