@@ -66,7 +66,14 @@ class SeqNN:
             if hasattr(self, "pretrained_model_trunk_only"):
                 trunk_only = self.pretrained_model_trunk_only
 
-            self.restore(self.pretrained_model, trunk_only=trunk_only, strict=strict)
+            self.restore(
+                self.pretrained_model,
+                trunk_only=trunk_only,
+                strict=strict,
+                copy_norm_groups=getattr(
+                    self, "pretrained_model_copy_norm_groups", False
+                ),
+            )
 
     def build_model(self, save_reprs: bool = True):
         # Support new architecture (heads_cov, heads_gene) and legacy (head0, head1, ...)
@@ -231,6 +238,8 @@ class SeqNN:
         zarr_store: str | None = None,
         target_chunk: int | None = 128,
         seq_chunk: int | None = None,
+        task: str = "genomic",
+        di: int | None = None,
     ):
         """Evaluate model on data.
 
@@ -243,6 +252,9 @@ class SeqNN:
             zarr_store: Optional zarr store path for predictions.
             target_chunk: zarr chunk size along the target axis
             seq_chunk: zarr chunk size along the seq axis for the coverage store
+            task: "genomic", or "mpra" to evaluate the MPRA head on an MPRA
+                dataset (its results are reported under 'coverage').
+            di: Norm group for per-group norm layers (default: follow hi).
 
         Returns:
             dict with keys:
@@ -417,7 +429,12 @@ class SeqNN:
                         hi,
                         gene_out_mask=batch_gene_out_mask,
                         gene_presence=batch_gene_presence,
+                        di=di,
+                        task=task,
                     )
+                if task == "mpra":
+                    # score the MPRA prediction against the dataset's targets
+                    yh = ModelOutput(coverage=yh.mpra)
 
                 # update coverage metrics
                 if has_coverage and y is not None:
@@ -639,15 +656,26 @@ class SeqNN:
         """Return output stride."""
         return self.model.output_stride
 
-    def restore(self, model_path: str, trunk_only: bool = False, strict=True):
+    def restore(
+        self,
+        model_path: str,
+        trunk_only: bool = False,
+        strict=True,
+        copy_norm_groups: bool = False,
+    ):
         """Restore model from file.
 
         Args:
         model_path (str): Path to model file.
         trunk_only (bool): If True, only load trunk parameters (ignore heads).
         strict (bool): If true, fail on any weight/layer mismatch.
+        copy_norm_groups (bool): Where the model has per-group norm layers
+          (e.g. norm_type "batch_sp") and the checkpoint has a single set for
+          that layer, copy the single set into every group.
         """
         checkpoint = torch.load(model_path, map_location=self.device)
+        if copy_norm_groups:
+            checkpoint = self._copy_norm_groups(checkpoint)
 
         # check compilation
         is_compiled = any("_orig_mod." in k for k in checkpoint.keys())
@@ -712,6 +740,25 @@ class SeqNN:
                 if keys:
                     prefixes = sorted({k.split(".")[0] for k in keys})
                     print(f"  {len(keys)} {label} keys (prefixes: {prefixes})")
+
+    def _copy_norm_groups(self, checkpoint):
+        """Fill per-group norm entries (`<norm>.layers.<g>.<name>`) the checkpoint
+        lacks from its single-set entry (`<norm>.layer.<name>`); the single-set
+        entries used are removed."""
+        checkpoint = {k.replace("_orig_mod.", ""): v for k, v in checkpoint.items()}
+        copied, used = 0, set()
+        for key in self.model.state_dict():
+            prefix, sep, rest = key.rpartition(".layers.")
+            group, _, name = rest.partition(".")
+            single = f"{prefix}.layer.{name}"
+            if sep and group.isdigit() and key not in checkpoint and single in checkpoint:
+                checkpoint[key] = checkpoint[single].clone()
+                used.add(single)
+                copied += 1
+        for key in used:
+            del checkpoint[key]
+        print(f"Copied {len(used)} single-set norm entries into {copied} group entries")
+        return checkpoint
 
     def set_device(self, device=None):
         """Set device.

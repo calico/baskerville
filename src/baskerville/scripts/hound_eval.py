@@ -53,6 +53,24 @@ def main():
         help="Dataset index to evaluate [Default: %(default)s]",
     )
     parser.add_argument(
+        "--task",
+        default="genomic",
+        choices=["genomic", "mpra"],
+        help="Head to evaluate; mpra needs an MPRA data directory [Default: %(default)s]",
+    )
+    parser.add_argument(
+        "--norm_group",
+        default=None,
+        type=int,
+        help="Norm group for per-group norm layers [Default: follow --dataset]",
+    )
+    parser.add_argument(
+        "--batch_size",
+        default=None,
+        type=int,
+        help="Batch size [Default: train batch_size in params, else 1]",
+    )
+    parser.add_argument(
         "-o",
         "--out_dir",
         default="eval_out",
@@ -136,12 +154,13 @@ def main():
     if targets_df is not None and "strand_pair" in targets_df.columns:
         params_model["strand_pair"] = dataset.strand_pair_indices(targets_df)
 
-    # construct eval data
+    # construct eval data (MPRA splits are many short sequences: read into RAM)
     eval_data = dataset.SeqDataset(
         args.data_dir,
         split_label=args.split,
         mode="eval",
         targets_file=args.targets_file if targets_df is not None else None,
+        preload_data=args.task == "mpra",
     )
 
     # initialize model
@@ -174,10 +193,12 @@ def main():
     results = seqnn_model.eval(
         eval_data,
         hi=args.di,
-        batch_size=params_train.get("batch_size", 1),
+        batch_size=args.batch_size or params_train.get("batch_size", 1),
         return_values=return_values,
         step=args.step,
         zarr_store=zarr_path,
+        task=args.task,
+        di=args.norm_group,
     )
 
     #######################################################

@@ -8,7 +8,7 @@ import pytest
 import torch
 
 from baskerville.dataset import MultiDataset, MultiSampler, SeqDataset
-from baskerville.scripts import hound_data_mpra, hound_train
+from baskerville.scripts import hound_data_mpra, hound_export_genomic, hound_train
 from baskerville.seqnn import SeqNN
 
 from .conftest import DATA_DIR, make_tvt
@@ -318,3 +318,97 @@ def test_joint_config_errors(tmp_path, mpra_tvt_dir, data_me_dir):
     params["model"]["mpra_head"]["seq_length"] = 120
     with pytest.raises(ValueError, match="differs from dataset"):
         run_joint(tmp_path, params, mpra_tvt_dir, data_me_dir)
+
+
+# --- per-group norms (case6), evaluation, genomic export ---
+
+
+def norm_group_params(mpra=True):
+    """BASE_PARAMS with two BatchNorm groups in the ConvTower (case6-style)."""
+    params = copy.deepcopy(BASE_PARAMS)
+    params["trunk"][1].update(
+        {"norm_type": "batch_sp", "residual_norm_type": "batch_sp", "num_species": 2}
+    )
+    if mpra:
+        params["mpra_head"] = dict(MPRA_HEAD)
+    return params
+
+
+def build(params):
+    model = SeqNN(params)
+    model.set_device("cpu")
+    model.model.eval()
+    return model
+
+
+def randomize_norm_stats(model):
+    """Give every BatchNorm distinct running stats, so groups can be told apart."""
+    g = torch.Generator().manual_seed(1)
+    for module in model.model.modules():
+        if isinstance(module, torch.nn.BatchNorm1d):
+            module.running_mean.copy_(torch.randn(module.num_features, generator=g))
+            module.running_var.copy_(torch.rand(module.num_features, generator=g) + 0.5)
+
+
+def test_copy_norm_groups(tmp_path):
+    single = make_model(mpra=False)
+    randomize_norm_stats(single)
+    path = tmp_path / "single.pth"
+    torch.save(single.model.state_dict(), path)
+
+    grouped = build(norm_group_params(mpra=False))
+    with pytest.raises(RuntimeError):
+        grouped.restore(str(path), strict=True)
+    grouped.restore(str(path), strict=True, copy_norm_groups=True)
+
+    x = one_hot(2, GENOMIC_LEN)
+    expected = single.model(x).coverage
+    for group in (0, 1):
+        assert torch.allclose(grouped.model(x, di=group).coverage, expected, atol=1e-6)
+
+
+def test_eval_mpra_task_and_norm_group(mpra_data_dir):
+    _, data_dir = mpra_data_dir
+    data = SeqDataset(str(data_dir), "fold0", mode="eval")
+    model = build(norm_group_params())
+    randomize_norm_stats(model)
+
+    # task="mpra" scores the MPRA head against the dataset's targets
+    results = model.eval(data, batch_size=16, task="mpra", return_values=True)
+    preds = torch.tensor(results["coverage"]["preds"][:, 0, 0], dtype=torch.float32)
+    targets = torch.tensor(results["coverage"]["targets"][:, 0, 0], dtype=torch.float32)
+    r = torch.corrcoef(torch.stack([preds, targets]))[0, 1]
+    assert abs(float(results["coverage"]["r"]) - float(r)) < 1e-2
+
+    # di selects the norm group
+    r0 = model.eval(data, batch_size=16, task="mpra", di=0)["coverage"]["r"]
+    r1 = model.eval(data, batch_size=16, task="mpra", di=1)["coverage"]["r"]
+    assert not torch.allclose(torch.as_tensor(r0), torch.as_tensor(r1))
+
+
+@pytest.mark.parametrize("norm_groups", [False, True])
+def test_export_genomic(tmp_path, norm_groups):
+    joint = build(norm_group_params() if norm_groups else make_params_dict())
+    randomize_norm_stats(joint)
+    joint_path, out_path = tmp_path / "joint.pth", tmp_path / "genomic.pth"
+    torch.save(joint.model.state_dict(), joint_path)
+    genomic_params = tmp_path / "genomic_params.json"
+    with open(genomic_params, "w") as f:
+        json.dump({"model": BASE_PARAMS}, f)
+
+    argv = [str(joint_path), str(genomic_params), str(out_path)]
+    if norm_groups:
+        argv += ["--norm_group", "1"]
+    hound_export_genomic.main(argv)
+
+    genomic = make_model(mpra=False)
+    genomic.restore(str(out_path), strict=True)
+    x = one_hot(2, GENOMIC_LEN)
+    expected = joint.model(x, di=1 if norm_groups else None).coverage
+    assert torch.allclose(genomic.model(x).coverage, expected, atol=1e-6)
+
+
+def make_params_dict():
+    params = copy.deepcopy(BASE_PARAMS)
+    params["mpra_head"] = dict(MPRA_HEAD)
+    return params
