@@ -15,10 +15,13 @@ class ModelOutput:
             None if model has no coverage head.
         gene: Gene expression predictions with shape (B, num_gene_targets, max_genes).
             None if model has no gene head.
+        mpra: MPRA head predictions with shape (B, num_targets, 1). Set only by a
+            forward pass with task="mpra".
     """
 
     coverage: Optional[torch.Tensor] = None
     gene: Optional[torch.Tensor] = None
+    mpra: Optional[torch.Tensor] = None
 
     @property
     def has_coverage(self) -> bool:
@@ -29,6 +32,11 @@ class ModelOutput:
     def has_gene(self) -> bool:
         """Check if gene predictions are present."""
         return self.gene is not None
+
+    @property
+    def has_mpra(self) -> bool:
+        """Check if MPRA predictions are present."""
+        return self.mpra is not None
 
 
 @dataclass

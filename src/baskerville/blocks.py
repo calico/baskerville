@@ -488,6 +488,67 @@ class Final(nn.Module):
         return x
 
 
+class FinalMPRA(nn.Module):
+    """MPRA head: conv blocks, global average pool, then a Final projection.
+
+    Predicts one value per target for a short reporter sequence.
+
+    Args:
+        in_channels (int): Number of input channels.
+        conv_channels (list[int]): Output channels of each conv block (may be empty).
+        num_targets (int): Number of targets.
+        kernel_size (int): Kernel size of the conv blocks.
+        act_func (str): Name of the activation function.
+        norm_type (str): Type of normalization.
+        output_act (str): Output activation passed to Final.
+    """
+
+    def __init__(
+        self,
+        in_channels,
+        conv_channels,
+        num_targets,
+        kernel_size=5,
+        act_func="gelu",
+        norm_type="batch",
+        output_act="linear",
+    ):
+        super().__init__()
+        self.convs = nn.ModuleList()
+        channels = in_channels
+        for out_channels in conv_channels:
+            self.convs.append(
+                ConvBlock(
+                    in_channels=channels,
+                    out_channels=out_channels,
+                    kernel_size=kernel_size,
+                    act_func=act_func,
+                    norm_type=norm_type,
+                )
+            )
+            channels = out_channels
+        self.pool = nn.AdaptiveAvgPool1d(1)
+        self.final = Final(
+            in_channels=channels,
+            num_targets=num_targets,
+            act_func=act_func,
+            norm_type=norm_type,
+            output_act=output_act,
+        )
+
+    def forward(self, x):
+        """
+        Args:
+            x : Input tensor of shape (N, C, L)
+
+        Returns:
+            Output tensor of shape (N, num_targets, 1)
+        """
+        for conv in self.convs:
+            x = conv(x)
+        return self.final(self.pool(x))
+
+
 class FinalBorzoi(nn.Module):
     """Legacy Borzoi head: conv_nac expansion followed by activated projection.
 
@@ -1541,6 +1602,7 @@ name_module = {
     "ConvTower": ConvTower,
     "Crop": Crop,
     "Final": Final,
+    "FinalMPRA": FinalMPRA,
     "FinalBorzoi": FinalBorzoi,
     "FinalGene": FinalGene,
     "HydraBlock": HydraBlock,

@@ -24,7 +24,9 @@ def _float_output(out: ModelOutput, keep_gradients: bool) -> ModelOutput:
         x = x.float()
         return x if keep_gradients else x.detach()
 
-    return ModelOutput(coverage=cast(out.coverage), gene=cast(out.gene))
+    return ModelOutput(
+        coverage=cast(out.coverage), gene=cast(out.gene), mpra=cast(out.mpra)
+    )
 
 
 class SeqNN:
@@ -103,6 +105,7 @@ class SeqNN:
             self.output_slice,
             global_vars,
             self.seq_length,
+            mpra_head_def=getattr(self, "mpra_head", None),
         )
 
         if self.verbose:
@@ -120,6 +123,7 @@ class SeqNN:
         gene_out_mask=None,
         gene_presence=None,
         di=None,
+        task="genomic",
     ) -> ModelOutput:
         """Predict on data, assuming model is set.
 
@@ -132,9 +136,10 @@ class SeqNN:
             keep_gradients: If True, preserve gradients (don't detach).
             gene_out_mask: Optional boolean bin mask (B, max_genes, target_bins)
             gene_presence: Optional gene mask (B, max_genes)
+            task: "genomic" (coverage/gene heads) or "mpra" (MPRA head).
 
         Returns:
-            ModelOutput with coverage and/or gene predictions.
+            ModelOutput with coverage and/or gene predictions, or mpra predictions.
         """
         if self.ensemble_rc:
             strand_pair_hi = self._make_strand_pair(hi)
@@ -153,6 +158,7 @@ class SeqNN:
                     di=eff_di,
                     gene_out_mask=gene_out_mask,
                     gene_presence=gene_presence,
+                    task=task,
                 )
             outputs.append(_float_output(out, keep_gradients))
 
@@ -172,6 +178,7 @@ class SeqNN:
                         di=eff_di,
                         gene_out_mask=rc_gene_out_mask,
                         gene_presence=gene_presence,
+                        task=task,
                     )
                 out_rc = _float_output(out_rc, keep_gradients)
 
@@ -185,21 +192,23 @@ class SeqNN:
                 # Gene predictions: slices were transformed above, no post-hoc flipping needed
                 gene_rc = out_rc.gene
 
-                outputs.append(ModelOutput(coverage=coverage_rc, gene=gene_rc))
+                # MPRA predictions: one value per sequence, nothing to flip or pair
+                outputs.append(
+                    ModelOutput(coverage=coverage_rc, gene=gene_rc, mpra=out_rc.mpra)
+                )
 
         # average ensemble predictions
         if len(outputs) == 1:
             return outputs[0]
 
-        coverage_avg = None
-        gene_avg = None
+        def average(field):
+            if getattr(outputs[0], field) is None:
+                return None
+            return torch.stack([getattr(o, field) for o in outputs]).mean(0)
 
-        if outputs[0].has_coverage:
-            coverage_avg = torch.stack([o.coverage for o in outputs]).mean(0)
-        if outputs[0].has_gene:
-            gene_avg = torch.stack([o.gene for o in outputs]).mean(0)
-
-        return ModelOutput(coverage=coverage_avg, gene=gene_avg)
+        return ModelOutput(
+            coverage=average("coverage"), gene=average("gene"), mpra=average("mpra")
+        )
 
     def compile(self):
         """Compile model for faster inference; call after restore.
@@ -645,15 +654,18 @@ class SeqNN:
 
         if trunk_only:
             # skip head parameters
+            head_prefixes = ("heads", "mpra_head")
             if is_compiled:
                 clean_state_dict = {
                     k.replace("_orig_mod.", ""): v
                     for k, v in checkpoint.items()
-                    if not k.replace("_orig_mod.", "").startswith("heads")
+                    if not k.replace("_orig_mod.", "").startswith(head_prefixes)
                 }
             else:
                 clean_state_dict = {
-                    k: v for k, v in checkpoint.items() if not k.startswith("heads")
+                    k: v
+                    for k, v in checkpoint.items()
+                    if not k.startswith(head_prefixes)
                 }
 
             # load the filtered state dict with strict=False
@@ -690,8 +702,16 @@ class SeqNN:
                         translated_state_dict[k] = v
                 clean_state_dict = translated_state_dict
 
-            self.model.load_state_dict(clean_state_dict, strict=strict)
+            result = self.model.load_state_dict(clean_state_dict, strict=strict)
             print(f"Model restored from {model_path}")
+            # non-strict loads skip mismatched keys silently; report them
+            for label, keys in [
+                ("missing", result.missing_keys),
+                ("unexpected", result.unexpected_keys),
+            ]:
+                if keys:
+                    prefixes = sorted({k.split(".")[0] for k in keys})
+                    print(f"  {len(keys)} {label} keys (prefixes: {prefixes})")
 
     def set_device(self, device=None):
         """Set device.
@@ -772,6 +792,7 @@ class SeqNNMod(nn.Module):
         output_slice=None,
         global_vars={},
         seq_length=None,
+        mpra_head_def=None,
     ):
         super(SeqNNMod, self).__init__()
         self.trunk_def = trunk_def
@@ -795,6 +816,40 @@ class SeqNNMod(nn.Module):
         # Build heads
         self.heads_cov = self._build_heads(heads_cov_def, global_vars)
         self.heads_gene = self._build_heads(heads_gene_def, global_vars)
+        self.mpra_head = None
+        if mpra_head_def is not None:
+            self._build_mpra_head(mpra_head_def, global_vars)
+
+    def _build_mpra_head(self, mpra_head_def, global_vars):
+        """Build the MPRA head, which reads the output of an early trunk block.
+
+        mpra_head_def holds the head block parameters plus:
+          attach_after: index of the trunk block whose output feeds the head.
+          seq_length: MPRA input length (checked against the MPRA dataset).
+        """
+        head_def = dict(mpra_head_def)
+        self.mpra_attach_after = head_def.pop("attach_after")
+        self.mpra_seq_length = head_def.pop("seq_length", None)
+
+        if not 0 <= self.mpra_attach_after < len(self.trunk):
+            raise ValueError(
+                f"mpra_head attach_after={self.mpra_attach_after} is not a trunk "
+                f"block index (trunk has {len(self.trunk)} blocks)."
+            )
+        # blocks sized for the genomic length cannot see a different input length
+        for bi in range(self.mpra_attach_after + 1):
+            block_name = self.trunk_def[bi]["name"]
+            child_name = block_name[:-5] + "Block" if block_name.endswith("Tower") else ""
+            signatures = str(blocks.name_init.get(block_name, "")) + str(
+                blocks.name_init.get(child_name, "")
+            )
+            if "seq_len" in signatures:
+                raise ValueError(
+                    f"mpra_head attaches after trunk block {self.mpra_attach_after}, "
+                    f"but block {bi} ({block_name}) depends on the input length."
+                )
+
+        self.mpra_head = self.build_block(head_def, global_vars)
 
     def _build_heads(self, heads_def, global_vars):
         """Build a ModuleList of head modules from definitions.
@@ -892,7 +947,13 @@ class SeqNNMod(nn.Module):
         return block_module(**block_args)
 
     def forward(
-        self, x, hi=0, di=None, gene_out_mask=None, gene_presence=None
+        self,
+        x,
+        hi=0,
+        di=None,
+        gene_out_mask=None,
+        gene_presence=None,
+        task="genomic",
     ) -> ModelOutput:
         """Forward pass with species-specific heads.
 
@@ -908,10 +969,18 @@ class SeqNNMod(nn.Module):
                 head but species-specific normalization). Defaults to species_indices[0].
             gene_out_mask: Optional boolean bin mask (B, max_genes, target_bins)
             gene_presence: Optional gene mask (B, max_genes)
+            task: "genomic" runs the full trunk and the coverage/gene heads.
+                "mpra" runs the trunk up to mpra_attach_after, then the MPRA head.
 
         Returns:
-            ModelOutput with coverage and/or gene predictions (None if head not present).
+            ModelOutput with coverage and/or gene predictions (None if head not
+            present), or with only mpra set when task="mpra".
         """
+        if task == "mpra" and self.mpra_head is None:
+            raise ValueError('task="mpra" requires an mpra_head in the model params.')
+        if task not in ("genomic", "mpra"):
+            raise ValueError(f"Unknown task {task!r}; expected 'genomic' or 'mpra'.")
+
         # Determine which species to use
         if isinstance(hi, list):
             species_indices = hi
@@ -961,6 +1030,10 @@ class SeqNNMod(nn.Module):
                 x = block(x, norm_idx)
             else:
                 x = block(x)
+
+            # MPRA branch: stop the trunk here and run only the MPRA head
+            if task == "mpra" and bi == self.mpra_attach_after:
+                return ModelOutput(mpra=self.mpra_head(x))
 
         # Process heads for each species
         coverage_preds = []
