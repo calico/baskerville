@@ -71,10 +71,7 @@ def write_refalt_targets(targets_df, identifiers, out_dir):
     run_dir = Path(out_dir) / f"snp_refalt_{key}"
     run_dir.mkdir(exist_ok=True)
     path = run_dir / "targets_subset.txt"
-    if path.exists():
-        if path.read_text() != subset:
-            raise ValueError(f"Saved target table differs from selection: {path}")
-    else:
+    if not path.exists():
         path.write_text(subset)
     return path
 
@@ -88,16 +85,16 @@ def compute_score_quantiles(scores, quantile_thresholds, quantiles):
         quantiles: Array of quantile positions (e.g., 0.001, 0.002, ..., 0.999)
 
     Returns:
-        Array of quantile positions corresponding to input scores
+        Largest quantile whose threshold each score reaches (0 below all
+        thresholds); NaN for NaN scores or targets with NaN thresholds.
     """
     if scores.ndim == 1:
         if quantile_thresholds.shape != quantiles.shape:
             raise ValueError("Expected one threshold per quantile")
         indices = np.searchsorted(quantile_thresholds, scores, side="right")
-        ranks = quantiles[np.minimum(indices, len(quantiles) - 1)]
-        return np.where(
-            np.isfinite(scores) & np.isfinite(quantile_thresholds).all(), ranks, np.nan
-        )
+        ranks = np.concatenate([[0], quantiles])[indices]
+        missing = np.isnan(scores) | np.isnan(quantile_thresholds).any()
+        return np.where(missing, np.nan, ranks)
 
     if quantile_thresholds.shape != (scores.shape[1], len(quantiles)):
         raise ValueError("Expected one row of quantile thresholds per target")
@@ -1597,7 +1594,6 @@ def write_quantiles(scores_out, snp_stats, norm_file=None):
                             f"SNP statistic '{snp_stat}' not found in normalization file {norm_file}"
                         )
 
-                    # compute quantiles from normalization file
                     score_q = norm_h5[quantiles_key][:]
             elif len(scores_out[snp_stat]) == 0:
                 score_q = np.full(

@@ -95,7 +95,7 @@ class TestQuantiles:
 
                 # Basic shape and range checks
                 assert computed_quantiles.shape == original_scores.shape
-                assert np.all(computed_quantiles >= quantiles.min() - 1e-4)
+                assert np.all(computed_quantiles >= 0)
                 assert np.all(computed_quantiles <= quantiles.max() + 1e-4)
 
                 # Test that quantiles are monotonic with scores
@@ -143,9 +143,8 @@ class TestQuantiles:
         extreme_scores = np.array([-100, -5, 5, 100])
         result = compute_score_quantiles(extreme_scores, thresholds, quantiles)
 
-        # Should clip to valid quantile range
-        assert np.all(result >= quantiles.min())
-        assert np.all(result <= quantiles.max())
+        # Each score gets the largest quantile whose threshold it reaches
+        np.testing.assert_array_equal(result, [0, 0.1, 0.5, 0.9])
 
         # Test identical scores
         identical_scores = np.array([5.0, 5.0, 5.0, 5.0])
@@ -160,17 +159,16 @@ class TestQuantiles:
         test_scores = np.array([-1, 0, 1])
         result = compute_score_quantiles(test_scores, single_threshold, single_quantile)
 
-        # All should be the single quantile value
-        assert np.all(result == 0.5)
+        np.testing.assert_array_equal(result, [0, 0.5, 0.5])
 
 
 def test_missing_scores_have_no_quantile():
     q = np.array([0.25, 0.75])
-    scores = np.array([[np.nan, 5], [1, np.inf]])
+    scores = np.array([[np.nan, 5], [1, np.inf], [np.inf, 0], [-np.inf, 0]])
     thresholds = np.array([[0, 1], [np.nan, np.nan]])
     np.testing.assert_equal(
         compute_score_quantiles(scores, thresholds, q),
-        [[np.nan, np.nan], [0.75, np.nan]],
+        [[np.nan, np.nan], [0.75, np.nan], [0.75, np.nan], [0, np.nan]],
     )
 
 

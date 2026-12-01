@@ -215,6 +215,11 @@ def _collect_scores_gene(
     total_snp_gene_pairs, job_pair_counts = _count_items_across_jobs(
         out_dir, num_jobs, h5f_name, "snp_idx"
     )
+    if total_snp_gene_pairs == 0:
+        print(
+            f"WARNING: no SNP-gene pairs across {num_jobs} jobs in {out_dir}; "
+            "check that the GTF matches the VCF's genome build and chromosome names."
+        )
 
     # 4. Initialize final HDF5 file
     final_h5_file = _get_final_file_path(out_dir, h5f_name)
