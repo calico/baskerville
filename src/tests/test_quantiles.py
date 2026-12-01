@@ -162,3 +162,21 @@ class TestQuantiles:
 
         # All should be the single quantile value
         assert np.all(result == 0.5)
+
+
+def test_missing_scores_have_no_quantile():
+    q = np.array([0.25, 0.75])
+    scores = np.array([[np.nan, 5], [1, np.inf]])
+    thresholds = np.array([[0, 1], [np.nan, np.nan]])
+    np.testing.assert_equal(
+        compute_score_quantiles(scores, thresholds, q),
+        [[np.nan, np.nan], [0.75, np.nan]],
+    )
+
+
+def test_raw_predictions_skip_quantiles(tmp_path):
+    with h5py.File(tmp_path / "scores.h5", "w") as h5:
+        for key in ("cov/REF", "cov/ALT"):
+            h5[key] = np.zeros((1, 1, 3, 2))
+        write_quantiles(h5, ["cov/REF", "cov/ALT"])
+        assert set(h5["cov"]) == {"REF", "ALT"}

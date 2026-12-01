@@ -310,3 +310,30 @@ def test_ism_snp_bfloat16(static_model_dir, capsys):
         ]
         hound_ism_snp.main(cmd)
         assert "WARNING: --mix_dtype bfloat16" in capsys.readouterr().err
+
+
+def test_background_launch_preserves_running_job_and_log(monkeypatch, tmp_path):
+    from baskerville.viz.ism import launch_ism_bg
+
+    wrapper = tmp_path / "hound_ism_snp_folds"
+    wrapper.write_text("#!/bin/sh\nexec sleep 60\n")
+    wrapper.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    kwargs = dict(
+        params_file="params",
+        models_dir="models",
+        vcf_file="vcf",
+        out_dir=str(tmp_path),
+        targets_file="targets",
+        genome_fasta="fasta",
+    )
+    proc, log = launch_ism_bg(**kwargs)
+    try:
+        original = pathlib.Path(log).read_text()
+        with pytest.raises(RuntimeError, match="already running"):
+            launch_ism_bg(**kwargs, mut_len=10)
+        assert proc.poll() is None
+        assert pathlib.Path(log).read_text() == original
+    finally:
+        proc.terminate()
+        proc.wait()

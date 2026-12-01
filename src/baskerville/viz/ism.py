@@ -282,12 +282,20 @@ def launch_ism_bg(
     cmd += list(extra_args)
     cmd += [params_file, models_dir, vcf_file]
 
-    log_f = open(log_path, "w")
-    log_f.write(f"# {' '.join(shlex.quote(c) for c in cmd)}\n")
-    log_f.flush()
-    proc = subprocess.Popen(
-        cmd, stdout=log_f, stderr=subprocess.STDOUT, start_new_session=True
-    )
+    import fcntl
+
+    # The child inherits the locked stdout, even across a notebook kernel restart.
+    with open(log_path, "a+") as log_f:
+        try:
+            fcntl.flock(log_f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError(f"ISM is already running; see {log_path}") from exc
+        log_f.truncate(0)
+        log_f.write(f"# {' '.join(shlex.quote(c) for c in cmd)}\n")
+        log_f.flush()
+        proc = subprocess.Popen(
+            cmd, stdout=log_f, stderr=subprocess.STDOUT, start_new_session=True
+        )
     return proc, log_path
 
 
