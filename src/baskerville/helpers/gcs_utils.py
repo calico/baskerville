@@ -127,6 +127,14 @@ def sync_dir_to_gcs(
     bucket_name, gcs_object_prefix = split_gcs_uri(gcs_dir)
     bucket = storage_client.bucket(bucket_name)
 
+    # skip files already in GCS unchanged: same size and uploaded after the local file
+    # was last written (per-epoch syncs would otherwise re-upload every checkpoint)
+    prefix = gcs_object_prefix.rstrip("/") + "/" if gcs_object_prefix else ""
+    remote = {
+        b.name[len(prefix) :]: (b.size, b.updated.timestamp())
+        for b in storage_client.list_blobs(bucket_name, prefix=prefix, delimiter="/")
+    }
+
     for filename in local_files:
         gcs_object_name = join(gcs_object_prefix, filename)
         local_file = join(local_dir, filename)
@@ -140,6 +148,11 @@ def sync_dir_to_gcs(
         elif not isfile(local_file):
             pass
         else:
+            st = os.stat(local_file)
+            if filename in remote:
+                size, uploaded = remote[filename]
+                if size == st.st_size and uploaded > st.st_mtime:
+                    continue
             blob = bucket.blob(gcs_object_name)
             if verbose:
                 print(
