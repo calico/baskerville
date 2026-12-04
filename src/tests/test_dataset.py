@@ -473,3 +473,76 @@ def test_batchdata_pin_memory():
     batch = next(iter(loader))
     assert batch.sequence.is_pinned() and batch.coverage_targets.is_pinned()
     assert batch.gene_targets is None
+
+
+def test_seq_dataset_getitems_matches_getitem_and_is_pickle_safe(tmp_path):
+    """__getitems__ with threaded Zarr reads matches serial __getitem__ bit-for-bit."""
+    import pickle
+
+    seq_length = 128
+    pool_width = 16
+    target_length = seq_length // pool_width
+    num_targets = 4
+    num_seqs = 6
+
+    examples_dir = tmp_path / "examples"
+    examples_dir.mkdir()
+    (tmp_path / "statistics.json").write_text(
+        json.dumps(
+            {
+                "seq_length": seq_length,
+                "target_length": target_length,
+                "num_targets": num_targets,
+                "pool_width": pool_width,
+                "seq_depth": 4,
+            }
+        )
+    )
+    rng = np.random.default_rng(0)
+    z = zarr.open(examples_dir / "train.zarr", mode="w")
+    z.create_array(
+        "sequence",
+        data=rng.integers(0, 4, size=(num_seqs, seq_length), dtype="uint8"),
+        chunks=(1, seq_length),
+    )
+    z.create_array(
+        "target",
+        data=rng.random(size=(num_seqs, num_targets, target_length)).astype("float16"),
+        chunks=(1, num_targets, target_length),
+    )
+    pd.DataFrame({"strand_pair": [1, 0, 3, 2]}, index=range(num_targets)).to_csv(
+        tmp_path / "targets.txt", sep="\t"
+    )
+
+    indices = [0, 3, 5, 1]
+    ds_serial = SeqDataset(str(tmp_path), "train", mode="train", io_threads=1)
+    ds_threaded = SeqDataset(str(tmp_path), "train", mode="train", io_threads=8)
+
+    np.random.seed(42)
+    serial_items = [ds_serial[i] for i in indices]
+    np.random.seed(42)
+    threaded_items = ds_threaded.__getitems__(indices)
+
+    for s_item, t_item in zip(serial_items, threaded_items):
+        assert torch.equal(s_item.sequence, t_item.sequence)
+        assert torch.equal(s_item.coverage_targets, t_item.coverage_targets)
+
+    # Pickling after reads (when zarr_data and _io_pool are live) must succeed cleanly.
+    restored = pickle.loads(pickle.dumps(ds_threaded))
+    assert restored.zarr_data is None
+    assert restored._io_pool is None
+
+    # End-to-end multiprocessing DataLoader with prefetch_factor and __getitems__.
+    ds_eval = SeqDataset(str(tmp_path), "train", mode="eval", io_threads=4)
+    loader = DataLoader(
+        ds_eval,
+        batch_size=3,
+        num_workers=2,
+        prefetch_factor=4,
+        collate_fn=BatchData.collate,
+    )
+    batches = list(loader)
+    assert [b.sequence.shape[0] for b in batches] == [3, 3]
+    expected = BatchData.collate([ds_eval[i] for i in range(3)])
+    assert torch.equal(batches[0].sequence, expected.sequence)
+    assert torch.equal(batches[0].coverage_targets, expected.coverage_targets)

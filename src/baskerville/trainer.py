@@ -107,6 +107,7 @@ class Trainer:
         self.batch_size = self.params["batch_size"]
         self.num_workers = self.params.get("num_workers", 0)
         self.num_eval_workers = self.params.get("num_eval_workers", None)
+        self.prefetch_factor = self.params.get("prefetch_factor", 4)
 
         if self.num_eval_workers is None:
             self.num_eval_workers = self.num_workers
@@ -155,6 +156,7 @@ class Trainer:
             num_workers=self.num_workers,
             pin_memory=pin_mem,
             persistent_workers=persistent_workers,
+            prefetch_factor=self.prefetch_factor if self.num_workers > 0 else None,
             collate_fn=collate_fn,
         )
 
@@ -169,6 +171,9 @@ class Trainer:
                     drop_last=False,
                     pin_memory=pin_mem,
                     persistent_workers=False,
+                    prefetch_factor=(
+                        self.prefetch_factor if self.num_eval_workers > 0 else None
+                    ),
                     collate_fn=BatchData.collate,
                 )
             )

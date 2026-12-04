@@ -110,3 +110,30 @@ def test_specific_indices(multi_dataset, idx, expected_dataset, expected_item):
     dataset_idx, item = multi_dataset[idx]
     assert dataset_idx == expected_dataset
     assert item == expected_item
+
+
+class BatchedDataset(SimpleDataset):
+    """Dataset implementing __getitems__ to verify MultiDataset delegation."""
+
+    def __init__(self, data: List[int]):
+        super().__init__(data)
+        self.batch_calls: list[list[int]] = []
+
+    def __getitems__(self, indices: list[int]):
+        self.batch_calls.append(list(indices))
+        return [self.data[i] for i in indices]
+
+
+def test_getitems_delegates_and_preserves_order():
+    ds0 = BatchedDataset([10, 20, 30])
+    ds1 = SimpleDataset([40, 50])
+    ds2 = BatchedDataset([60, 70, 80])
+    multi = MultiDataset([ds0, ds1, ds2])
+
+    out = multi.__getitems__([7, 2, 3, 0, 5, 4])
+    assert out == [(2, 80), (0, 30), (1, 40), (0, 10), (2, 60), (1, 50)]
+    assert ds0.batch_calls == [[2, 0]]
+    assert ds2.batch_calls == [[2, 0]]
+
+    with pytest.raises(IndexError):
+        multi.__getitems__([0, 99])

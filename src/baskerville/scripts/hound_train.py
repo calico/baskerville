@@ -86,9 +86,10 @@ def main(argv=None):
     with open(args.params_file) as params_open:
         params = json.load(params_open)
 
-    # optional data cropping
+    # optional data cropping and I/O threading
     extra_crop_bp = params["train"].get("extra_crop_bp", None)
     extra_crop_bins = params["train"].get("extra_crop_bins", None)
+    io_threads = params["train"].get("io_threads", 8)
 
     # log fold assignment when in folds mode
     if args.fold is not None:
@@ -120,6 +121,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    io_threads=io_threads,
                 )
             )
         else:
@@ -133,6 +135,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    io_threads=io_threads,
                 )
             )
 
@@ -146,6 +149,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    io_threads=io_threads,
                 )
             )
 
