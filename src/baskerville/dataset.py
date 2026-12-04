@@ -1,6 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
 import glob
 import json
 import multiprocessing
+import os
 
 from natsort import natsorted
 import numpy as np
@@ -97,8 +99,12 @@ class MultiDataset(Dataset):
     def __len__(self):
         return self.cumulative_lengths[-1]
 
-    def __getitem__(self, idx: int):
-        # find which dataset this index belongs to
+    def _resolve_index(self, idx: int) -> tuple[int, int]:
+        """Map a global index to ``(dataset_idx, local_idx)``."""
+        if idx < 0 or idx >= self.cumulative_lengths[-1]:
+            raise IndexError(
+                f"Index {idx} out of range for MultiDataset of length {len(self)}"
+            )
         dataset_idx = 0
         while (
             dataset_idx < len(self.datasets)
@@ -106,13 +112,33 @@ class MultiDataset(Dataset):
         ):
             dataset_idx += 1
 
-        # calculate the local index within the dataset
         local_idx = idx
         if dataset_idx > 0:
             local_idx = idx - self.cumulative_lengths[dataset_idx - 1]
+        return dataset_idx, local_idx
 
-        # Return the item and which dataset it came from (1-based index)
+    def __getitem__(self, idx: int):
+        dataset_idx, local_idx = self._resolve_index(idx)
         return dataset_idx, self.datasets[dataset_idx][local_idx]
+
+    def __getitems__(self, indices: list[int]):
+        """Batched fetch hook for PyTorch DataLoader; delegates to sub-dataset ``__getitems__``."""
+        grouped: dict[int, list[tuple[int, int]]] = {}
+        for pos, idx in enumerate(indices):
+            dataset_idx, local_idx = self._resolve_index(idx)
+            grouped.setdefault(dataset_idx, []).append((pos, local_idx))
+
+        results = [None] * len(indices)
+        for dataset_idx, pairs in grouped.items():
+            sub_ds = self.datasets[dataset_idx]
+            local_indices = [local_idx for _, local_idx in pairs]
+            if hasattr(sub_ds, "__getitems__"):
+                items = sub_ds.__getitems__(local_indices)
+            else:
+                items = [sub_ds[li] for li in local_indices]
+            for (pos, _), item in zip(pairs, items):
+                results[pos] = (dataset_idx, item)
+        return results
 
 
 class SeqDataset(Dataset):
@@ -138,6 +164,7 @@ class SeqDataset(Dataset):
         skip_genes: bool = False,
         fold: int | None = None,
         cross: int = 0,
+        io_threads: int = 8,
     ):
         super().__init__()
         self.data_dir = data_dir
@@ -148,6 +175,9 @@ class SeqDataset(Dataset):
         self.skip_genes = skip_genes
         self.fold = fold
         self.cross = cross
+        self.io_threads = max(1, int(io_threads))
+        self._io_pool: ThreadPoolExecutor | None = None
+        self._io_pool_pid: int | None = None
 
         # read data parameters
         data_stats_file = f"{self.data_dir}/statistics.json"
@@ -233,30 +263,78 @@ class SeqDataset(Dataset):
         """Open zarr stores (called lazily so each DataLoader worker gets its own handles)."""
         self.zarr_data = [zarr.open(zf, mode="r") for zf in self.zarr_files]
 
+    def _get_io_pool(self) -> ThreadPoolExecutor:
+        """Lazily create a per-process thread pool for concurrent Zarr chunk reads."""
+        pid = os.getpid()
+        if self._io_pool is None or self._io_pool_pid != pid:
+            self._io_pool = ThreadPoolExecutor(max_workers=self.io_threads)
+            self._io_pool_pid = pid
+        return self._io_pool
+
+    def __getstate__(self):
+        """Strip non-picklable handles and thread pools for spawn/forkserver workers."""
+        state = self.__dict__.copy()
+        state["zarr_data"] = None
+        state["_io_pool"] = None
+        state["_io_pool_pid"] = None
+        return state
+
+    def __del__(self):
+        pool = getattr(self, "_io_pool", None)
+        if pool is not None and getattr(self, "_io_pool_pid", None) == os.getpid():
+            pool.shutdown(wait=False)
+
     def __len__(self):
         return self.zarr_cumseqs[-1]
 
-    def __getitem__(self, idx):
+    def _array_keys(self) -> tuple[str, ...]:
+        keys = ["sequence"]
+        if self.has_coverage:
+            keys.append("target")
+        if self.has_genes:
+            keys.extend(("gene_target", "gene_presence", "gene_out_mask"))
+        return tuple(keys)
+
+    def _read_raw_batch(self, indices: list[int]) -> list[dict[str, np.ndarray]]:
+        """Read all required Zarr chunks for ``indices``, concurrently when ``io_threads > 1``."""
         if self.zarr_data is None:
             self._open_zarr()
 
-        # determine zarr indexes
-        zi = np.searchsorted(self.zarr_cumseqs[1:], idx, side="right")
-        si = idx - self.zarr_cumseqs[zi]
+        keys = self._array_keys()
+        coords = []
+        for idx in indices:
+            zi = int(np.searchsorted(self.zarr_cumseqs[1:], idx, side="right"))
+            si = int(idx - self.zarr_cumseqs[zi])
+            coords.append((zi, si))
 
-        # read example
-        seq_indexes = self.zarr_data[zi]["sequence"][si]
+        total_reads = len(coords) * len(keys)
+        if self.io_threads <= 1 or total_reads <= 1:
+            return [{k: self.zarr_data[zi][k][si] for k in keys} for zi, si in coords]
 
-        # read coverage targets if available
-        targets = None
-        if self.has_coverage:
-            targets = self.zarr_data[zi]["target"][si]
+        pool = self._get_io_pool()
+        zarr_data = self.zarr_data
+        futures = [
+            pool.submit(zarr_data[zi][k].__getitem__, si)
+            for zi, si in coords
+            for k in keys
+        ]
+        n_keys = len(keys)
+        raw_items: list[dict[str, np.ndarray]] = []
+        for i in range(len(coords)):
+            offset = i * n_keys
+            raw_items.append(
+                {k: futures[offset + j].result() for j, k in enumerate(keys)}
+            )
+        return raw_items
 
-        # read gene data if available
+    def _assemble_item(self, idx: int, raw: dict[str, np.ndarray]) -> BatchData:
+        seq_indexes = raw["sequence"]
+        targets = raw["target"] if self.has_coverage else None
+
         if self.has_genes:
-            gene_targets = self.zarr_data[zi]["gene_target"][si]
-            gene_presence = self.zarr_data[zi]["gene_presence"][si]
-            gene_out_mask = self.zarr_data[zi]["gene_out_mask"][si]
+            gene_targets = raw["gene_target"]
+            gene_presence = raw["gene_presence"]
+            gene_out_mask = raw["gene_out_mask"]
 
             # Error if sequence has no valid genes for gene-only datasets
             # (should be filtered during data construction)
@@ -287,7 +365,7 @@ class SeqDataset(Dataset):
             gene_presence = torch.from_numpy(gene_presence)
             gene_out_mask = torch.from_numpy(gene_out_mask)
 
-        # stochastic augmentations
+        # stochastic augmentations (always run sequentially in index order for RNG determinism)
         if self.mode == "train":
             # shift
             shift = np.random.choice(np.arange(-1, 2))
@@ -314,6 +392,18 @@ class SeqDataset(Dataset):
             gene_presence=gene_presence if self.has_genes else None,
             gene_out_mask=gene_out_mask if self.has_genes else None,
         )
+
+    def __getitem__(self, idx):
+        return self._assemble_item(idx, self._read_raw_batch([idx])[0])
+
+    def __getitems__(self, indices: list[int]) -> list[BatchData]:
+        """PyTorch DataLoader batched fetch hook: reads all Zarr chunks concurrently."""
+        # Respect subclasses (e.g. IndexedSeqDataset) that override __getitem__
+        # with a custom return type instead of BatchData.
+        if type(self).__getitem__ is not SeqDataset.__getitem__:
+            return [self[idx] for idx in indices]
+        raw_items = self._read_raw_batch(indices)
+        return [self._assemble_item(idx, raw) for idx, raw in zip(indices, raw_items)]
 
 
 class SeqDatasetMLM(Dataset):
