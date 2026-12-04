@@ -238,6 +238,12 @@ class SNP:
         self.alt_allele = alt_alleles_raw[0]
         self.flipped = False
 
+        for allele in (self.ref_allele, self.alt_allele):
+            if not re.fullmatch("[ACGTN]+", allele):
+                raise ValueError(
+                    f"Non-nucleotide allele not supported: {allele} at {self.chr}:{self.pos}"
+                )
+
         if self.rsid == ".":
             self.rsid = "%s:%d" % (self.chr, self.pos)
 

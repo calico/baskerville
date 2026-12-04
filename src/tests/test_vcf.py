@@ -274,6 +274,12 @@ class TestSNP:
         with pytest.raises(ValueError, match="Multi-allelic SNP not supported"):
             SNP(vcf_line)
 
+    @pytest.mark.parametrize("alt", ["<DEL>", "*", "."])
+    def test_snp_symbolic_allele_error(self, alt):
+        """Test SNP with a symbolic or missing alternative allele raises error."""
+        with pytest.raises(ValueError, match="Non-nucleotide allele"):
+            SNP(f"chr1\t1000\trs1000\tA\t{alt}")
+
     def test_snp_flip_alleles(self):
         """Test flipping reference and alternative alleles."""
         vcf_line = "chr1\t1000\trs1000\tA\tT\t60\tPASS\tAF=0.5"
