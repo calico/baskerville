@@ -6,7 +6,7 @@ import pytest
 import pysam
 import numpy as np
 
-from baskerville.dna import dna_1hot
+from baskerville.dna import dna_1hot, hot1_dna
 from baskerville.vcf import (
     VCF,
     SNP,
@@ -14,6 +14,7 @@ from baskerville.vcf import (
     cap_allele,
     fetch_gnomad_annotation,
     lookup_rsid_indexed,
+    make_alt_1hot,
     parse_snp_input,
     write_snp_vcf,
 )
@@ -272,6 +273,23 @@ class TestSNP:
 
         with pytest.raises(ValueError, match="Multi-allelic SNP not supported"):
             SNP(vcf_line)
+
+    @pytest.mark.parametrize("alt", ["<DEL>", "*", "."])
+    def test_snp_symbolic_allele_error(self, alt):
+        """Test SNP with a symbolic or missing alternative allele raises error."""
+        with pytest.raises(ValueError, match="Non-nucleotide allele"):
+            SNP(f"chr1\t1000\trs1000\tA\t{alt}")
+
+    @pytest.mark.parametrize("ref,alt", [("GT", "GTCC"), ("GTA", "GT")])
+    def test_snp_unnormalized_indel_error(self, ref, alt):
+        """Test indel sharing more than its anchor base raises error."""
+        with pytest.raises(ValueError, match="normalize"):
+            SNP(f"chr1\t1000\trs1000\t{ref}\t{alt}")
+
+    @pytest.mark.parametrize("ref,alt", [("GT", "GACC"), ("GT", "CCAA"), ("GTA", "GA")])
+    def test_snp_complex_indel_accepted(self, ref, alt):
+        """Test normalized complex indels parse."""
+        SNP(f"chr1\t1000\trs1000\t{ref}\t{alt}")
 
     def test_snp_flip_alleles(self):
         """Test flipping reference and alternative alleles."""
@@ -586,3 +604,28 @@ class TestWriteSnpVcf:
         finally:
             if os.path.exists(out_path):
                 os.unlink(out_path)
+
+
+class TestMakeAlt1hot:
+    """Test cases for make_alt_1hot across SNVs, MNVs, and simple/complex indels."""
+
+    @pytest.mark.parametrize(
+        "ref_allele,alt_allele,expected",
+        [
+            ("G", "T", "ACTTACGT"),
+            ("GT", "CA", "ACCAACGT"),
+            ("GTA", "G", "ACGCGTNN"),
+            ("GTA", "GC", "ACGCCGTN"),
+            ("GTA", "CC", "ACCCCGTN"),
+            ("G", "GTT", "ACGTTTAC"),
+            ("GT", "GACC", "ACGACCAC"),
+            ("GT", "CCAA", "ACCCAAAC"),
+            ("G", "CA", "ACCATACG"),
+        ],
+    )
+    def test_make_alt_1hot_variants(self, ref_allele, alt_allele, expected):
+        ref_seq = "ACGTACGT"
+        ref_1hot = dna_1hot(ref_seq)
+        alt_1hot = make_alt_1hot(ref_1hot, 2, ref_allele, alt_allele)
+        assert hot1_dna(alt_1hot) == expected
+        assert hot1_dna(ref_1hot) == ref_seq
