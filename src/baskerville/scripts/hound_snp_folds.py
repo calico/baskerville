@@ -581,7 +581,8 @@ def ensemble_scores(ensemble_dir: str, fold_dirs):
     # open ensemble
     ensemble_h5_file = f"{ensemble_dir}/scores.h5"
     folds_h5_files = [f"{fold_dir}/scores.h5" for fold_dir in fold_dirs]
-    ensemble_h5 = h5py.File(ensemble_h5_file, "w")
+    partial_file = f"{ensemble_h5_file}.partial"
+    ensemble_h5 = h5py.File(partial_file, "w")
 
     # transfer base
     base_keys = [
@@ -636,6 +637,7 @@ def ensemble_scores(ensemble_dir: str, fold_dirs):
         ensemble_h5.create_dataset(snp_stat, data=snp_scores)
 
     ensemble_h5.close()
+    os.replace(partial_file, ensemble_h5_file)
 
 
 def build_snp_cmd(args, model_file, start_i, end_i, out_dir=None, fold_cross=None):

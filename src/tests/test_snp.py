@@ -917,3 +917,20 @@ def test_stitch_flanked_inputs_have_no_padding(ref_allele, alt_allele):
     for x, e in zip(inputs, expected):
         assert ((x == 0) | (x == 1)).all() and (x.sum(1) == 1).all()  # no N
         torch.testing.assert_close(x, e)
+
+
+def test_refalt_track_swap_keeps_original_labels(tmp_path):
+    from baskerville.snps import write_refalt_targets
+
+    targets = pd.DataFrame(
+        {"identifier": ["a+", "a-", "b+", "b-"], "strand_pair": [5, 2, 9, 7]},
+        index=[2, 5, 7, 9],
+    )
+    first = write_refalt_targets(targets, ["a+"], tmp_path)
+    second = write_refalt_targets(targets, ["b+"], tmp_path)
+    assert first.parent != second.parent
+    assert write_refalt_targets(targets, ["a-"], tmp_path) == first
+    for path, indices in [(first, [2, 5]), (second, [7, 9])]:
+        pd.testing.assert_frame_equal(
+            pd.read_csv(path, sep="\t", index_col=0), targets.loc[indices]
+        )

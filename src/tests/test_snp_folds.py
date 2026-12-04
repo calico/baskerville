@@ -15,6 +15,7 @@ import tempfile
 
 from baskerville.scripts.hound_snp_folds import snp_folds
 from baskerville.multi import collect_scores
+from baskerville.snps import write_quantiles
 
 
 class MockArgs:
@@ -463,3 +464,21 @@ def test_folds_gcp_output_dir_keyed_on_command(monkeypatch, tmp_path, script, op
     base = _gcp_output_dir(monkeypatch, tmp_path, script)
     assert _gcp_output_dir(monkeypatch, tmp_path, script) == base
     assert _gcp_output_dir(monkeypatch, tmp_path, script, *option) != base
+
+
+def test_collect_coverage_without_gene_pairs(tmp_path):
+    job_dir = tmp_path / "job0"
+    create_mock_job_output(job_dir, [0])
+    with h5py.File(job_dir / "scores.h5", "r+") as h5:
+        coverage = h5["cov/logSUM"][:]
+        h5["gene_ids"] = np.array([], dtype="S")
+        h5["gene_idx"] = h5["snp_idx"] = np.array([], dtype=np.int32)
+        h5.create_dataset("covgene/logFC", shape=(0, 1), dtype="float16")
+        write_quantiles(h5, ["covgene/logFC"])
+    collect_scores(str(tmp_path), 1)
+    with h5py.File(tmp_path / "scores.h5") as h5:
+        np.testing.assert_equal(h5["cov/logSUM"][:], coverage)
+        assert h5["covgene/logFC"].shape == (0, 1)
+        thresholds = h5["covgene/logFC_quantiles"][:]
+        assert thresholds.shape == (1, len(h5["quantiles"]))
+        assert np.isnan(thresholds).all()

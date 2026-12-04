@@ -210,20 +210,16 @@ def _collect_scores_gene(
     # Create global SNP/gene to index mappings
     snp_to_global_idx = {snp_id: idx for idx, snp_id in enumerate(all_snp_ids)}
     gene_to_global_idx = {gene_id: idx for idx, gene_id in enumerate(all_gene_ids)}
-    assert len(all_gene_ids) > 0, (
-        "No gene IDs found across jobs. Ensure jobs have valid gene data."
-    )
-    assert len(all_snp_ids) > 0, (
-        "No SNP IDs found across jobs. Ensure jobs have valid SNP data."
-    )
 
     # 3. Count total SNP-gene pairs and get per-job pair counts
     total_snp_gene_pairs, job_pair_counts = _count_items_across_jobs(
         out_dir, num_jobs, h5f_name, "snp_idx"
     )
-    assert total_snp_gene_pairs > 0, (
-        "No SNP-gene pairs found across jobs. Ensure jobs have valid SNP-gene data."
-    )
+    if total_snp_gene_pairs == 0:
+        print(
+            f"WARNING: no SNP-gene pairs across {num_jobs} jobs in {out_dir}; "
+            "check that the GTF matches the VCF's genome build and chromosome names."
+        )
 
     # 4. Initialize final HDF5 file
     final_h5_file = _get_final_file_path(out_dir, h5f_name)

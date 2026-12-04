@@ -1,4 +1,6 @@
 import concurrent
+import hashlib
+from pathlib import Path
 from functools import partial
 import json
 import os
@@ -56,6 +58,24 @@ def partition_snp_stats(snp_stats):
     return cov_stats, covgene_stats, gene_stats
 
 
+def write_refalt_targets(targets_df, identifiers, out_dir):
+    """Save selected targets and strand partners in a selection-specific run directory."""
+    missing = set(identifiers).difference(targets_df["identifier"])
+    if missing:
+        raise ValueError(f"Unknown track identifiers: {sorted(missing)}")
+    selected = targets_df["identifier"].isin(identifiers).to_numpy()
+    partners = dataset.strand_pair_indices(targets_df)
+    subset = targets_df[selected | selected[partners]].to_csv(sep="\t")
+
+    key = hashlib.sha256(subset.encode()).hexdigest()[:16]
+    run_dir = Path(out_dir) / f"snp_refalt_{key}"
+    run_dir.mkdir(exist_ok=True)
+    path = run_dir / "targets_subset.txt"
+    if not path.exists():
+        path.write_text(subset)
+    return path
+
+
 def compute_score_quantiles(scores, quantile_thresholds, quantiles):
     """Compute quantile positions for scores.
 
@@ -65,37 +85,24 @@ def compute_score_quantiles(scores, quantile_thresholds, quantiles):
         quantiles: Array of quantile positions (e.g., 0.001, 0.002, ..., 0.999)
 
     Returns:
-        Array of quantile positions corresponding to input scores
+        Largest quantile whose threshold each score reaches (0 below all
+        thresholds); NaN for NaN scores or targets with NaN thresholds.
     """
-    if len(scores.shape) == 1:
-        # Single target case
-        # Find the quantile bin that each score falls into
-        quantile_indices = np.searchsorted(quantile_thresholds, scores, side="right")
-        # Handle edge case: scores higher than max threshold get max quantile
-        quantile_indices = np.where(
-            quantile_indices >= len(quantiles), len(quantiles) - 1, quantile_indices
-        )
-        # Handle edge case: scores lower than min threshold get min quantile
-        quantile_indices = np.maximum(quantile_indices, 0)
-        return quantiles[quantile_indices]
-    else:
-        # Multiple targets case
-        result = np.zeros_like(scores)
-        for target_idx in range(scores.shape[1]):
-            target_scores = scores[:, target_idx]
-            target_thresholds = quantile_thresholds[target_idx, :]
-            # Find the quantile bin that each score falls into
-            quantile_indices = np.searchsorted(
-                target_thresholds, target_scores, side="right"
-            )
-            # Handle edge case: scores higher than max threshold get max quantile
-            quantile_indices = np.where(
-                quantile_indices >= len(quantiles), len(quantiles) - 1, quantile_indices
-            )
-            # Handle edge case: scores lower than min threshold get min quantile
-            quantile_indices = np.maximum(quantile_indices, 0)
-            result[:, target_idx] = quantiles[quantile_indices]
-        return result
+    if scores.ndim == 1:
+        if quantile_thresholds.shape != quantiles.shape:
+            raise ValueError("Expected one threshold per quantile")
+        indices = np.searchsorted(quantile_thresholds, scores, side="right")
+        ranks = np.concatenate([[0], quantiles])[indices]
+        missing = np.isnan(scores) | np.isnan(quantile_thresholds).any()
+        return np.where(missing, np.nan, ranks)
+
+    if quantile_thresholds.shape != (scores.shape[1], len(quantiles)):
+        raise ValueError("Expected one row of quantile thresholds per target")
+    dtype = scores.dtype if np.issubdtype(scores.dtype, np.floating) else float
+    result = np.empty(scores.shape, dtype=dtype)
+    for i, thresholds in enumerate(quantile_thresholds):
+        result[:, i] = compute_score_quantiles(scores[:, i], thresholds, quantiles)
+    return result
 
 
 def score_snps(args):
@@ -1567,7 +1574,7 @@ def write_quantiles(scores_out, snp_stats, norm_file=None):
         scores_out.create_dataset("quantiles", data=quantiles)
 
     for snp_stat in snp_stats:
-        if snp_stat not in ["REF", "ALT"]:
+        if snp_stat not in ("REF", "ALT", "cov/REF", "cov/ALT"):
             quantiles_key = f"{snp_stat}_quantiles"
 
             # Check if the dataset exists
@@ -1587,8 +1594,11 @@ def write_quantiles(scores_out, snp_stats, norm_file=None):
                             f"SNP statistic '{snp_stat}' not found in normalization file {norm_file}"
                         )
 
-                    # compute quantiles from normalization file
                     score_q = norm_h5[quantiles_key][:]
+            elif len(scores_out[snp_stat]) == 0:
+                score_q = np.full(
+                    (scores_out[snp_stat].shape[1], len(quantiles)), np.nan
+                )
             else:
                 # compute quantiles from current scores
                 score_q = np.nanquantile(scores_out[snp_stat], quantiles, axis=0).T
