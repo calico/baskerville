@@ -280,6 +280,17 @@ class TestSNP:
         with pytest.raises(ValueError, match="Non-nucleotide allele"):
             SNP(f"chr1\t1000\trs1000\tA\t{alt}")
 
+    @pytest.mark.parametrize("ref,alt", [("GT", "GTCC"), ("GTA", "GT")])
+    def test_snp_unnormalized_indel_error(self, ref, alt):
+        """Test indel sharing more than its anchor base raises error."""
+        with pytest.raises(ValueError, match="normalize"):
+            SNP(f"chr1\t1000\trs1000\t{ref}\t{alt}")
+
+    @pytest.mark.parametrize("ref,alt", [("GT", "GACC"), ("GT", "CCAA"), ("GTA", "GA")])
+    def test_snp_complex_indel_accepted(self, ref, alt):
+        """Test normalized complex indels parse."""
+        SNP(f"chr1\t1000\trs1000\t{ref}\t{alt}")
+
     def test_snp_flip_alleles(self):
         """Test flipping reference and alternative alleles."""
         vcf_line = "chr1\t1000\trs1000\tA\tT\t60\tPASS\tAF=0.5"

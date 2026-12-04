@@ -26,7 +26,7 @@ python -m baskerville.scripts.hound_snp \
 
 - `params_file`: JSON file containing model parameters
 - `model_file`: Trained model file (.pth format)
-- `vcf_file`: Input VCF file containing variants to score
+- `vcf_file`: Input VCF file containing biallelic variants to score. Indel alleles may share at most one leading base (as after `bcftools norm`).
 - `-t, --targets_file`: File specifying target indexes and labels in table format
 - `-f, --genome_fasta`: Reference genome FASTA file
 

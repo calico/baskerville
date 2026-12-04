@@ -243,6 +243,13 @@ class SNP:
                 raise ValueError(
                     f"Non-nucleotide allele not supported: {allele} at {self.chr}:{self.pos}"
                 )
+        if len(self.ref_allele) != len(self.alt_allele) and (
+            self.ref_allele[:2] == self.alt_allele[:2]
+        ):
+            raise ValueError(
+                f"Indel {self.ref_allele}>{self.alt_allele} at {self.chr}:{self.pos} "
+                "shares more than one leading base; normalize with bcftools norm."
+            )
 
         if self.rsid == ".":
             self.rsid = "%s:%d" % (self.chr, self.pos)
