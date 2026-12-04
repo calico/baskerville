@@ -394,10 +394,14 @@ class SeqDataset(Dataset):
         )
 
     def __getitem__(self, idx):
-        return self.__getitems__([idx])[0]
+        return self._assemble_item(idx, self._read_raw_batch([idx])[0])
 
     def __getitems__(self, indices: list[int]) -> list[BatchData]:
         """PyTorch DataLoader batched fetch hook: reads all Zarr chunks concurrently."""
+        # Respect subclasses (e.g. IndexedSeqDataset) that override __getitem__
+        # with a custom return type instead of BatchData.
+        if type(self).__getitem__ is not SeqDataset.__getitem__:
+            return [self[idx] for idx in indices]
         raw_items = self._read_raw_batch(indices)
         return [self._assemble_item(idx, raw) for idx, raw in zip(indices, raw_items)]
 

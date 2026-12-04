@@ -546,3 +546,13 @@ def test_seq_dataset_getitems_matches_getitem_and_is_pickle_safe(tmp_path):
     expected = BatchData.collate([ds_eval[i] for i in range(3)])
     assert torch.equal(batches[0].sequence, expected.sequence)
     assert torch.equal(batches[0].coverage_targets, expected.coverage_targets)
+
+    # Subclasses overriding __getitem__ (e.g. IndexedSeqDataset) must keep custom output.
+    class _IndexedSubclass(SeqDataset):
+        def __getitem__(self, idx):
+            return idx, super().__getitem__(idx).sequence
+
+    sub_ds = _IndexedSubclass(str(tmp_path), "train", mode="eval")
+    sub_batch = next(iter(DataLoader(sub_ds, batch_size=2)))
+    assert sub_batch[0].tolist() == [0, 1]
+    assert sub_batch[1].shape == (2, 4, seq_length)
