@@ -685,6 +685,10 @@ class DatasetMetrics:
 
         return results
 
+    def has_updates(self) -> bool:
+        """Whether any batch was recorded since the last reset."""
+        return self.loss._count > 0
+
     def reset(self):
         """Reset all metrics."""
         self.loss.reset()

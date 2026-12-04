@@ -786,13 +786,19 @@ class Trainer:
         for di in range(self.num_datasets):
             log_out.write(f"\n  Data {di}")
 
-            # training metrics
-            train_results = self.train_metrics[di].compute()
-            log_out.write(
-                f" - {self.train_metrics[di].format_log('train', train_results)}"
-            )
-            self.loss_nan |= math.isnan(train_results["loss"])
-            split_results = [("train", train_results)]
+            # training metrics (none if the dataset had no batches this epoch,
+            # e.g. upsampling rate 0: it is then evaluated but not trained)
+            split_results = []
+            if self.train_metrics[di].has_updates():
+                train_results = self.train_metrics[di].compute()
+                log_out.write(
+                    f" - {self.train_metrics[di].format_log('train', train_results)}"
+                )
+                self.loss_nan |= math.isnan(train_results["loss"])
+                split_results.append(("train", train_results))
+            else:
+                train_results = None
+                log_out.write(" - train: no batches")
 
             # validation metrics
             if len(self.eval_data) > 0 and di < n_eval_datasets:
@@ -804,7 +810,7 @@ class Trainer:
                     stop_results.append(valid_results)
                 self.loss_nan |= math.isnan(valid_results["loss"])
                 split_results.append(("valid", valid_results))
-            elif len(self.eval_data) == 0:
+            elif len(self.eval_data) == 0 and train_results is not None:
                 stop_results.append(train_results)
 
             for split, results in split_results:
