@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import glob
 import json
 import multiprocessing
@@ -113,6 +114,16 @@ class MultiDataset(Dataset):
 
         # Return the item and which dataset it came from (1-based index)
         return dataset_idx, self.datasets[dataset_idx][local_idx]
+
+    def __getitems__(self, indices):
+        """Fetch a one-dataset batch (as MultiSampler makes) through its dataset's batched read."""
+        dis = np.searchsorted(self.cumulative_lengths, indices, side="right")
+        di = int(dis[0])
+        ds = self.datasets[di]
+        if (dis != di).any() or not hasattr(ds, "__getitems__"):
+            return [self[i] for i in indices]
+        local = [idx - self.cumulative_lengths[di] + len(ds) for idx in indices]
+        return [(di, item) for item in ds.__getitems__(local)]
 
 
 class SeqDataset(Dataset):
@@ -239,27 +250,43 @@ class SeqDataset(Dataset):
     def __getitem__(self, idx):
         if self.zarr_data is None:
             self._open_zarr()
+        return self._assemble(idx, *self._read(idx))
 
-        # determine zarr indexes
+    def __getitems__(self, indices):
+        """Read a batch's examples concurrently, then augment them in order.
+
+        Each example's zarr reads block on storage, and zarr releases the GIL while
+        reading and decompressing, so threads overlap the waits.
+        """
+        # a subclass that overrides __getitem__ keeps its items
+        if type(self).__getitem__ is not SeqDataset.__getitem__:
+            return [self[i] for i in indices]
+        if self.zarr_data is None:
+            self._open_zarr()
+        with ThreadPoolExecutor(len(indices)) as pool:
+            reads = pool.map(self._read, indices)
+            return [self._assemble(idx, *read) for idx, read in zip(indices, reads)]
+
+    def _read(self, idx):
+        """Read example `idx`'s arrays from zarr."""
         zi = np.searchsorted(self.zarr_cumseqs[1:], idx, side="right")
         si = idx - self.zarr_cumseqs[zi]
-
-        # read example
-        seq_indexes = self.zarr_data[zi]["sequence"][si]
-
-        # read coverage targets if available
-        targets = None
-        if self.has_coverage:
-            targets = self.zarr_data[zi]["target"][si]
-
-        # read gene data if available
+        zd = self.zarr_data[zi]
+        targets = zd["target"][si] if self.has_coverage else None
+        genes = (None, None, None)
         if self.has_genes:
-            gene_targets = self.zarr_data[zi]["gene_target"][si]
-            gene_presence = self.zarr_data[zi]["gene_presence"][si]
-            gene_out_mask = self.zarr_data[zi]["gene_out_mask"][si]
+            genes = tuple(
+                zd[k][si] for k in ("gene_target", "gene_presence", "gene_out_mask")
+            )
+        return zd["sequence"][si], targets, *genes
 
-            # Error if sequence has no valid genes for gene-only datasets
-            # (should be filtered during data construction)
+    def _assemble(
+        self, idx, seq_indexes, targets, gene_targets, gene_presence, gene_out_mask
+    ):
+        """Crop, augment, and convert example `idx`'s arrays to a BatchData."""
+        # Error if sequence has no valid genes for gene-only datasets
+        # (should be filtered during data construction)
+        if self.has_genes:
             if not gene_presence.any() and not self.has_coverage:
                 raise ValueError(
                     f"Sequence {idx} has no valid genes. Gene-only datasets should "

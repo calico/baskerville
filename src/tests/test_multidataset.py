@@ -110,3 +110,13 @@ def test_specific_indices(multi_dataset, idx, expected_dataset, expected_item):
     dataset_idx, item = multi_dataset[idx]
     assert dataset_idx == expected_dataset
     assert item == expected_item
+
+
+def test_getitems(multi_dataset):
+    """A batch from one dataset is fetched through it, with local indices."""
+    assert multi_dataset.__getitems__([6, 5, 8]) == [(2, 7), (2, 6), (2, 9)]
+
+
+def test_getitems_mixed(multi_dataset):
+    """A batch spanning datasets falls back to per-item reads."""
+    assert multi_dataset.__getitems__([2, 3]) == [(0, 3), (1, 4)]

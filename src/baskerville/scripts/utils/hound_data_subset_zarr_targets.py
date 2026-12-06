@@ -24,20 +24,9 @@ Example usage:
 
 
 class IndexedSeqDataset(dataset.SeqDataset):
-    """Same as SeqDataset, but __getitem__ returns (idx, seq_indexes, targets)."""
+    """Same as SeqDataset, but items are the raw (idx, seq_indexes, targets)."""
 
-    def __getitem__(self, idx):
-        if self.zarr_data is None:
-            self._open_zarr()
-
-        # determine zarr indexes
-        zi = np.searchsorted(self.zarr_cumseqs[1:], idx, side="right")
-        si = idx - self.zarr_cumseqs[zi]
-
-        # read example
-        seq_indexes = self.zarr_data[zi]["sequence"][si]
-        targets = self.zarr_data[zi]["target"][si]
-
+    def _assemble(self, idx, seq_indexes, targets, *_genes):
         return idx, seq_indexes, targets
 
 
@@ -122,7 +111,9 @@ def subset_zarr_for_fold(
             del fold_zarr_root[name]
 
     # --- CREATE DATALOADER ---
-    dataset_obj = IndexedSeqDataset(og_data_dir, split_label=f"fold{fi}", mode="eval")
+    dataset_obj = IndexedSeqDataset(
+        og_data_dir, split_label=f"fold{fi}", mode="eval", skip_genes=True
+    )
     dataloader = torch.utils.data.DataLoader(
         dataset_obj,
         batch_size=batch_size,
