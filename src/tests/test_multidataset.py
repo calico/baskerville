@@ -9,12 +9,17 @@ from baskerville.dataset import MultiDataset
 class SimpleDataset(Dataset):
     def __init__(self, data: List[int]):
         self.data = data
+        self.batches = []
 
     def __len__(self):
         return len(self.data)
 
     def __getitem__(self, idx: int):
         return self.data[idx]
+
+    def __getitems__(self, idxs: List[int]):
+        self.batches.append(idxs)
+        return [self.data[i] for i in idxs]
 
 
 @pytest.fixture
@@ -115,6 +120,7 @@ def test_specific_indices(multi_dataset, idx, expected_dataset, expected_item):
 def test_getitems(multi_dataset):
     """A batch from one dataset is fetched through it, with local indices."""
     assert multi_dataset.__getitems__([6, 5, 8]) == [(2, 7), (2, 6), (2, 9)]
+    assert multi_dataset.datasets[2].batches == [[1, 0, 3]]
 
 
 def test_getitems_mixed(multi_dataset):
