@@ -15,6 +15,27 @@ from baskerville import dna
 from baskerville.types import BatchData
 
 
+def assert_batched_matches_serial(dataset, indices):
+    """__getitems__ returns what serial __getitem__ calls do under the same RNG state."""
+    np.random.seed(0)
+    serial = [dataset[i] for i in indices]
+    np.random.seed(0)
+    batched = dataset.__getitems__(indices)
+    assert len(batched) == len(serial)
+    for b, s in zip(batched, serial):
+        for field in (
+            "sequence",
+            "coverage_targets",
+            "gene_targets",
+            "gene_presence",
+            "gene_out_mask",
+        ):
+            bv, sv = getattr(b, field), getattr(s, field)
+            assert (bv is None) == (sv is None)
+            if sv is not None:
+                assert torch.equal(bv, sv), field
+
+
 class TestSeqDataset:
     # Dataset parameters
     train_seqs = 5
@@ -166,6 +187,21 @@ class TestSeqDataset:
                 assert False
 
         assert len(observed_cases) == 6
+
+    def test_getitems(self, mock_data_dir):
+        """Batched reads match serial reads, augmentations included."""
+        dataset = SeqDataset(data_dir=mock_data_dir, split_label="train", mode="train")
+        assert_batched_matches_serial(dataset, [3, 0, 2, 1])
+
+    def test_getitems_subclass(self, mock_data_dir):
+        """A subclass overriding __getitem__ gets its own items from a batch."""
+
+        class Tagged(SeqDataset):
+            def __getitem__(self, idx):
+                return idx
+
+        dataset = Tagged(data_dir=mock_data_dir, split_label="train", mode="eval")
+        assert dataset.__getitems__([2, 0]) == [2, 0]
 
     def test_oob(self, mock_data_dir):
         """Test that accessing an index out of bounds raises IndexError."""
@@ -414,6 +450,13 @@ class TestSeqDatasetGene:
 
         assert result.sequence.shape == (self.seq_depth, self.seq_length)
         assert result.coverage_targets.shape == (self.num_targets, self.target_length)
+
+    def test_getitems_with_genes(self, mock_gene_data_dir):
+        """Batched reads match serial reads with gene data."""
+        dataset = SeqDataset(
+            data_dir=mock_gene_data_dir, split_label="train", mode="train"
+        )
+        assert_batched_matches_serial(dataset, [1, 0])
 
     def test_dataloader_with_genes(self, mock_gene_data_dir):
         """Test DataLoader with gene data."""
