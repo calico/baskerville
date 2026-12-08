@@ -433,6 +433,7 @@ def score_snps(args):
                         gene_masks,
                         gom,
                         output_stride,
+                        average=getattr(args, "indel_average", False),
                     )
 
                     # full-sequence coverage scores (always)
@@ -743,6 +744,7 @@ def score_gene_snps(args):
                         gene_masks,
                         gom,
                         output_stride,
+                        average=getattr(args, "indel_average", False),
                     )
 
                     for gi, gene in enumerate(gsc.genes):
@@ -1442,6 +1444,7 @@ def predict_variant(
     gene_masks=None,
     gom=None,
     output_stride=None,
+    average=False,
 ):
     """Predict reference and alternate alleles, swapping outputs if snp.flipped.
 
@@ -1464,6 +1467,9 @@ def predict_variant(
         gene_masks (callable): (shift, indel_size, var_pos) -> gene masks.
         gom (torch.Tensor): Reference-frame gene output mask, or None.
         output_stride (int): Output bin width, for realignment without stitch.
+        average (bool): Without stitch, also predict the alternate at
+          shifts - indel_size and pair both alternate predictions with the
+          reference, so scores average the left- and right-matched alleles.
 
     Returns:
         rp_cov, ap_cov, rp_gene, ap_gene (gene None without gene predictions),
@@ -1484,6 +1490,13 @@ def predict_variant(
             ref_gene = ref_gene + ref_gene2
             if gom is not None:
                 score_gom, _ = gene_masks(0, indel_size, snp.pos)
+    elif average and indel_size != 0:
+        shifts2 = [shift - indel_size for shift in shifts]
+        alt_cov2, alt_gene2 = predict(alt_1hot, shifts2, indel_size, snp.pos)
+        alt_cov = [p for pair in zip(alt_cov, alt_cov2) for p in pair]
+        alt_gene = [p for pair in zip(alt_gene, alt_gene2) for p in pair]
+        ref_cov = [p for p in ref_cov for _ in range(2)]
+        ref_gene = [p for p in ref_gene for _ in range(2)]
     elif indel_size != 0 and output_stride:
         alt_cov = realign_preds(
             ref_cov, alt_cov, snp_seq_bin, indel_size, output_stride

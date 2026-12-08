@@ -92,6 +92,12 @@ def main(argv=None):
         help="Stitch the longer indel allele to align with the shorter; otherwise realign the alternate's downstream bins by the nearest whole bin [Default: %(default)s]",
     )
     parser.add_argument(
+        "--indel_average",
+        default=False,
+        action="store_true",
+        help="With --no-indel_stitch, average scores of the left- and right-matched alternate alleles [Default: %(default)s]",
+    )
+    parser.add_argument(
         "--local_window",
         default=2048,
         type=int,

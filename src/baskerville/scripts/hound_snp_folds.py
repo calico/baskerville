@@ -106,6 +106,12 @@ def main():
         help="Stitch the longer indel allele to align with the shorter [Default: %(default)s]",
     )
     snp_group.add_argument(
+        "--indel_average",
+        default=False,
+        action="store_true",
+        help="With --no-indel_stitch, average the left- and right-matched alternate alleles [Default: %(default)s]",
+    )
+    snp_group.add_argument(
         "--local_window",
         default=2048,
         type=int,
@@ -671,6 +677,9 @@ def build_snp_cmd(args, model_file, start_i, end_i, out_dir=None, fold_cross=Non
 
     if hasattr(args, "indel_stitch") and not args.indel_stitch:
         cmd_parts.append("--no-indel_stitch")
+
+    if getattr(args, "indel_average", False):
+        cmd_parts.append("--indel_average")
 
     if hasattr(args, "local_window") and args.local_window != 2048:
         cmd_parts.extend(["--local_window", str(args.local_window)])
