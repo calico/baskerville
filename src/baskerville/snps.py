@@ -1287,7 +1287,10 @@ def initialize_output_h5(
                     score_map_snp_idx.append(snp_to_index[id(snp_in_gsc)])
                     score_map_gene_idx.append(gene_to_index[gene.kv["gene_id"]])
 
-        scores_out.create_dataset("snp_idx", data=np.array(score_map_snp_idx))
+        snp_idx = scores_out.create_dataset(
+            "snp_idx", data=score_map_snp_idx, dtype="int64"
+        )
+        snp_idx.attrs["by_row"] = True
         scores_out.create_dataset("gene_idx", data=np.array(score_map_gene_idx))
 
         num_pairs = len(score_map_snp_idx)
