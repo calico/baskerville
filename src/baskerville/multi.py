@@ -175,6 +175,26 @@ def _collect_scores_genome(
         write_quantiles(final_h5, score_keys, norm_file)
 
 
+def _read_snp_indices(shard: h5py.File) -> np.ndarray:
+    """Read shard-local pair indices, rejecting ambiguous legacy ID mappings."""
+    dataset = shard["snp_idx"]
+    indices = dataset[:]
+    if not len(indices):
+        return indices.astype(np.int64)  # Legacy empty datasets can be float64.
+    snps = shard["snp"]
+    if not np.issubdtype(indices.dtype, np.integer) or (
+        indices.min() < 0 or indices.max() >= len(snps)
+    ):
+        raise ValueError(
+            f"{shard.filename}: snp_idx must contain integer rows in [0, {len(snps)})."
+        )
+    if not dataset.attrs.get("by_row") and len(set(snps[:])) < len(snps):
+        raise ValueError(
+            f"{shard.filename}: duplicate SNP IDs with legacy snp_idx mapping. Rescore this shard."
+        )
+    return indices.astype(np.int64, copy=False)
+
+
 def _collect_scores_gene(
     out_dir: str,
     num_jobs: int,
@@ -184,17 +204,17 @@ def _collect_scores_gene(
     """Collect parallel SAD jobs\' output for gene-specific SNP scoring mode."""
     assert num_jobs > 0
 
-    # 1. Collect all SNP IDs and count SNPs per job
-    snp_ids_data = _collect_string_datasets_across_jobs(
-        out_dir, num_jobs, h5f_name, ["snp"]
-    )
-    all_snp_ids = snp_ids_data.get("snp", [])
-    total_snps, job_snp_counts = _count_items_across_jobs(
-        out_dir, num_jobs, h5f_name, "snp"
-    )
+    # Validate shard indices before opening the merged file for writing.
+    all_snp_ids = []
+    job_snp_indices = []
+    for pi in range(num_jobs):
+        with h5py.File(_get_job_file_path(out_dir, pi, h5f_name), "r") as job_h5:
+            job_snp_indices.append(_read_snp_indices(job_h5) + len(all_snp_ids))
+            all_snp_ids.extend(job_h5["snp"][:])
+    total_snps = len(all_snp_ids)
 
     # 2. Validate that we have SNPs to process
-    if len(all_snp_ids) == 0:
+    if total_snps == 0:
         raise ValueError(
             f"No SNPs found across {num_jobs} jobs in {out_dir}. "
             "This indicates a problem with the input data or job processing."
@@ -207,14 +227,10 @@ def _collect_scores_gene(
     all_gene_ids_set = set(gene_ids_data.get("gene_ids", []))
     all_gene_ids = sorted(list(all_gene_ids_set))
 
-    # Create global SNP/gene to index mappings
-    snp_to_global_idx = {snp_id: idx for idx, snp_id in enumerate(all_snp_ids)}
+    # Create global gene index mapping (SNPs map by job offset; IDs need not be unique)
     gene_to_global_idx = {gene_id: idx for idx, gene_id in enumerate(all_gene_ids)}
 
-    # 3. Count total SNP-gene pairs and get per-job pair counts
-    total_snp_gene_pairs, job_pair_counts = _count_items_across_jobs(
-        out_dir, num_jobs, h5f_name, "snp_idx"
-    )
+    total_snp_gene_pairs = sum(map(len, job_snp_indices))
     if total_snp_gene_pairs == 0:
         print(
             f"WARNING: no SNP-gene pairs across {num_jobs} jobs in {out_dir}; "
@@ -267,7 +283,10 @@ def _collect_scores_gene(
             )
 
         # 9. Create and populate remapped snp_idx and gene_idx arrays, and copy scores
-        final_snp_idx = np.zeros(total_snp_gene_pairs, dtype=np.int32)
+        final_snp_idx = final_h5.create_dataset(
+            "snp_idx", (total_snp_gene_pairs,), dtype=np.int32
+        )
+        final_snp_idx.attrs["by_row"] = True
         final_gene_idx = np.zeros(total_snp_gene_pairs, dtype=np.int32)
 
         current_pair_offset = 0
@@ -276,8 +295,8 @@ def _collect_scores_gene(
         for pi in range(num_jobs):
             job_h5_file = _get_job_file_path(out_dir, pi, h5f_name)
             with h5py.File(job_h5_file, "r") as job_h5:
-                num_pairs_in_job = job_pair_counts[pi]
-                num_snps_in_job = job_snp_counts[pi]
+                num_pairs_in_job = len(job_snp_indices[pi])
+                num_snps_in_job = len(job_h5["snp"])
 
                 # Copy SNP-indexed score data
                 for key in snp_score_keys:
@@ -288,25 +307,19 @@ def _collect_scores_gene(
 
                 if num_pairs_in_job > 0:
                     # Remap SNP-gene pair indices
-                    job_local_snp_ids = [s.decode() for s in job_h5["snp"][:]]
                     job_local_gene_ids = [g.decode() for g in job_h5["gene_ids"][:]]
-
-                    job_local_snp_idx_to_global = {
-                        local_idx: snp_to_global_idx[snp_id]
-                        for local_idx, snp_id in enumerate(job_local_snp_ids)
-                    }
                     job_local_gene_idx_to_global = {
                         local_idx: gene_to_global_idx[gene_id]
                         for local_idx, gene_id in enumerate(job_local_gene_ids)
                     }
 
-                    job_h5_snp_indices = job_h5["snp_idx"][:]
+                    pair_rows = slice(
+                        current_pair_offset, current_pair_offset + num_pairs_in_job
+                    )
+                    final_snp_idx[pair_rows] = job_snp_indices[pi]
                     job_h5_gene_indices = job_h5["gene_idx"][:]
 
                     for i in range(num_pairs_in_job):
-                        final_snp_idx[current_pair_offset + i] = (
-                            job_local_snp_idx_to_global[job_h5_snp_indices[i]]
-                        )
                         final_gene_idx[current_pair_offset + i] = (
                             job_local_gene_idx_to_global[job_h5_gene_indices[i]]
                         )
@@ -314,17 +327,12 @@ def _collect_scores_gene(
                     # Copy pair-indexed score data
                     for key in pair_score_keys:
                         if key in job_h5 and key in final_h5:
-                            final_h5[key][
-                                current_pair_offset : current_pair_offset
-                                + num_pairs_in_job
-                            ] = job_h5[key][:]
+                            final_h5[key][pair_rows] = job_h5[key][:]
 
                     current_pair_offset += num_pairs_in_job
 
                 current_snp_offset += num_snps_in_job
 
-        # Save the remapped index arrays
-        final_h5.create_dataset("snp_idx", data=final_snp_idx)
         final_h5.create_dataset("gene_idx", data=final_gene_idx)
 
         # 10. Recompute quantile statistics from complete dataset
@@ -365,6 +373,12 @@ def check_progress_h5(
                     )
                 return False
 
+            if (
+                expected_status == "completed"
+                and "snp" in h5_open
+                and "snp_idx" in h5_open
+            ):
+                _read_snp_indices(h5_open)
             return True
     except Exception as e:
         if verbose:

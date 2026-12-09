@@ -302,6 +302,9 @@ The script automatically:
 3. Collects and averages results across folds
 4. Produces final ensemble predictions
 
+Rerunning the same command reuses completed shards. Gene-score shards with duplicate
+SNP IDs are rescored if their pair indices lack the row-mapping marker.
+
 #### Fold-Specific Normalization
 
 When using the `--norm` option with `hound_snp_folds`, the script expects a subdirectory structure:

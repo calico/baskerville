@@ -1218,7 +1218,6 @@ def initialize_output_h5(
     scores_out.create_dataset("progress_status", data="initialized".encode("utf-8"))
 
     # write SNPs
-    snp_ids = [snp.rsid for snp in snps]
     snp_ids_np = np.array([snp.rsid for snp in snps], "S")
     scores_out.create_dataset("snp", data=snp_ids_np)
 
@@ -1277,18 +1276,21 @@ def initialize_output_h5(
         )
         scores_out.create_dataset("gene_ids", data=np.array(gene_ids, "S"))
 
-        # Map SNPs/genes to their positions in the global SNP list
-        snp_to_index = {snp_id: idx for idx, snp_id in enumerate(snp_ids)}
+        # Map SNPs (by object, since IDs need not be unique) and genes to indexes
+        snp_to_index = {id(snp): idx for idx, snp in enumerate(snps)}
         gene_to_index = {gene_id: idx for idx, gene_id in enumerate(gene_ids)}
         score_map_snp_idx = []
         score_map_gene_idx = []
         for gsc in genesnp_clusters:
             for snp_in_gsc in gsc.snps:
                 for gene in gsc.genes:
-                    score_map_snp_idx.append(snp_to_index[snp_in_gsc.rsid])
+                    score_map_snp_idx.append(snp_to_index[id(snp_in_gsc)])
                     score_map_gene_idx.append(gene_to_index[gene.kv["gene_id"]])
 
-        scores_out.create_dataset("snp_idx", data=np.array(score_map_snp_idx))
+        snp_idx = scores_out.create_dataset(
+            "snp_idx", data=score_map_snp_idx, dtype="int64"
+        )
+        snp_idx.attrs["by_row"] = True
         scores_out.create_dataset("gene_idx", data=np.array(score_map_gene_idx))
 
         num_pairs = len(score_map_snp_idx)

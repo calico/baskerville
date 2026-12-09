@@ -14,8 +14,10 @@ import shutil
 import tempfile
 
 from baskerville.scripts.hound_snp_folds import snp_folds
-from baskerville.multi import collect_scores
-from baskerville.snps import write_quantiles
+from baskerville.gene import Gene
+from baskerville.multi import check_progress_h5, collect_scores
+from baskerville.snps import GeneSNPCluster, initialize_output_h5, write_quantiles
+from baskerville.vcf import SNP
 
 
 class MockArgs:
@@ -393,6 +395,65 @@ def test_collect_scores_gene_mode_index_remapping():
             unique_gene_indices = np.unique(gene_idx)
             assert len(unique_gene_indices) == 2
             assert set(unique_gene_indices) == {0, 1}
+
+
+def test_collect_scores_gene_mode_duplicate_snp_ids(tmp_path):
+    for ji, alts in enumerate([("C", "G"), ("T",)]):
+        job_dir = tmp_path / f"job{ji}"
+        job_dir.mkdir()
+        snps = [SNP.from_fields("chrI", 1000, "A", alt) for alt in alts]
+        cluster = GeneSNPCluster()
+        cluster.add_gene(Gene("chrI", "+", {"gene_id": "g1"}))
+        for snp in reversed(snps):
+            cluster.add_snp(snp)
+        with initialize_output_h5(
+            job_dir,
+            snps,
+            1,
+            1,
+            1,
+            gene_stats=["gene/logSUM"],
+            gene_depth=1,
+            genesnp_clusters=[cluster],
+        ) as shard:
+            shard["gene/logSUM"][:] = 1
+            shard["progress_status"][()] = b"completed"
+        assert check_progress_h5(job_dir / "scores.h5")
+
+    collect_scores(tmp_path, 2)
+    with h5py.File(tmp_path / "scores.h5") as merged:
+        np.testing.assert_array_equal(merged["snp"][:], [b"chrI:1000"] * 3)
+        np.testing.assert_array_equal(merged["snp_idx"][:], [1, 0, 2])
+        assert list(merged["alt_allele"][:][merged["snp_idx"][:]]) == [b"G", b"C", b"T"]
+
+
+def test_legacy_shard_resume_with_duplicate_ids(tmp_path):
+    job_dir = tmp_path / "job0"
+    create_mock_job_output(job_dir, [0, 1], gene_mode=True)
+    path = job_dir / "scores.h5"
+    with h5py.File(path, "r+") as shard:
+        shard["progress_status"] = b"completed"
+    assert check_progress_h5(path)
+
+    with h5py.File(path, "r+") as shard:
+        shard["snp"][0] = shard["snp"][1]
+        shard["snp_idx"][:] = 1
+    assert not check_progress_h5(path)
+    with pytest.raises(ValueError, match="Rescore this shard"):
+        collect_scores(tmp_path, 1)
+
+
+@pytest.mark.parametrize(("job", "invalid_index"), [(0, 2), (1, -1)])
+def test_collect_rejects_snp_index_outside_shard(tmp_path, job, invalid_index):
+    for ji in range(2):
+        create_mock_job_output(
+            tmp_path / f"job{ji}", [2 * ji, 2 * ji + 1], gene_mode=True
+        )
+    with h5py.File(tmp_path / f"job{job}" / "scores.h5", "r+") as shard:
+        shard["snp_idx"][0] = invalid_index
+    with pytest.raises(ValueError, match=rf"job{job}/scores.h5.*snp_idx"):
+        collect_scores(tmp_path, 2)
+    assert not (tmp_path / "scores.h5").exists()
 
 
 if __name__ == "__main__":
