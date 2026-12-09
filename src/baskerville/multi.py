@@ -207,8 +207,7 @@ def _collect_scores_gene(
     all_gene_ids_set = set(gene_ids_data.get("gene_ids", []))
     all_gene_ids = sorted(list(all_gene_ids_set))
 
-    # Create global SNP/gene to index mappings
-    snp_to_global_idx = {snp_id: idx for idx, snp_id in enumerate(all_snp_ids)}
+    # Create global gene index mapping (SNPs map by job offset; IDs need not be unique)
     gene_to_global_idx = {gene_id: idx for idx, gene_id in enumerate(all_gene_ids)}
 
     # 3. Count total SNP-gene pairs and get per-job pair counts
@@ -288,13 +287,7 @@ def _collect_scores_gene(
 
                 if num_pairs_in_job > 0:
                     # Remap SNP-gene pair indices
-                    job_local_snp_ids = [s.decode() for s in job_h5["snp"][:]]
                     job_local_gene_ids = [g.decode() for g in job_h5["gene_ids"][:]]
-
-                    job_local_snp_idx_to_global = {
-                        local_idx: snp_to_global_idx[snp_id]
-                        for local_idx, snp_id in enumerate(job_local_snp_ids)
-                    }
                     job_local_gene_idx_to_global = {
                         local_idx: gene_to_global_idx[gene_id]
                         for local_idx, gene_id in enumerate(job_local_gene_ids)
@@ -305,7 +298,7 @@ def _collect_scores_gene(
 
                     for i in range(num_pairs_in_job):
                         final_snp_idx[current_pair_offset + i] = (
-                            job_local_snp_idx_to_global[job_h5_snp_indices[i]]
+                            current_snp_offset + job_h5_snp_indices[i]
                         )
                         final_gene_idx[current_pair_offset + i] = (
                             job_local_gene_idx_to_global[job_h5_gene_indices[i]]

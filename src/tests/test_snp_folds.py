@@ -395,6 +395,20 @@ def test_collect_scores_gene_mode_index_remapping():
             assert set(unique_gene_indices) == {0, 1}
 
 
+def test_collect_scores_gene_mode_duplicate_snp_ids():
+    """SNP-gene pairs map by row, so duplicate SNP IDs (e.g. '.' -> chr:pos) stay distinct."""
+    with tempfile.TemporaryDirectory() as out_dir:
+        for ji, snps in enumerate([[0, 1], [2, 3]]):
+            job_dir = os.path.join(out_dir, f"job{ji}")
+            create_mock_job_output(job_dir, snps, gene_mode=True)
+            with h5py.File(os.path.join(job_dir, "scores.h5"), "a") as h5f:
+                del h5f["snp"]
+                h5f.create_dataset("snp", data=np.array([b"chrI:1000"] * 2))
+        collect_scores(out_dir, 2)
+        with h5py.File(os.path.join(out_dir, "scores.h5"), "r") as h5f:
+            assert list(h5f["snp_idx"][:]) == [0, 0, 1, 1, 2, 2, 3, 3]
+
+
 if __name__ == "__main__":
     pytest.main([__file__])
 
