@@ -1,0 +1,314 @@
+"""Numerical parity, determinism, and reproducibility tests for E2 optimizations."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+from torch.utils.data import DataLoader
+import zarr
+
+from baskerville import blocks, dataset, metrics, seqnn, trainer
+
+
+def test_stem_conv2d_cl_fp64_parity() -> None:
+    torch.manual_seed(0)
+    conv_dna = blocks.ConvDNA(
+        out_channels=16, kernel_size=13, pool_size=2, act_func="silu"
+    ).double()
+    conv_tower = blocks.ConvTower(
+        in_channels=16,
+        out_channels=32,
+        kernel_size=5,
+        divisible_by=4,
+        pool_size=2,
+        repeat=3,
+        act_func="silu",
+        norm_type="batch",
+    ).double()
+    stem_cl = blocks.StemConv2dCL(
+        in_channels=4,
+        init_channels=16,
+        out_channels=32,
+        init_kernel_size=13,
+        kernel_size=5,
+        divisible_by=4,
+        init_pool_size=2,
+        pool_size=2,
+        repeat=3,
+        act_func="silu",
+        norm_type="batch",
+    ).double()
+    stem_cl.copy_weights_from(conv_dna, conv_tower)
+
+    x_ref = torch.randn(2, 4, 256, dtype=torch.float64, requires_grad=True)
+    x_cl = x_ref.detach().clone().requires_grad_(True)
+
+    y_ref, _ = conv_tower(conv_dna(x_ref))
+    y_cl = stem_cl(x_cl)
+    torch.testing.assert_close(y_ref, y_cl, rtol=1e-12, atol=1e-12)
+
+    g = torch.randn_like(y_ref)
+    y_ref.backward(g)
+    y_cl.backward(g)
+    torch.testing.assert_close(x_ref.grad, x_cl.grad, rtol=1e-11, atol=1e-11)
+    torch.testing.assert_close(
+        conv_dna.conv.weight.grad,
+        stem_cl.conv_dna.weight.grad.squeeze(2),
+        rtol=1e-11,
+        atol=1e-11,
+    )
+    conv_blocks = [m for m in conv_tower.layers if not isinstance(m, torch.nn.MaxPool1d)]
+    for i, cb in enumerate(conv_blocks):
+        torch.testing.assert_close(
+            cb.norm.layer.running_mean, stem_cl.norms[i].running_mean, rtol=1e-12, atol=1e-12
+        )
+        torch.testing.assert_close(
+            cb.norm.layer.running_var, stem_cl.norms[i].running_var, rtol=1e-12, atol=1e-12
+        )
+
+
+def test_final_channels_last_fp64_parity() -> None:
+    torch.manual_seed(1)
+    f_ref = blocks.Final(in_channels=16, num_targets=12, act_func="silu", norm_type="batch").double()
+    f_cl = blocks.Final(
+        in_channels=16, num_targets=12, act_func="silu", norm_type="batch", channels_last=True
+    ).double()
+    f_cl.copy_weights_from(f_ref)
+
+    x_ref = torch.randn(2, 16, 64, dtype=torch.float64, requires_grad=True)
+    x_cl = x_ref.detach().clone().requires_grad_(True)
+
+    y_ref = f_ref(x_ref)
+    y_cl = f_cl(x_cl)
+    torch.testing.assert_close(y_ref, y_cl, rtol=1e-12, atol=1e-12)
+
+    g = torch.randn_like(y_ref)
+    y_ref.backward(g)
+    y_cl.backward(g)
+    torch.testing.assert_close(x_ref.grad, x_cl.grad, rtol=1e-11, atol=1e-11)
+    torch.testing.assert_close(
+        f_ref.conv.weight.grad, f_cl.conv.weight.grad.squeeze(2), rtol=1e-11, atol=1e-11
+    )
+    torch.testing.assert_close(
+        f_ref.norm.layer.running_mean, f_cl.norm.running_mean, rtol=1e-12, atol=1e-12
+    )
+
+
+def test_defer_metric_sync_loss_parity() -> None:
+    m_sync = metrics.DatasetMetrics(False, False, None, None, "cpu", defer_sync=False)
+    m_async = metrics.DatasetMetrics(False, False, None, None, "cpu", defer_sync=True)
+    dummy_yh = type("Out", (), {"has_coverage": False, "has_gene": False})()
+    for v in (1.2345, 0.9876, 0.4321):
+        t = torch.tensor(v, dtype=torch.float32)
+        m_sync.update(dummy_yh, None, None, None, t, 4)
+        m_async.update(dummy_yh, None, None, None, t, 4)
+    assert m_sync.compute()["loss"] == pytest.approx(m_async.compute()["loss"], rel=1e-12, abs=1e-12)
+
+
+def _make_tiny_dataset(root: Path, n_seqs: int = 8, seq_len: int = 512, num_targets: int = 4) -> str:
+    examples = root / "examples"
+    examples.mkdir(parents=True)
+    stats = {
+        "seq_length": seq_len,
+        "target_length": seq_len // 16,
+        "num_targets": num_targets,
+        "pool_width": 16,
+        "seq_depth": 4,
+    }
+    (root / "statistics.json").write_text(json.dumps(stats))
+    rng = np.random.default_rng(42)
+    seqs = rng.integers(0, 5, size=(n_seqs, seq_len), dtype=np.uint8)
+    targets = rng.random((n_seqs, num_targets, seq_len // 16)).astype(np.float16)
+    z = zarr.open(examples / "train.zarr", mode="w")
+    z.create_array("sequence", data=seqs)
+    z.create_array("target", data=targets)
+    pairs = np.arange(num_targets)
+    pairs[::2], pairs[1::2] = pairs[1::2].copy(), pairs[::2].copy()
+    idents = [f"t{i // 2}{'+' if i % 2 == 0 else '-'}" for i in range(num_targets)]
+    descs = [f"DNASE:t{i // 2}" for i in range(num_targets)]
+    pd.DataFrame(
+        {"identifier": idents, "description": descs, "strand_pair": pairs},
+        index=range(num_targets),
+    ).to_csv(root / "targets.txt", sep="\t")
+    return str(root)
+
+
+def test_uint8_seq_matches_cpu_1hot_bit_exact() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        data_dir = _make_tiny_dataset(Path(tmp))
+        ds_cpu = dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=False, seed=123)
+        ds_u8 = dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=True, seed=123)
+        bases = torch.arange(4, dtype=torch.uint8).view(1, 4, 1)
+
+        for i in range(len(ds_cpu)):
+            b_cpu = ds_cpu[i]
+            b_u8 = ds_u8[i]
+            assert b_u8.sequence.dtype == torch.uint8
+            one_hot = (b_u8.sequence.unsqueeze(0).unsqueeze(1) == bases).to(torch.float16).squeeze(0)
+            assert torch.equal(one_hot, b_cpu.sequence)
+            assert torch.equal(b_u8.coverage_targets, b_cpu.coverage_targets)
+
+
+def test_seeded_dataloader_stable_across_num_workers() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        data_dir = _make_tiny_dataset(Path(tmp), n_seqs=12)
+        batches_by_nw = {}
+        for nw in (0, 2, 4):
+            ds = dataset.SeqDataset(data_dir, "train", mode="train", seed=777)
+            multi = dataset.MultiDataset([ds])
+            sampler = dataset.MultiSampler(multi, batch_size=3, mode="train", seed=777)
+            loader = DataLoader(
+                multi,
+                batch_sampler=sampler,
+                num_workers=nw,
+                persistent_workers=(nw > 0),
+                collate_fn=trainer.Trainer._collate_multi,
+            )
+            batches_by_nw[nw] = list(loader)
+        for nw in (2, 4):
+            assert len(batches_by_nw[nw]) == len(batches_by_nw[0])
+            for (_, b0), (_, b1) in zip(batches_by_nw[0], batches_by_nw[nw]):
+                assert torch.equal(b0.sequence, b1.sequence)
+                assert torch.equal(b0.coverage_targets, b1.coverage_targets)
+
+
+def test_seeded_dataloader_multi_epoch_persistent_workers() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        data_dir = _make_tiny_dataset(Path(tmp), n_seqs=12)
+        epochs_by_nw = {}
+        for nw in (0, 2):
+            ds = dataset.SeqDataset(data_dir, "train", mode="train", seed=777)
+            multi = dataset.MultiDataset([ds])
+            sampler = dataset.MultiSampler(multi, batch_size=3, mode="train", seed=777)
+            loader = DataLoader(
+                multi,
+                batch_sampler=sampler,
+                num_workers=nw,
+                persistent_workers=(nw > 0),
+                collate_fn=trainer.Trainer._collate_multi,
+            )
+            ep_batches = {}
+            for ep in (0, 1):
+                sampler.set_epoch(ep)
+                ep_batches[ep] = list(loader)
+            epochs_by_nw[nw] = ep_batches
+
+        for ep in (0, 1):
+            for (_, b0), (_, b1) in zip(epochs_by_nw[0][ep], epochs_by_nw[2][ep]):
+                assert torch.equal(b0.sequence, b1.sequence)
+                assert torch.equal(b0.coverage_targets, b1.coverage_targets)
+        assert any(
+            not torch.equal(b0.sequence, b1.sequence)
+            for (_, b0), (_, b1) in zip(epochs_by_nw[0][0], epochs_by_nw[0][1])
+        )
+
+
+def test_end_to_end_trainer_step_parity() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        data_dir = _make_tiny_dataset(tmp_path / "data", n_seqs=8, seq_len=512, num_targets=4)
+        base_model = {
+            "seq_length": 512,
+            "act_func": "silu",
+            "trunk": [
+                {"name": "ConvDNA", "out_channels": 16, "kernel_size": 7, "pool_size": 2},
+                {
+                    "name": "ConvTower",
+                    "in_channels": 16,
+                    "out_channels": 32,
+                    "kernel_size": 5,
+                    "divisible_by": 4,
+                    "pool_size": 2,
+                    "repeat": 3,
+                },
+            ],
+            "head_human": {"name": "Final", "in_channels": 32, "num_targets": 4},
+        }
+        opt_model = {
+            "seq_length": 512,
+            "act_func": "silu",
+            "trunk": [
+                {
+                    "name": "StemConv2dCL",
+                    "in_channels": 4,
+                    "init_channels": 16,
+                    "out_channels": 32,
+                    "init_kernel_size": 7,
+                    "kernel_size": 5,
+                    "divisible_by": 4,
+                    "init_pool_size": 2,
+                    "pool_size": 2,
+                    "repeat": 3,
+                }
+            ],
+            "head_human": {"name": "Final", "in_channels": 32, "num_targets": 4, "channels_last": True},
+        }
+        m_ref = seqnn.SeqNN(base_model).model
+        m_opt = seqnn.SeqNN(opt_model).model
+        m_opt.trunk[0].copy_weights_from(m_ref.trunk[0], m_ref.trunk[1])
+        m_opt.heads_cov[0][0].copy_weights_from(m_ref.heads_cov[0][0])
+
+        train_cfg_ref = {
+            "batch_size": 4,
+            "optimizer": "adamw",
+            "schedule": "cosine",
+            "learning_rate": 1e-3,
+            "warmup_steps": 1,
+            "train_epochs_max": 2,
+            "loss": "poisson_mn",
+            "mix_dtype": "bfloat16",
+            "seed": 99,
+            "num_workers": 0,
+        }
+        train_cfg_opt = {
+            **train_cfg_ref,
+            "uint8_seq": True,
+            "defer_metric_sync": True,
+        }
+
+        tr_ref = trainer.Trainer(
+            train_cfg_ref,
+            [dataset.SeqDataset(data_dir, "train", mode="train", seed=99)],
+            [],
+            str(tmp_path / "ref"),
+        )
+        tr_ref.model = m_ref
+        tr_ref._setup_optimization()
+        tr_ref._init_metrics()
+        tr_ref.model.train()
+
+        tr_opt = trainer.Trainer(
+            train_cfg_opt,
+            [dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=True, seed=99)],
+            [],
+            str(tmp_path / "opt"),
+        )
+        tr_opt.model = m_opt
+        tr_opt._setup_optimization()
+        tr_opt._init_metrics()
+        tr_opt.model.train()
+
+        losses_ref, losses_opt = [], []
+        for (di_r, b_r), (di_o, b_o) in zip(tr_ref.train_dataload, tr_opt.train_dataload):
+            tr_ref.optimizer.zero_grad()
+            l_r = tr_ref._train_batch_cov(di_r, b_r, score=False)
+            tr_ref._optimizer_step(l_r)
+            losses_ref.append(l_r.item())
+
+            tr_opt.optimizer.zero_grad()
+            l_o = tr_opt._train_batch_cov(di_o, b_o, score=False)
+            tr_opt._optimizer_step(l_o)
+            losses_opt.append(l_o.item())
+
+        torch.testing.assert_close(
+            torch.tensor(losses_ref), torch.tensor(losses_opt), rtol=1e-5, atol=1e-5
+        )
+        assert tr_ref.train_metrics[0].compute()["loss"] == pytest.approx(
+            tr_opt.train_metrics[0].compute()["loss"], rel=1e-5, abs=1e-5
+        )

@@ -20,12 +20,20 @@ class Loss:
 
     def update(self, loss, n):
         """Update metric state for a batch."""
-        self._sum += loss
+        if torch.is_tensor(loss):
+            detached = loss.detach().to(torch.float64)
+            if torch.is_tensor(self._sum):
+                self._sum.add_(detached)
+            else:
+                self._sum = detached.clone()
+        else:
+            self._sum += loss
         self._count += n
 
     def compute(self):
         """Compute Loss result from state."""
-        return self._sum / self._count
+        total = self._sum.item() if torch.is_tensor(self._sum) else self._sum
+        return total / self._count
 
     def reset(self):
         """Reset metric state."""
@@ -783,9 +791,11 @@ class DatasetMetrics:
         target_hist=None,
         spec_group_min: int = 20,
         spec_like=None,
+        defer_sync: bool = False,
     ):
         self.has_coverage = has_coverage
         self.has_gene = has_gene
+        self.defer_sync = defer_sync
 
         # Always have loss
         self.loss = Loss()
@@ -828,7 +838,10 @@ class DatasetMetrics:
             loss_val: Loss tensor for this batch.
             batch_size: Number of samples in batch.
         """
-        self.loss.update(loss_val.item(), batch_size)
+        self.loss.update(
+            loss_val.detach() if self.defer_sync else loss_val.item(),
+            batch_size,
+        )
 
         # Coverage metrics
         if y is not None and yh.has_coverage and self.coverage is not None:
