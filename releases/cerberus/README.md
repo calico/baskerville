@@ -124,7 +124,10 @@ The processed data is in the requester-pays bucket `gs://cerberus-paper/data/`,
 with one `hound_data` directory per species: `hg38/` (8,361 tracks, ~1.5 TB) and
 `mm10/` (3,102 tracks, ~0.55 TB). Each holds `sequences.bed` (identical to the
 BED files here), `statistics.json`, `targets.txt`, and
-`examples/fold{0..15}.zarr`. Downloads are billed to your Google Cloud project:
+`examples/fold{0..15}.zarr`. The 1,101 human targets with source `czi` derive
+from Tabula Sapiens v1; their use is governed by
+[TABULA_SAPIENS_DATA_USE_POLICY.txt](TABULA_SAPIENS_DATA_USE_POLICY.txt), which
+is also in `hg38/`. Downloads are billed to your Google Cloud project:
 
 ```sh
 gcloud storage cp -r --billing-project=YOUR_PROJECT gs://cerberus-paper/data/hg38 .
