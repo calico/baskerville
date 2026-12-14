@@ -139,7 +139,3 @@ To reproduce the 8 replicates with the released `params.json`:
 ```sh
 hound_train_folds -f 8 -o models params.json hg38 mm10
 ```
-
-For `--backend gcp`, first copy the data into your own bucket in the training
-region, then pass `--gcp_data_dir`. The workers mount that bucket and cannot
-read from a requester-pays bucket.
