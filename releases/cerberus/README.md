@@ -22,8 +22,8 @@ The full target lists are in `targets_human.txt` and `targets_mouse.txt`. Row
 order matches the head outputs. Predictions are in transformed units; invert the
 transform with `baskerville.dataset.untransform_preds` and these tables.
 
-The training recipe is in the `train` block of `params.json`. Release of the
-processed training data is pending.
+The training recipe is in the `train` block of `params.json`, and the training
+data is described in [Training data](#training-data).
 
 ## Requirements
 
@@ -111,3 +111,31 @@ A `FAIL` or `ERROR` means one of two things: the downloaded `model_best.pth` is
 corrupt or incomplete, or the code no longer matches the published architecture.
 If you have not downloaded any weights, the same command checks the architecture
 itself. The exit code is non-zero on any failure.
+
+## Training data
+
+The genome is divided into 16 folds of whole contigs, with homologous human and
+mouse regions assigned to the same fold. `sequences_human.bed` and
+`sequences_mouse.bed` list every 786 kb training sequence and label its fold
+(`fold0`–`fold15`). Model `f<k>c0` was tested on fold k, validated on fold k+1,
+and trained on the other 14 folds, so folds 9–15 are never held out.
+
+The processed data is in the requester-pays bucket `gs://cerberus-paper/data/`,
+with one `hound_data` directory per species: `hg38/` (8,361 tracks, ~1.5 TB) and
+`mm10/` (3,102 tracks, ~0.55 TB). Each holds `sequences.bed` (identical to the
+BED files here), `statistics.json`, `targets.txt`, and
+`examples/fold{0..15}.zarr`. The 1,101 human targets with source `czi` derive
+from Tabula Sapiens v1; their use is governed by
+[TABULA_SAPIENS_DATA_USE_POLICY.txt](TABULA_SAPIENS_DATA_USE_POLICY.txt), which
+is also in `hg38/`. Downloads are billed to your Google Cloud project:
+
+```sh
+gcloud storage cp -r --billing-project=YOUR_PROJECT gs://cerberus-paper/data/hg38 .
+gcloud storage cp -r --billing-project=YOUR_PROJECT gs://cerberus-paper/data/mm10 .
+```
+
+To reproduce the 8 replicates with the released `params.json`:
+
+```sh
+hound_train_folds -f 8 -o models params.json hg38 mm10
+```

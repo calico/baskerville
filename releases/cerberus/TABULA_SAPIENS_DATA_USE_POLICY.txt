@@ -1,0 +1,72 @@
+TABULA SAPIENS DATA USE POLICY
+==============================
+
+Scope of this file
+------------------
+This directory contains training data for Cerberus, a
+sequence-to-function model described in Kelley DR, Yuan H, Huang X,
+Linder J. Cerberus: bidirectional state space blocks improve accuracy and
+efficiency of regulatory sequence models. bioRxiv (2026). The data are
+organized as tensors of S sequences x L genomic bins x T targets. A subset
+of the T target indices is derived from raw sequencing data of the Tabula
+Sapiens v1 dataset (The Tabula Sapiens Consortium, Science 2022); these
+indices are identified in targets.txt (rows with source "czi"). Calico
+Life Sciences accessed the raw data in February 2023 under a Data Transfer
+and Use Agreement with CZ Biohub.
+
+Each Tabula Sapiens-derived target is pseudobulk RNA-seq coverage,
+aggregated by cell type and tissue with all donors pooled, and summed into
+32 bp genomic bins. No target corresponds to an individual donor.
+No read sequences, alignment files, per-cell data, or base-level data are
+included in this release.
+
+Required citation
+-----------------
+Any use of the Tabula Sapiens-derived targets must cite the Tabula Sapiens
+v1 publication:
+
+  The Tabula Sapiens Consortium. The Tabula Sapiens: A multiple-organ,
+  single-cell transcriptomic atlas of humans. Science 376, eabl4896 (2022).
+
+The policy text below also mentions a 2024 bioRxiv citation for the v2
+data release. That citation does not apply here, because these targets
+derive only from v1 data.
+
+Tabula Sapiens Data Release Policy (full text)
+----------------------------------------------
+Source:    https://tabula-sapiens.sf.czbiohub.org/whereisthedata
+Retrieved: October 1, 2026
+
+----------------------------------------------------------------------
+Data Release Policy
+
+Our goal is to make sequence data rapidly and broadly available to the
+scientific community as a community resource and we welcome collaborative
+interaction on the project and analyses. By accessing these data, you
+agree to cite our work as The Tabula Sapiens Consortium, Science 376,
+eabl4896 (2022) if using the original v1 dataset, or to cite our work as
+The Tabula Sapiens Consortium, biorxiv (2024) if you are using the Tabula
+Sapiens v2 data release. All processed data is available (see below) and
+the raw data is browsable from AWS. Redistribution of these data should
+include the full text of the data use policy.
+
+If you wish to gain access to the raw fastq files, please submit a request
+here (https://apps.docusign.com/webforms/us/728d986a075c0ca57a934aa5a35aa177)
+to sign the data use agreement, upon which we may grant you access to the
+files. Raw fastq files should not be transferred to any third party.
+----------------------------------------------------------------------
+
+Notes
+-----
+"(see below)" in the policy refers to the processed-data links on the
+source web page. Those resources are available at:
+  figshare:          https://figshare.com/articles/dataset/Tabula_Sapiens_v2/27921984
+  CZ CELLxGENE:      https://cellxgene.cziscience.com/collections/e5f58829-1a66-40b5-a624-9046778e74f5
+  AWS (raw, controlled access): https://registry.opendata.aws/tabula-sapiens/
+
+Researchers who need raw sequencing data must obtain it directly from the
+Tabula Sapiens Consortium under its data use agreement. This release
+neither contains raw data nor provides access to it.
+
+Questions about the Tabula Sapiens data: tabula-sapiens-data@czbiohub.org
+Questions about this training data: drk@calicolabs.com
