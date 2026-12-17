@@ -231,9 +231,7 @@ def score_snps(args):
     vcf_obj = VCF(
         args.vcf_file,
         require_sorted=snps_clustered,
-        # A record whose ALT, not REF, matches the genome is flipped on read, so it is
-        # predicted in reference orientation (a cluster shares one reference sequence),
-        # and predict_variant swaps its outputs back: scores follow the VCF's REF/ALT.
+        # flip ALT-matches-reference records for prediction; outputs are swapped back
         flip_ref=True,
         validate_ref_fasta=args.genome_fasta,
         start_i=start_i,
