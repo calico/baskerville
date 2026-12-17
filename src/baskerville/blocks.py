@@ -15,6 +15,13 @@ from baskerville.deprecated.blocks import *
 from inspect import signature
 
 
+def channels_last_1d(x: Tensor) -> Tensor:
+    """(N, C, L) tensor with channels-last strides (stride 1 on C)."""
+    if x.stride(1) == 1:
+        return x
+    return x.transpose(1, 2).contiguous().transpose(1, 2)
+
+
 class ConvDNA(nn.Module):
     """Initial convolutional layer for DNA sequences.
 
@@ -42,10 +49,12 @@ class ConvDNA(nn.Module):
         dropout=0,
         num_species=2,
         grad_checkpoint=False,
+        channels_last=False,
     ):
         super().__init__()
         self.residual = residual
         self.grad_checkpoint = grad_checkpoint
+        self.channels_last = channels_last
         self.conv = nn.Conv1d(
             in_channels=in_channels,
             out_channels=out_channels,
@@ -70,6 +79,8 @@ class ConvDNA(nn.Module):
         self.pool = nn.MaxPool1d(kernel_size=pool_size, padding=0, ceil_mode=True)
 
     def forward(self, x, di=None):
+        if self.channels_last:
+            x = channels_last_1d(x)
         if self.grad_checkpoint:
             x = checkpoint(self.conv, x, use_reentrant=False)
         else:
@@ -123,10 +134,12 @@ class ConvBlock(nn.Module):
         dropout=0,
         num_species=2,
         conv_bias=False,
+        channels_last=False,
     ):
         super().__init__()
         self.residual = residual
         self.return_initial = return_initial
+        self.channels_last = channels_last
         self.residual_pad = residual_pad
         self.norm = Norm(norm_type, in_dim=in_channels, num_species=num_species)
         self.act = Activation(act_func)
@@ -165,6 +178,8 @@ class ConvBlock(nn.Module):
             xi = nn.functional.pad(x, (0, 0, 0, self.pad, 0, 0), "constant", 0)
         x = self.norm(x, di)
         x = self.act(x)
+        if self.channels_last:
+            x = channels_last_1d(x)
         x = self.conv(x)
         if self.residual_pad:
             x = torch.add(xi, x)
@@ -353,6 +368,147 @@ class ConvTower(nn.Module):
         return x, crs
 
 
+class StemConv2dCL(nn.Module):
+    """Mathematically identical ConvDNA + ConvTower stem using 4D Conv2d(1, k) +
+    BatchNorm2d + MaxPool2d(1, 2) in native ``torch.channels_last`` (NHWC) layout.
+
+    Eliminates cuDNN NCHW<->NHWC layout transposes on bf16 GPUs while keeping
+    exact mathematical parity with ``ConvDNA`` followed by ``ConvTower``.
+    Expects and returns ``(N, C, L)`` tensors.
+    """
+
+    def __init__(
+        self,
+        in_channels: int = 4,
+        init_channels: int = 384,
+        out_channels: int = 768,
+        init_kernel_size: int = 13,
+        kernel_size: int = 5,
+        divisible_by: int = 64,
+        init_pool_size: int = 2,
+        pool_size: int = 2,
+        repeat: int = 4,
+        act_func: str = "silu",
+        norm_type: str = "batch",
+        conv_bias: bool = False,
+        grad_checkpoint: bool = False,
+    ) -> None:
+        super().__init__()
+        if norm_type != "batch":
+            raise ValueError(
+                f"StemConv2dCL only supports norm_type='batch'; got {norm_type!r}."
+            )
+        if init_kernel_size % 2 != 1 or kernel_size % 2 != 1:
+            raise ValueError(
+                f"StemConv2dCL requires odd kernel sizes; got {init_kernel_size}, {kernel_size}."
+            )
+        self.grad_checkpoint = grad_checkpoint
+        self.output_stride_factor = init_pool_size * (pool_size**repeat)
+
+        self.conv_dna = nn.Conv2d(
+            in_channels,
+            init_channels,
+            kernel_size=(1, init_kernel_size),
+            padding=(0, init_kernel_size // 2),
+            bias=True,
+        )
+        nn.init.kaiming_normal_(
+            self.conv_dna.weight, mode="fan_in", nonlinearity="relu"
+        )
+        self.pool_dna = (
+            nn.MaxPool2d(
+                kernel_size=(1, init_pool_size),
+                stride=(1, init_pool_size),
+                ceil_mode=True,
+            )
+            if init_pool_size > 1
+            else nn.Identity()
+        )
+
+        scale_channels = np.exp(np.log(out_channels / init_channels) / repeat)
+
+        def _round(v: float) -> int:
+            return int(np.round(v / divisible_by) * divisible_by)
+
+        ch_pairs = []
+        rep_out = float(init_channels)
+        for _ in range(repeat):
+            rep_in = rep_out
+            rep_out = rep_in * scale_channels
+            ch_pairs.append((_round(rep_in), _round(rep_out)))
+        self.ch_pairs = ch_pairs
+
+        self.norms = nn.ModuleList()
+        self.convs = nn.ModuleList()
+        self.pools = nn.ModuleList()
+        for cin, cout in ch_pairs:
+            self.norms.append(nn.BatchNorm2d(cin, eps=1e-4))
+            c = nn.Conv2d(
+                cin,
+                cout,
+                kernel_size=(1, kernel_size),
+                padding=(0, kernel_size // 2),
+                bias=conv_bias,
+            )
+            nn.init.kaiming_normal_(c.weight, mode="fan_in", nonlinearity="relu")
+            self.convs.append(c)
+            self.pools.append(
+                nn.MaxPool2d(
+                    kernel_size=(1, pool_size), stride=(1, pool_size), ceil_mode=True
+                )
+                if pool_size > 1
+                else nn.Identity()
+            )
+        self.act = Activation(act_func)
+        self.to_channels_last_()
+
+    def to_channels_last_(self) -> "StemConv2dCL":
+        self.conv_dna.weight.data = self.conv_dna.weight.data.to(
+            memory_format=torch.channels_last
+        )
+        for c in self.convs:
+            c.weight.data = c.weight.data.to(memory_format=torch.channels_last)
+        return self
+
+    def copy_weights_from(self, conv_dna: ConvDNA, conv_tower: "ConvTower") -> None:
+        """Copy exact weights and BN stats from ConvDNA + ConvTower."""
+        with torch.no_grad():
+            self.conv_dna.weight.copy_(conv_dna.conv.weight.unsqueeze(2))
+            self.conv_dna.bias.copy_(conv_dna.conv.bias)
+            conv_blocks = [
+                m for m in conv_tower.layers if not isinstance(m, nn.MaxPool1d)
+            ]
+            if len(conv_blocks) != len(self.convs):
+                raise ValueError(
+                    f"Expected {len(self.convs)} ConvBlocks, got {len(conv_blocks)}."
+                )
+            for i, cb in enumerate(conv_blocks):
+                self.norms[i].weight.copy_(cb.norm.layer.weight)
+                self.norms[i].bias.copy_(cb.norm.layer.bias)
+                self.norms[i].running_mean.copy_(cb.norm.layer.running_mean)
+                self.norms[i].running_var.copy_(cb.norm.layer.running_var)
+                self.convs[i].weight.copy_(cb.conv.weight.unsqueeze(2))
+                if self.convs[i].bias is not None and cb.conv.bias is not None:
+                    self.convs[i].bias.copy_(cb.conv.bias)
+
+    def forward(self, x: Tensor) -> Tensor:
+        h = x.unsqueeze(2).to(memory_format=torch.channels_last)
+        if self.grad_checkpoint:
+            h = checkpoint(self.conv_dna, h, use_reentrant=False)
+            h = checkpoint(self.pool_dna, h, use_reentrant=False)
+        else:
+            h = self.pool_dna(self.conv_dna(h))
+        for norm, conv, pool in zip(self.norms, self.convs, self.pools):
+            if self.grad_checkpoint:
+                h = checkpoint(
+                    lambda t, n=norm, c=conv: c(self.act(n(t))), h, use_reentrant=False
+                )
+                h = checkpoint(pool, h, use_reentrant=False)
+            else:
+                h = pool(conv(self.act(norm(h))))
+        return h.squeeze(2)
+
+
 class Crop(nn.Module):
     """
     Crop layer for 1D data.
@@ -439,19 +595,34 @@ class Final(nn.Module):
         act_func="gelu",
         norm_type="batch",
         output_act="softplus",
+        channels_last=False,
     ):
         super().__init__()
         self.num_targets = num_targets
         self.output_act_name = output_act
-        self.norm = Norm(norm_type, in_dim=in_channels)
-        self.act = Activation(act_func)
-        self.conv = nn.Conv1d(
-            in_channels=in_channels,
-            out_channels=num_targets,
-            kernel_size=1,
-            padding="same",
-        )
-        nn.init.kaiming_normal_(self.conv.weight, mode="fan_in", nonlinearity="relu")
+        self.channels_last = channels_last and (norm_type == "batch")
+        if self.channels_last:
+            self.norm = nn.BatchNorm2d(in_channels, eps=1e-4)
+            self.act = Activation(act_func)
+            self.conv = nn.Conv2d(
+                in_channels=in_channels,
+                out_channels=num_targets,
+                kernel_size=(1, 1),
+            )
+            nn.init.kaiming_normal_(self.conv.weight, mode="fan_in", nonlinearity="relu")
+            self.conv.weight.data = self.conv.weight.data.to(
+                memory_format=torch.channels_last
+            )
+        else:
+            self.norm = Norm(norm_type, in_dim=in_channels)
+            self.act = Activation(act_func)
+            self.conv = nn.Conv1d(
+                in_channels=in_channels,
+                out_channels=num_targets,
+                kernel_size=1,
+                padding="same",
+            )
+            nn.init.kaiming_normal_(self.conv.weight, mode="fan_in", nonlinearity="relu")
         if output_act == "softplus":
             self.output_act = nn.Softplus()
         elif output_act == "sigmoid":
@@ -466,6 +637,24 @@ class Final(nn.Module):
                 "'softplus', 'softmax', 'sigmoid', or 'linear'."
             )
 
+    def copy_weights_from(self, other: "Final") -> None:
+        """Copy exact weights and BN stats from a channels-first Final head."""
+        with torch.no_grad():
+            src_bn = other.norm.layer if hasattr(other.norm, "layer") else other.norm
+            dst_bn = self.norm.layer if hasattr(self.norm, "layer") else self.norm
+            dst_bn.weight.copy_(src_bn.weight)
+            dst_bn.bias.copy_(src_bn.bias)
+            dst_bn.running_mean.copy_(src_bn.running_mean)
+            dst_bn.running_var.copy_(src_bn.running_var)
+            w = other.conv.weight
+            if self.conv.weight.ndim == 4 and w.ndim == 3:
+                w = w.unsqueeze(2)
+            elif self.conv.weight.ndim == 3 and w.ndim == 4:
+                w = w.squeeze(2)
+            self.conv.weight.copy_(w)
+            if self.conv.bias is not None and other.conv.bias is not None:
+                self.conv.bias.copy_(other.conv.bias)
+
     def forward(self, x):
         """
         Args:
@@ -474,6 +663,13 @@ class Final(nn.Module):
         Returns:
             Output tensor
         """
+        if self.channels_last:
+            h = x.unsqueeze(2).to(memory_format=torch.channels_last)
+            h = self.norm(h)
+            h = self.act(h)
+            h = self.conv(h)
+            h = self.output_act(h)
+            return h.squeeze(2)
         x = self.norm(x)
         x = self.act(x)
         x = self.conv(x)
@@ -1518,6 +1714,7 @@ name_module = {
     "ConvDNA": ConvDNA,
     "ConvBlock": ConvBlock,
     "ConvTower": ConvTower,
+    "StemConv2dCL": StemConv2dCL,
     "Crop": Crop,
     "Final": Final,
     "FinalBorzoi": FinalBorzoi,

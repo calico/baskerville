@@ -22,6 +22,14 @@ import re
 _PROGRESS_INTERVAL_S = 60.0
 
 
+def _blosc_worker_init(nthreads: int, _worker_id: int) -> None:
+    """Enable multi-threaded blosc decoding inside DataLoader worker threads."""
+    import numcodecs.blosc  # noqa: PLC0415
+
+    numcodecs.blosc.use_threads = True
+    numcodecs.blosc.set_nthreads(nthreads)
+
+
 def _emit_progress(desc, epoch, step, total, t0, last_emit):
     """Emit a newline-terminated progress line, at most every _PROGRESS_INTERVAL_S.
 
@@ -135,11 +143,13 @@ class Trainer:
         self.num_datasets = len(self.train_data)
         train_multidata = dataset.MultiDataset(self.train_data)
 
+        self.seed = self.params.get("seed", None)
         train_sampler = dataset.MultiSampler(
             train_multidata,
             batch_size=self.batch_size,
             upsampling_rates=upsampling_rates,
             mode="train",
+            seed=self.seed,
         )
 
         # Use custom collate function
@@ -149,6 +159,18 @@ class Trainer:
         else:
             collate_fn = self._collate_multi
 
+        loader_extra = {}
+        in_order = bool(self.params.get("loader_in_order", True))
+        if not in_order and self.num_workers > 0:
+            loader_extra["in_order"] = False
+        blosc_threads = self.params.get("blosc_threads", None)
+        if blosc_threads and self.num_workers > 0:
+            import functools  # noqa: PLC0415
+
+            loader_extra["worker_init_fn"] = functools.partial(
+                _blosc_worker_init, int(blosc_threads)
+            )
+
         self.train_dataload = torch.utils.data.DataLoader(
             train_multidata,
             batch_sampler=train_sampler,
@@ -156,6 +178,14 @@ class Trainer:
             pin_memory=pin_mem,
             persistent_workers=persistent_workers,
             collate_fn=collate_fn,
+            **loader_extra,
+        )
+        self.defer_metric_sync = bool(self.params.get("defer_metric_sync", False))
+        self.uint8_seq = bool(self.params.get("uint8_seq", False))
+        self._dna_bases = (
+            torch.arange(4, device=self.device, dtype=torch.uint8).view(1, 4, 1)
+            if self.uint8_seq
+            else None
         )
 
         # create separate eval dataloaders, using basic in-order sampling
@@ -619,6 +649,7 @@ class Trainer:
                 targets_df=getattr(self.train_data[di], "targets_df", None),
                 target_hist=getattr(self.train_data[di], "target_hist", None),
                 spec_group_min=self.spec_group_min,
+                defer_sync=self.defer_metric_sync,
             )
             self.train_metrics.append(train_metrics)
             # valid shares train's spec tables (same targets)
@@ -785,6 +816,8 @@ class Trainer:
                 optimizer_params["warmup_steps"] = self.warmup_steps
             else:
                 optimizer_method = torch.optim.AdamW
+                if self.params.get("fused_adamw", False) and self.device == "cuda":
+                    optimizer_params["fused"] = True
         elif self.optimizer == "sgd":
             optimizer_method = torch.optim.SGD
             optimizer_params = {"momentum": momentum}
@@ -1192,7 +1225,9 @@ class Trainer:
         torch.backends.cudnn.benchmark = True
 
         if self.params.get("compile", False):
-            self.model = torch.compile(self.model)
+            self.model = torch.compile(
+                self.model, mode=self.params.get("compile_mode", None)
+            )
             # Compiled, the elementwise loss over B x T x L is ~9x faster with ~1/5 the
             # transient memory. Static shapes: one specialization per dataset/batch shape.
             if not self.is_mlm:
@@ -1255,6 +1290,11 @@ class Trainer:
 
     def _train_epoch(self, ei):
         """Run one training epoch over ``train_dataload``."""
+        if hasattr(self.train_dataload.batch_sampler, "set_epoch"):
+            self.train_dataload.batch_sampler.set_epoch(ei)
+        for td in self.train_data:
+            if hasattr(td, "set_epoch"):
+                td.set_epoch(ei)
         train_batch_i = 0
         dataset_batches = [0] * self.num_datasets
         t0 = time.time()
@@ -1305,6 +1345,14 @@ class Trainer:
 
         # Handle BatchData format (pinned by the DataLoader, so copies are async)
         x = batch_data.sequence.to(self.device, non_blocking=True)
+        if x.ndim == 2 and x.dtype == torch.uint8:
+            bases = (
+                self._dna_bases
+                if self._dna_bases is not None
+                else torch.arange(4, device=x.device, dtype=torch.uint8).view(1, 4, 1)
+            )
+            seq_dtype = self.mix_dtype if self.mix_dtype != torch.float32 else torch.float16
+            x = (x.unsqueeze(1) == bases).to(seq_dtype)
         y = batch_data.coverage_targets
         if y is not None:
             y = y.to(self.device, non_blocking=True).float()

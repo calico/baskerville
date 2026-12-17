@@ -117,9 +117,15 @@ class MultiDataset(Dataset):
 
     def __getitems__(self, indices):
         """Fetch a one-dataset batch (as MultiSampler makes) through its dataset's batched read."""
+        epoch = None
+        if indices and isinstance(indices[0], tuple):
+            epoch = indices[0][0]
+            indices = [i for _, i in indices]
         dis = np.searchsorted(self.cumulative_lengths, indices, side="right")
         di = int(dis[0])
         ds = self.datasets[di]
+        if epoch is not None and hasattr(ds, "set_epoch"):
+            ds.set_epoch(epoch)
         if (dis != di).any() or not hasattr(ds, "__getitems__"):
             return [self[i] for i in indices]
         local = [idx - self.cumulative_lengths[di] + len(ds) for idx in indices]
@@ -149,6 +155,8 @@ class SeqDataset(Dataset):
         skip_genes: bool = False,
         fold: int | None = None,
         cross: int = 0,
+        uint8_seq: bool = False,
+        seed: int | None = None,
     ):
         super().__init__()
         self.data_dir = data_dir
@@ -159,6 +167,9 @@ class SeqDataset(Dataset):
         self.skip_genes = skip_genes
         self.fold = fold
         self.cross = cross
+        self.uint8_seq = uint8_seq
+        self.seed = seed
+        self._epoch = 0
 
         # read data parameters
         data_stats_file = f"{self.data_dir}/statistics.json"
@@ -240,6 +251,10 @@ class SeqDataset(Dataset):
             hist += root["shard_target_hist"][:]
         return hist
 
+    def set_epoch(self, epoch: int) -> None:
+        """Set epoch for deterministic per-(seed, epoch, idx) augmentation."""
+        self._epoch = int(epoch)
+
     def _open_zarr(self):
         """Open zarr stores (called lazily so each DataLoader worker gets its own handles)."""
         self.zarr_data = [zarr.open(zf, mode="r") for zf in self.zarr_files]
@@ -316,12 +331,18 @@ class SeqDataset(Dataset):
 
         # stochastic augmentations
         if self.mode == "train":
-            # shift
-            shift = np.random.choice(np.arange(-1, 2))
+            if self.seed is not None:
+                rng = np.random.default_rng(
+                    np.random.SeedSequence([self.seed, self._epoch, int(idx)])
+                )
+                shift = int(rng.integers(-1, 2))
+                ex_rc = bool(rng.integers(0, 2))
+            else:
+                shift = np.random.choice(np.arange(-1, 2))
+                ex_rc = np.random.choice([True, False])
+
             seq_indexes = dna.seqi_shift(seq_indexes, shift, self.seq_depth)
 
-            # reverse complement
-            ex_rc = np.random.choice([True, False])
             if ex_rc:
                 seq_indexes = dna.seqi_rc(seq_indexes)
                 if self.has_coverage:
@@ -329,13 +350,16 @@ class SeqDataset(Dataset):
                 if self.has_genes:
                     gene_out_mask = torch.flip(gene_out_mask, [-1])
 
-        # sequence to 1-hot torch
-        seq_1hot = np.zeros((self.seq_depth + 1, self.seq_length), dtype="bool")
-        seq_1hot[seq_indexes, np.arange(self.seq_length)] = 1
-        seq_1hot = torch.from_numpy(seq_1hot[:-1]).half()
+        if self.uint8_seq:
+            seq_tensor = torch.from_numpy(np.ascontiguousarray(seq_indexes))
+        else:
+            # sequence to 1-hot torch
+            seq_1hot = np.zeros((self.seq_depth + 1, self.seq_length), dtype="bool")
+            seq_1hot[seq_indexes, np.arange(self.seq_length)] = 1
+            seq_tensor = torch.from_numpy(seq_1hot[:-1]).half()
 
         return BatchData(
-            sequence=seq_1hot,
+            sequence=seq_tensor,
             coverage_targets=targets,
             gene_targets=gene_targets if self.has_genes else None,
             gene_presence=gene_presence if self.has_genes else None,
@@ -400,6 +424,10 @@ class SeqDatasetMLM(Dataset):
         zarr_seqs = [zd["sequence"].shape[0] for zd in zarr_data]
         self.zarr_cumseqs = np.append(0, np.cumsum(zarr_seqs))
         self.zarr_data = None
+
+    def set_epoch(self, epoch: int) -> None:
+        """Set epoch for deterministic per-(seed, epoch, idx) augmentation."""
+        self._epoch = int(epoch)
 
     def _open_zarr(self):
         self.zarr_data = [zarr.open(zf, mode="r") for zf in self.zarr_files]
@@ -576,6 +604,10 @@ class SeqDatasetTeacher(Dataset):
         for teacher in self.teachers:
             teacher.model.eval()
 
+    def set_epoch(self, epoch: int) -> None:
+        """Set epoch for deterministic per-(seed, epoch, idx) augmentation."""
+        self._epoch = int(epoch)
+
     def _open_zarr(self):
         """Open zarr stores (called lazily so each DataLoader worker gets its own handles)."""
         self.zarr_data = [zarr.open(zf, mode="r") for zf in self.zarr_files]
@@ -677,13 +709,25 @@ class SeqDatasetTeacher(Dataset):
 class MultiSampler(Sampler):
     """Sampler to ensure that batches are drawn from the same dataset."""
 
-    def __init__(self, multi_dataset, batch_size, upsampling_rates=None, mode="train"):
+    def __init__(
+        self,
+        multi_dataset,
+        batch_size,
+        upsampling_rates=None,
+        mode="train",
+        seed: int | None = None,
+    ):
         self.multi_dataset = multi_dataset
         self.batch_size = batch_size
         self.upsampling_rates = upsampling_rates
         if self.upsampling_rates is None:
             self.upsampling_rates = [1 for _ in range(len(self.multi_dataset.datasets))]
         self.mode = mode
+        self.seed = seed
+        self._epoch = 0
+
+    def set_epoch(self, epoch: int) -> None:
+        self._epoch = int(epoch)
 
     def __len__(self):
         return sum(
@@ -696,6 +740,11 @@ class MultiSampler(Sampler):
         )
 
     def __iter__(self):
+        rng = (
+            np.random.default_rng(np.random.SeedSequence([self.seed, self._epoch]))
+            if self.seed is not None
+            else np.random
+        )
         batch_indices = []
         examples_start = 0
         for di, [dataset, upsampling_rate] in enumerate(
@@ -711,7 +760,7 @@ class MultiSampler(Sampler):
 
                 # shuffle examples
                 if self.mode == "train":
-                    np.random.shuffle(examples_indices)
+                    rng.shuffle(examples_indices)
 
                 # truncate to batch size
                 overhang = num_examples % self.batch_size
@@ -730,7 +779,10 @@ class MultiSampler(Sampler):
 
         # shuffle dataset batches
         if self.mode == "train":
-            np.random.shuffle(batch_indices)
+            rng.shuffle(batch_indices)
+
+        if self.seed is not None:
+            batch_indices = [[(self._epoch, i) for i in b] for b in batch_indices]
 
         return iter(batch_indices)
 
