@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 import datetime
 import gc
 import json
@@ -20,6 +21,67 @@ import re
 
 # Seconds between live progress lines in non-interactive (GCP) runs.
 _PROGRESS_INTERVAL_S = 60.0
+
+
+@dataclass(slots=True)
+class _DeviceBatch:
+    """Pre-unpacked device tensors produced by :class:`CudaBatchPrefetcher`."""
+
+    x: torch.Tensor
+    y: torch.Tensor | None
+    yg: torch.Tensor | None
+    gene_presence: torch.Tensor | None
+    gene_out_mask: torch.Tensor | None
+
+
+class CudaBatchPrefetcher:
+    """Double-buffered async CUDA copy-stream prefetcher for coverage batches."""
+
+    def __init__(self, loader, unpack_fn, device: str | torch.device):
+        self._loader = loader
+        self._unpack_fn = unpack_fn
+        self._is_cuda = torch.device(device).type == "cuda"
+        self._copy_stream = torch.cuda.Stream() if self._is_cuda else None
+
+    def __len__(self) -> int:
+        return len(self._loader)
+
+    def _stage(self, di_tensor, batch_data):
+        if self._copy_stream is None:
+            return di_tensor, _DeviceBatch(*self._unpack_fn(batch_data))
+        with torch.cuda.stream(self._copy_stream):
+            unpacked = self._unpack_fn(batch_data)
+        return di_tensor, _DeviceBatch(*unpacked)
+
+    def _wait_and_record(self, staged_batch: _DeviceBatch) -> None:
+        if self._copy_stream is None:
+            return
+        compute_stream = torch.cuda.current_stream()
+        compute_stream.wait_stream(self._copy_stream)
+        for tensor in (
+            staged_batch.x,
+            staged_batch.y,
+            staged_batch.yg,
+            staged_batch.gene_presence,
+            staged_batch.gene_out_mask,
+        ):
+            if tensor is not None:
+                tensor.record_stream(compute_stream)
+
+    def __iter__(self):
+        it = iter(self._loader)
+        try:
+            di_cur, b_cur = next(it)
+        except StopIteration:
+            return
+        staged = self._stage(di_cur, b_cur)
+        for di_next, b_next in it:
+            self._wait_and_record(staged[1])
+            nxt = self._stage(di_next, b_next)
+            yield staged
+            staged = nxt
+        self._wait_and_record(staged[1])
+        yield staged
 
 
 def _blosc_worker_init(nthreads: int, _worker_id: int) -> None:
@@ -271,6 +333,10 @@ class Trainer:
         self.species_weights = self.params.get(
             "species_weights", [1 for _ in range(self.num_datasets)]
         )
+        self._species_weight_tensors = [
+            torch.tensor(w, device=self.device, dtype=torch.float32)
+            for w in self.species_weights
+        ]
 
         # get track-specific loss coefficients
         if self.is_mlm and (
@@ -1246,9 +1312,7 @@ class Trainer:
         """Coverage-supervised training step; score=False skips coverage metrics."""
         di = di_tensor[0].item()
         x, y, yg, gene_presence, gene_out_mask = self._unpack_batch(batch_data)
-        sw = torch.tensor(self.species_weights[di]).to(
-            device=self.device, dtype=torch.float32
-        )
+        sw = self._species_weight_tensors[di]
         hi = di if self.model_heads is None else self.model_heads
 
         with torch.autocast(device_type=self.device, dtype=self.mix_dtype):
@@ -1299,8 +1363,13 @@ class Trainer:
         dataset_batches = [0] * self.num_datasets
         t0 = time.time()
         last_progress = t0
+        train_loader = (
+            CudaBatchPrefetcher(self.train_dataload, self._unpack_batch, self.device)
+            if self.params.get("async_h2d", False) and not self.is_mlm and self.device == "cuda"
+            else self.train_dataload
+        )
         for di_tensor, batch_data in tqdm(
-            self.train_dataload,
+            train_loader,
             total=self.tqdm_total,
             desc="Training",
             disable=self.log_progress,
@@ -1336,6 +1405,16 @@ class Trainer:
         Returns:
             (x, y, yg, gene_presence, gene_out_mask)
         """
+        # Handle pre-staged device batches from CudaBatchPrefetcher
+        if isinstance(batch_data, _DeviceBatch):
+            return (
+                batch_data.x,
+                batch_data.y,
+                batch_data.yg,
+                batch_data.gene_presence,
+                batch_data.gene_out_mask,
+            )
+
         # Handle legacy tuple format from SeqDatasetTeacher
         if isinstance(batch_data, tuple):
             x, y = batch_data

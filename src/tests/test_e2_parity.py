@@ -329,3 +329,80 @@ def test_keep_y_fp16_loss_parity() -> None:
         l16 = loss_fn(y_pred, y_fp16)
         l32 = loss_fn(y_pred, y_fp32)
         torch.testing.assert_close(l16, l32, rtol=1e-6, atol=1e-6)
+
+
+def test_cuda_batch_prefetcher_parity(tmp_path) -> None:
+    """CudaBatchPrefetcher preserves exact batch tensors and training loss trajectory."""
+    data_dir = _make_tiny_dataset(tmp_path / "data", n_seqs=8, seq_len=512, num_targets=4)
+    cfg = {
+        "batch_size": 2,
+        "optimizer": "adamw",
+        "schedule": "cosine",
+        "learning_rate": 1e-3,
+        "warmup_steps": 1,
+        "train_epochs_max": 1,
+        "loss": "poisson",
+        "mix_dtype": "bfloat16",
+        "uint8_seq": True,
+        "keep_y_fp16": True,
+        "defer_metric_sync": True,
+        "seed": 17,
+        "num_workers": 0,
+    }
+    model_cfg = {
+        "seq_length": 512,
+        "augment_rc": False,
+        "trunk": [
+            {"name": "ConvDNA", "in_channels": 4, "out_channels": 16, "kernel_size": 5, "pool_size": 2},
+            {"name": "ConvTower", "in_channels": 16, "out_channels": 32, "kernel_size": 3, "pool_size": 2, "repeat": 3},
+        ],
+        "head_human": {"name": "Final", "in_channels": 32, "num_targets": 4},
+    }
+    m_ref = seqnn.SeqNN(model_cfg).model
+    m_pre = seqnn.SeqNN(model_cfg).model
+    m_pre.load_state_dict(m_ref.state_dict())
+
+    tr_ref = trainer.Trainer(
+        cfg,
+        [dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=True, seed=17)],
+        [],
+        str(tmp_path / "ref"),
+    )
+    tr_ref.model = m_ref.to(tr_ref.device)
+    tr_ref._setup_optimization()
+    tr_ref._init_metrics()
+    tr_ref.model.train()
+
+    tr_pre = trainer.Trainer(
+        {**cfg, "async_h2d": True},
+        [dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=True, seed=17)],
+        [],
+        str(tmp_path / "pre"),
+    )
+    tr_pre.model = m_pre.to(tr_pre.device)
+    tr_pre._setup_optimization()
+    tr_pre._init_metrics()
+    tr_pre.model.train()
+
+    prefetcher = trainer.CudaBatchPrefetcher(
+        tr_pre.train_dataload, tr_pre._unpack_batch, tr_pre.device
+    )
+    assert len(prefetcher) == len(tr_ref.train_dataload)
+    for (di_r, b_r), (di_p, b_p) in zip(tr_ref.train_dataload, prefetcher, strict=True):
+        assert torch.equal(di_r, di_p)
+        xr, yr, *_ = tr_ref._unpack_batch(b_r)
+        xp, yp, *_ = tr_pre._unpack_batch(b_p)
+        assert torch.equal(xr, xp)
+        assert torch.equal(yr, yp)
+
+    tr_ref.tqdm_total = len(tr_ref.train_dataload)
+    tr_ref.log_progress = True
+    tr_pre.tqdm_total = len(tr_pre.train_dataload)
+    tr_pre.log_progress = True
+    tr_ref._train_epoch(0)
+    tr_pre._train_epoch(0)
+    assert tr_ref.train_metrics[0].compute()["loss"] == pytest.approx(
+        tr_pre.train_metrics[0].compute()["loss"], rel=1e-6, abs=1e-6
+    )
+    for p_ref, p_pre in zip(tr_ref.model.parameters(), tr_pre.model.parameters(), strict=True):
+        torch.testing.assert_close(p_ref, p_pre, rtol=1e-6, atol=1e-6)
