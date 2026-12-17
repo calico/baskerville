@@ -732,3 +732,31 @@ def test_hydra_triton_cpu_parity(monkeypatch) -> None:
     torch.testing.assert_close(u_ref.grad, u_tri.grad, rtol=1e-5, atol=1e-5)
     for (n, p_ref), (_, p_tri) in zip(m_ref.named_parameters(), m_tri.named_parameters(), strict=True):
         torch.testing.assert_close(p_ref.grad, p_tri.grad, rtol=1e-5, atol=1e-5, msg=n)
+
+
+def test_stem_conv2d_cl_fast_pool2_fp64_parity() -> None:
+    """fast_pool2=True matches MaxPool2d((1, 2), ceil_mode=True) bit-exact on even & odd L."""
+    torch.manual_seed(41)
+    for seq_len in (256, 259):
+        m_ref = blocks.StemConv2dCL(
+            in_channels=4, init_channels=16, out_channels=32,
+            init_kernel_size=5, kernel_size=3, divisible_by=8, repeat=2, fast_pool2=False,
+        ).double()
+        m_fp2 = blocks.StemConv2dCL(
+            in_channels=4, init_channels=16, out_channels=32,
+            init_kernel_size=5, kernel_size=3, divisible_by=8, repeat=2, fast_pool2=True,
+        ).double()
+        m_fp2.load_state_dict(m_ref.state_dict())
+
+        x_ref = torch.randn(2, 4, seq_len, dtype=torch.float64, requires_grad=True)
+        x_fp2 = x_ref.detach().clone().requires_grad_(True)
+        y_ref = m_ref(x_ref)
+        y_fp2 = m_fp2(x_fp2)
+        torch.testing.assert_close(y_ref, y_fp2, rtol=1e-12, atol=1e-12)
+
+        go = torch.randn_like(y_ref)
+        y_ref.backward(go)
+        y_fp2.backward(go)
+        torch.testing.assert_close(x_ref.grad, x_fp2.grad, rtol=1e-12, atol=1e-12)
+        for (n, p_ref), (_, p_fp2) in zip(m_ref.named_parameters(), m_fp2.named_parameters(), strict=True):
+            torch.testing.assert_close(p_ref.grad, p_fp2.grad, rtol=1e-12, atol=1e-12, msg=n)

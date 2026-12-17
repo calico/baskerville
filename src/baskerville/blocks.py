@@ -373,6 +373,17 @@ class ConvTower(nn.Module):
         return x, crs
 
 
+class _FastPool2W(nn.Module):
+    """Exact stride-2 width max-pool matching MaxPool2d((1, 2), ceil_mode=True) without int64 indices."""
+
+    def forward(self, x: Tensor) -> Tensor:
+        if x.shape[-1] & 1:
+            x = nn.functional.pad(x, (0, 1), value=float("-inf"))
+        x0 = x[..., 0::2]
+        x1 = x[..., 1::2]
+        return torch.where(x0 >= x1, x0, x1)
+
+
 class StemConv2dCL(nn.Module):
     """Mathematically identical ConvDNA + ConvTower stem using 4D Conv2d(1, k) +
     BatchNorm2d + MaxPool2d(1, 2) in native ``torch.channels_last`` (NHWC) layout.
@@ -397,6 +408,7 @@ class StemConv2dCL(nn.Module):
         norm_type: str = "batch",
         conv_bias: bool = False,
         grad_checkpoint: bool = False,
+        fast_pool2: bool = False,
     ) -> None:
         super().__init__()
         if norm_type != "batch":
@@ -420,15 +432,16 @@ class StemConv2dCL(nn.Module):
         nn.init.kaiming_normal_(
             self.conv_dna.weight, mode="fan_in", nonlinearity="relu"
         )
-        self.pool_dna = (
-            nn.MaxPool2d(
-                kernel_size=(1, init_pool_size),
-                stride=(1, init_pool_size),
-                ceil_mode=True,
+        def _make_pool(size: int) -> nn.Module:
+            if size <= 1:
+                return nn.Identity()
+            if fast_pool2 and size == 2:
+                return _FastPool2W()
+            return nn.MaxPool2d(
+                kernel_size=(1, size), stride=(1, size), ceil_mode=True
             )
-            if init_pool_size > 1
-            else nn.Identity()
-        )
+
+        self.pool_dna = _make_pool(init_pool_size)
 
         scale_channels = np.exp(np.log(out_channels / init_channels) / repeat)
 
@@ -457,13 +470,7 @@ class StemConv2dCL(nn.Module):
             )
             nn.init.kaiming_normal_(c.weight, mode="fan_in", nonlinearity="relu")
             self.convs.append(c)
-            self.pools.append(
-                nn.MaxPool2d(
-                    kernel_size=(1, pool_size), stride=(1, pool_size), ceil_mode=True
-                )
-                if pool_size > 1
-                else nn.Identity()
-            )
+            self.pools.append(_make_pool(pool_size))
         self.act = Activation(act_func)
         self.to_channels_last_()
 
