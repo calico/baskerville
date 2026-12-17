@@ -49,3 +49,27 @@ def test_compiled_autocast_rounds_like_eager(device):
         y_comp = compiled(conv, device)(x)
     assert y_comp.dtype == y_eager.dtype == torch.bfloat16
     assert torch.equal(y_comp, y_eager)
+
+
+@pytest.mark.parametrize("device", devices)
+@pytest.mark.parametrize("kernel_size", [4, 7])
+@pytest.mark.parametrize("bias", [False, True])
+@pytest.mark.parametrize("dtype, tol", [(torch.float32, 1e-5), (torch.float64, 1e-12)])
+def test_compiled_nlc_matches_eager(device, kernel_size, bias, dtype, tol):
+    torch.manual_seed(0)
+    conv = DepthwiseConv1d(24, kernel_size, bias=bias).to(device, dtype)
+    x = torch.randn(2, 100, 24, device=device, dtype=dtype, requires_grad=True)
+
+    torch._dynamo.reset()
+    backend = "inductor" if device == "cuda" else "aot_eager"
+    comp_fn = torch.compile(conv.forward_nlc, backend=backend, fullgraph=True)
+
+    results = []
+    for f in (conv.forward_nlc, comp_fn):
+        conv.zero_grad()
+        x.grad = None
+        y = f(x)
+        y.backward(torch.cos(y))
+        results.append((y, x.grad, conv.weight.grad))
+    for a, b in zip(*results):
+        torch.testing.assert_close(a, b, rtol=tol, atol=tol)

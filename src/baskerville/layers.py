@@ -413,6 +413,29 @@ class DepthwiseConv1d(nn.Conv1d):
             dtype=dtype,
         )
 
+    def forward_nlc(self, x: Tensor) -> Tensor:
+        """Depthwise 'same' Conv1d on (B, L, C) tensors without transposing."""
+        if not torch.compiler.is_compiling():
+            return super().forward(x.transpose(1, 2)).transpose(1, 2)
+        dev = x.device.type
+        dtype = (
+            torch.get_autocast_dtype(dev) if torch.is_autocast_enabled(dev) else x.dtype
+        )
+        acc = torch.promote_types(dtype, torch.float32)
+
+        def cast(t):
+            return t.to(dtype).to(acc)
+
+        k = self.kernel_size[0]
+        left = (k - 1) // 2
+        xp = cast(F.pad(x, (0, 0, left, k - 1 - left)))
+        w = cast(self.weight[:, 0, :])
+        L = x.shape[1]
+        y = sum(w[:, i] * xp[:, i : i + L, :] for i in range(k))
+        if self.bias is not None:
+            y = y + cast(self.bias)
+        return y.to(dtype)
+
     def forward(self, x: Tensor) -> Tensor:
         if not torch.compiler.is_compiling():
             return super().forward(x)
@@ -462,6 +485,7 @@ class Hydra(nn.Module):
         conv_bias=True,
         # Fused kernel and sharding options
         chunk_size=256,
+        fast_hydra=False,
         layer_idx=None,  # Absorb kwarg for general module
         device=None,
         dtype=None,
@@ -483,6 +507,7 @@ class Hydra(nn.Module):
         self.learnable_init_states = learnable_init_states
         self.act_func = act_func
         self.chunk_size = chunk_size
+        self.fast_hydra = fast_hydra
         self.layer_idx = layer_idx
 
         # Order: [z, x, B, C, dt]
@@ -584,9 +609,12 @@ class Hydra(nn.Module):
         dt = F.softplus(dt + self.dt_bias)  # (2 * B, L, nheads)
 
         # 1D Convolution
-        xBC = self.act(
-            self.conv1d(xBC.transpose(1, 2)).transpose(1, 2)
-        )  # (B, L, self.d_inner + 2 * (2 * ngroups * d_state))
+        if self.fast_hydra:
+            xBC = self.act(self.conv1d.forward_nlc(xBC))
+        else:
+            xBC = self.act(
+                self.conv1d(xBC.transpose(1, 2)).transpose(1, 2)
+            )  # (B, L, self.d_inner + 2 * (2 * ngroups * d_state))
 
         # Split into 3 main branches: X, B, C
         # These correspond to V, K, Q respectively in the SSM/attention duality
@@ -619,20 +647,30 @@ class Hydra(nn.Module):
             initial_states=initial_states,
             **dt_limit_kwargs,
         )
-        y = rearrange(y, "b l h p -> b l (h p)")
-        y = torch.roll(y, shifts=1, dims=1)
-        y[:, 0, :] = 0.0
-        y_fw, y_bw = y[:batch], torch.flip(y[batch:], (1,))
-        y = (
-            y_fw
-            + y_bw
-            + x_og
-            * repeat(
-                F.linear(x_og, self.fc_D.weight, bias=self.D),
-                "b l h -> b l (h p)",
-                p=self.headdim,
+        if self.fast_hydra:
+            y = y.reshape(2 * batch, seqlen, self.d_inner)
+            y_fw = F.pad(y[:batch, :-1, :], (0, 0, 1, 0))
+            y_bw = F.pad(torch.flip(y[batch:, :-1, :], (1,)), (0, 0, 0, 1))
+            d_term = F.linear(x_og, self.fc_D.weight, bias=self.D).unsqueeze(-1)
+            y_skip = (
+                x_og.reshape(batch, seqlen, self.nheads, self.headdim) * d_term
+            ).reshape(batch, seqlen, self.d_inner)
+            y = y_fw + y_bw + y_skip
+        else:
+            y = rearrange(y, "b l h p -> b l (h p)")
+            y = torch.roll(y, shifts=1, dims=1)
+            y[:, 0, :] = 0.0
+            y_fw, y_bw = y[:batch], torch.flip(y[batch:], (1,))
+            y = (
+                y_fw
+                + y_bw
+                + x_og
+                * repeat(
+                    F.linear(x_og, self.fc_D.weight, bias=self.D),
+                    "b l h -> b l (h p)",
+                    p=self.headdim,
+                )
             )
-        )
 
         # Multiply "gate" branch and apply extra normalization layer
         y = self.norm(y, z)

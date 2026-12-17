@@ -509,3 +509,47 @@ def test_compiled_poisson_tree_loss_parity(tmp_path) -> None:
     assert tr_eag.train_metrics[0].compute()["loss"] == pytest.approx(
         tr_cmp.train_metrics[0].compute()["loss"], rel=1e-3, abs=1e-3
     )
+
+
+def test_mbconv_nlc_and_hydra_shift_fp64_parity() -> None:
+    """MBConvBlock(nlc_dwconv=True) and F.pad Hydra shift/D match reference to fp64 precision."""
+    import torch.nn.functional as F
+
+    torch.manual_seed(5)
+    x = torch.randn(2, 32, 64, dtype=torch.float64, requires_grad=True)
+    x_nlc = x.detach().clone().requires_grad_(True)
+    mb_ref = blocks.MBConvBlock(32, expand=1.5, kernel_size=7, gated=True, nlc_dwconv=False).double()
+    mb_nlc = blocks.MBConvBlock(32, expand=1.5, kernel_size=7, gated=True, nlc_dwconv=True).double()
+    mb_nlc.load_state_dict(mb_ref.state_dict())
+
+    y_ref = mb_ref(x)
+    y_nlc = mb_nlc(x_nlc)
+    torch.testing.assert_close(y_ref, y_nlc, rtol=1e-12, atol=1e-12)
+    y_ref.sum().backward()
+    y_nlc.sum().backward()
+    torch.testing.assert_close(x.grad, x_nlc.grad, rtol=1e-12, atol=1e-12)
+
+    # Verify fast_hydra roll-free shift + D broadcast equivalence
+    batch, seqlen, nheads, headdim = 2, 16, 4, 8
+    d_inner = nheads * headdim
+    y = torch.randn(2 * batch, seqlen, nheads, headdim, dtype=torch.float64)
+    x_og = torch.randn(batch, seqlen, d_inner, dtype=torch.float64)
+    w_d = torch.randn(nheads, d_inner, dtype=torch.float64)
+    b_d = torch.randn(nheads, dtype=torch.float64)
+
+    y0 = y.reshape(2 * batch, seqlen, d_inner).clone()
+    y0 = torch.roll(y0, shifts=1, dims=1)
+    y0[:, 0, :] = 0.0
+    out_ref = (
+        y0[:batch]
+        + torch.flip(y0[batch:], (1,))
+        + x_og * F.linear(x_og, w_d, bias=b_d).repeat_interleave(headdim, dim=-1)
+    )
+
+    y1 = y.reshape(2 * batch, seqlen, d_inner)
+    y_fw = F.pad(y1[:batch, :-1, :], (0, 0, 1, 0))
+    y_bw = F.pad(torch.flip(y1[batch:, :-1, :], (1,)), (0, 0, 0, 1))
+    d_term = F.linear(x_og, w_d, bias=b_d).unsqueeze(-1)
+    y_skip = (x_og.reshape(batch, seqlen, nheads, headdim) * d_term).reshape(batch, seqlen, d_inner)
+    out_fast = y_fw + y_bw + y_skip
+    torch.testing.assert_close(out_ref, out_fast, rtol=1e-12, atol=1e-12)

@@ -232,6 +232,7 @@ class MBConvBlock(nn.Module):
         dropout=0,
         layer_scale=1e-6,
         num_species=2,
+        nlc_dwconv=False,
     ):
         super().__init__()
         if norm_type not in {"rms", "layer"}:
@@ -244,6 +245,7 @@ class MBConvBlock(nn.Module):
                 f"MBConvBlock inner width must be >= 1; got {inner} (channels={channels}, expand={expand})."
             )
         self.gated = gated
+        self.nlc_dwconv = nlc_dwconv
         self.norm = Norm(norm_type, in_dim=channels, num_species=num_species)
         self.act = Activation(act_func)
         self.in_proj = nn.Linear(channels, inner * (2 if gated else 1), bias=False)
@@ -264,10 +266,13 @@ class MBConvBlock(nn.Module):
         x = self.in_proj(x)
         if self.gated:
             x, z = x.chunk(2, dim=-1)
-        # depthwise conv in channels-first
-        x = rearrange(x, "b l c -> b c l")
-        x = self.conv(x)
-        x = rearrange(x, "b c l -> b l c")
+        if self.nlc_dwconv:
+            x = self.conv.forward_nlc(x)
+        else:
+            # depthwise conv in channels-first
+            x = rearrange(x, "b l c -> b c l")
+            x = self.conv(x)
+            x = rearrange(x, "b c l -> b l c")
         if self.gated:
             x = x * self.act(z)
         else:
