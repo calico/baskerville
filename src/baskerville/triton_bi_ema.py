@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import torch
+import torch.nn.functional as F
 
 try:
     import triton
@@ -17,7 +18,7 @@ except ImportError:  # pragma: no cover - CPU-only environments
     HAS_TRITON = False
 
 
-CHUNK_L = 32
+CHUNK_L = 64
 
 
 def bi_ema_scan_ref(
@@ -103,58 +104,48 @@ if HAS_TRITON:
         h = bh % H
         b = bh // H
 
-        offs_k = tl.arange(0, CHUNK)
         offs_p = p_tile * BLOCK_P + tl.arange(0, BLOCK_P)
-        t = c * CHUNK + offs_k
-        t_mask = t < L
         p_mask = offs_p < P
-        tp_mask = t_mask[:, None] & p_mask[None, :]
+        t0 = c * CHUNK
         A_h = tl.load(A_ptr + h).to(tl.float32)
 
-        x_base = x_ptr + b * s_xb + h * s_xh
+        x_base = x_ptr + b * s_xb + h * s_xh + offs_p
         dt_base = dt_ptr + b * s_dtb + h
         bc_base = BC_ptr + b * s_bcb
 
-        x_tile = tl.load(
-            x_base + t[:, None] * s_xl + offs_p[None, :], mask=tp_mask, other=0.0
-        ).to(tl.float32)
+        s_fw = tl.zeros((BLOCK_P,), dtype=tl.float32)
+        sum_adt_fw = 0.0
+        for k in range(CHUNK):
+            t = t0 + k
+            if t < L:
+                dt_f = tl.load(dt_base + t * s_dtl).to(tl.float32)
+                B_f = tl.load(bc_base + t * s_bcl + 0).to(tl.float32)
+                x_k = tl.load(x_base + t * s_xl, mask=p_mask, other=0.0).to(tl.float32)
+                adt_f = A_h * dt_f
+                alpha_f = tl.exp(adt_f)
+                s_fw = alpha_f * s_fw + (dt_f * B_f) * x_k
+                sum_adt_fw += adt_f
 
-        # Forward chunk summary via parallel associative_scan
-        dt_f = tl.load(dt_base + t * s_dtl, mask=t_mask, other=0.0).to(tl.float32)
-        B_f = tl.load(bc_base + t * s_bcl + 0, mask=t_mask, other=0.0).to(tl.float32)
-        adt_f = tl.where(t_mask, A_h * dt_f, 0.0)
-        a_f = tl.where(t_mask, tl.exp(adt_f), 1.0)
-        u_f = (dt_f * B_f)[:, None] * x_tile
-        _, sf_loc = tl.associative_scan(
-            (tl.broadcast_to(a_f[:, None], (CHUNK, BLOCK_P)), u_f),
-            axis=0,
-            combine_fn=_affine_combine,
-        )
-        s_fw_end = tl.sum(
-            tl.where((offs_k == CHUNK - 1)[:, None], sf_loc, 0.0), axis=0
-        )
-
-        # Backward chunk summary via reverse parallel associative_scan
-        dt_b = tl.load(dt_base + t * s_dtl + H, mask=t_mask, other=0.0).to(tl.float32)
-        B_b = tl.load(bc_base + t * s_bcl + 2, mask=t_mask, other=0.0).to(tl.float32)
-        adt_b = tl.where(t_mask, A_h * dt_b, 0.0)
-        a_b = tl.where(t_mask, tl.exp(adt_b), 1.0)
-        u_b = (dt_b * B_b)[:, None] * x_tile
-        _, sb_loc = tl.associative_scan(
-            (tl.broadcast_to(a_b[:, None], (CHUNK, BLOCK_P)), u_b),
-            axis=0,
-            combine_fn=_affine_combine,
-            reverse=True,
-        )
-        s_bw_end = tl.sum(tl.where((offs_k == 0)[:, None], sb_loc, 0.0), axis=0)
+        s_bw = tl.zeros((BLOCK_P,), dtype=tl.float32)
+        sum_adt_bw = 0.0
+        for k_rev in range(CHUNK):
+            t = t0 + (CHUNK - 1 - k_rev)
+            if t < L:
+                dt_b = tl.load(dt_base + t * s_dtl + H).to(tl.float32)
+                B_b = tl.load(bc_base + t * s_bcl + 2).to(tl.float32)
+                x_k = tl.load(x_base + t * s_xl, mask=p_mask, other=0.0).to(tl.float32)
+                adt_b = A_h * dt_b
+                alpha_b = tl.exp(adt_b)
+                s_bw = alpha_b * s_bw + (dt_b * B_b) * x_k
+                sum_adt_bw += adt_b
 
         cs_off = ((b * nchunks + c) * H + h) * P + offs_p
-        tl.store(cs_fw_ptr + cs_off, s_fw_end, mask=p_mask)
-        tl.store(cs_bw_ptr + cs_off, s_bw_end, mask=p_mask)
+        tl.store(cs_fw_ptr + cs_off, s_fw, mask=p_mask)
+        tl.store(cs_bw_ptr + cs_off, s_bw, mask=p_mask)
         if p_tile == 0:
             ca_off = (b * nchunks + c) * H + h
-            tl.store(ca_fw_ptr + ca_off, tl.exp(tl.sum(adt_f, axis=0)))
-            tl.store(ca_bw_ptr + ca_off, tl.exp(tl.sum(adt_b, axis=0)))
+            tl.store(ca_fw_ptr + ca_off, tl.exp(sum_adt_fw))
+            tl.store(ca_bw_ptr + ca_off, tl.exp(sum_adt_bw))
 
     @triton.jit
     def _bi_ema_stage2_kernel(
@@ -235,87 +226,55 @@ if HAS_TRITON:
         h = bh % H
         b = bh // H
 
-        offs_k = tl.arange(0, CHUNK)
         offs_p = p_tile * BLOCK_P + tl.arange(0, BLOCK_P)
-        t = c * CHUNK + offs_k
-        t_m1 = t - 1
-        t_p1 = t + 1
-        t_mask = t < L
         p_mask = offs_p < P
-        tp_mask = t_mask[:, None] & p_mask[None, :]
+        t0 = c * CHUNK
         A_h = tl.load(A_ptr + h).to(tl.float32)
 
-        x_base = x_ptr + b * s_xb + h * s_xh
-        y_base = y_ptr + b * s_yb + h * s_yh
+        x_base = x_ptr + b * s_xb + h * s_xh + offs_p
+        y_base = y_ptr + b * s_yb + h * s_yh + offs_p
         dt_base = dt_ptr + b * s_dtb + h
         bc_base = BC_ptr + b * s_bcb
         d_base = d_ptr + b * s_db + h
         cs_off = ((b * nchunks + c) * H + h) * P + offs_p
 
-        x_tile = tl.load(
-            x_base + t[:, None] * s_xl + offs_p[None, :], mask=tp_mask, other=0.0
-        ).to(tl.float32)
-        d_tile = tl.load(d_base + t * s_dl, mask=t_mask, other=0.0).to(tl.float32)
-        y_acc = d_tile[:, None] * x_tile
+        s_fw = tl.load(init_fw_ptr + cs_off, mask=p_mask, other=0.0)
+        C_prev = (
+            tl.load(bc_base + (t0 - 1) * s_bcl + 1).to(tl.float32) if t0 > 0 else 0.0
+        )
+        for k in range(CHUNK):
+            t = t0 + k
+            if t < L:
+                dt_f = tl.load(dt_base + t * s_dtl).to(tl.float32)
+                B_f = tl.load(bc_base + t * s_bcl + 0).to(tl.float32)
+                C_f = tl.load(bc_base + t * s_bcl + 1).to(tl.float32)
+                d_k = tl.load(d_base + t * s_dl).to(tl.float32)
+                x_k = tl.load(x_base + t * s_xl, mask=p_mask, other=0.0).to(tl.float32)
+                y_val = C_prev * s_fw + d_k * x_k
+                tl.store(y_base + t * s_yl, y_val, mask=p_mask)
+                alpha_f = tl.exp(A_h * dt_f)
+                s_fw = alpha_f * s_fw + (dt_f * B_f) * x_k
+                C_prev = C_f
 
-        # Forward shifted output y_fw[t] = C_fw[t-1] * s_fw[t-1]
-        init_fw = tl.load(init_fw_ptr + cs_off, mask=p_mask, other=0.0)
-        tm1_valid = (t > 0) & (t_m1 < L)
-        sh_f_mask = (offs_k > 0) & (t_m1 < L)
-        C_prev = tl.load(bc_base + t_m1 * s_bcl + 1, mask=tm1_valid, other=0.0).to(
-            tl.float32
+        s_bw = tl.load(init_bw_ptr + cs_off, mask=p_mask, other=0.0)
+        t_end = t0 + CHUNK
+        C_next = (
+            tl.load(bc_base + t_end * s_bcl + 3).to(tl.float32)
+            if t_end < L
+            else 0.0
         )
-        dt_fm1 = tl.load(dt_base + t_m1 * s_dtl, mask=sh_f_mask, other=0.0).to(
-            tl.float32
-        )
-        B_fm1 = tl.load(bc_base + t_m1 * s_bcl + 0, mask=sh_f_mask, other=0.0).to(
-            tl.float32
-        )
-        x_m1 = tl.load(
-            x_base + t_m1[:, None] * s_xl + offs_p[None, :],
-            mask=sh_f_mask[:, None] & p_mask[None, :],
-            other=0.0,
-        ).to(tl.float32)
-        a_sh_f = tl.where(sh_f_mask, tl.exp(A_h * dt_fm1), 1.0)
-        u_sh_f = (dt_fm1 * B_fm1)[:, None] * x_m1
-        ac_fw, sl_fw = tl.associative_scan(
-            (tl.broadcast_to(a_sh_f[:, None], (CHUNK, BLOCK_P)), u_sh_f),
-            axis=0,
-            combine_fn=_affine_combine,
-        )
-        s_prev_fw = ac_fw * init_fw[None, :] + sl_fw
-        y_acc += C_prev[:, None] * s_prev_fw
-
-        # Backward shifted output y_bw[t] = C_bw[t+1] * s_bw[t+1]
-        init_bw = tl.load(init_bw_ptr + cs_off, mask=p_mask, other=0.0)
-        tp1_valid = t_p1 < L
-        sh_b_mask = (offs_k < CHUNK - 1) & tp1_valid
-        C_next = tl.load(bc_base + t_p1 * s_bcl + 3, mask=tp1_valid, other=0.0).to(
-            tl.float32
-        )
-        dt_bp1 = tl.load(dt_base + t_p1 * s_dtl + H, mask=sh_b_mask, other=0.0).to(
-            tl.float32
-        )
-        B_bp1 = tl.load(bc_base + t_p1 * s_bcl + 2, mask=sh_b_mask, other=0.0).to(
-            tl.float32
-        )
-        x_p1 = tl.load(
-            x_base + t_p1[:, None] * s_xl + offs_p[None, :],
-            mask=sh_b_mask[:, None] & p_mask[None, :],
-            other=0.0,
-        ).to(tl.float32)
-        a_sh_b = tl.where(sh_b_mask, tl.exp(A_h * dt_bp1), 1.0)
-        u_sh_b = (dt_bp1 * B_bp1)[:, None] * x_p1
-        ac_bw, sl_bw = tl.associative_scan(
-            (tl.broadcast_to(a_sh_b[:, None], (CHUNK, BLOCK_P)), u_sh_b),
-            axis=0,
-            combine_fn=_affine_combine,
-            reverse=True,
-        )
-        s_next_bw = ac_bw * init_bw[None, :] + sl_bw
-        y_acc += C_next[:, None] * s_next_bw
-
-        tl.store(y_base + t[:, None] * s_yl + offs_p[None, :], y_acc, mask=tp_mask)
+        for k_rev in range(CHUNK):
+            t = t0 + (CHUNK - 1 - k_rev)
+            if t < L:
+                dt_b = tl.load(dt_base + t * s_dtl + H).to(tl.float32)
+                B_b = tl.load(bc_base + t * s_bcl + 2).to(tl.float32)
+                C_b = tl.load(bc_base + t * s_bcl + 3).to(tl.float32)
+                x_k = tl.load(x_base + t * s_xl, mask=p_mask, other=0.0).to(tl.float32)
+                y_cur = tl.load(y_base + t * s_yl, mask=p_mask, other=0.0).to(tl.float32)
+                tl.store(y_base + t * s_yl, y_cur + C_next * s_bw, mask=p_mask)
+                alpha_b = tl.exp(A_h * dt_b)
+                s_bw = alpha_b * s_bw + (dt_b * B_b) * x_k
+                C_next = C_b
 
     @triton.jit
     def _bi_ema_bwd_stage1_kernel(
@@ -349,75 +308,56 @@ if HAS_TRITON:
         h = bh % H
         b = bh // H
 
-        offs_k = tl.arange(0, CHUNK)
         offs_p = p_tile * BLOCK_P + tl.arange(0, BLOCK_P)
-        t = c * CHUNK + offs_k
-        t_m1 = t - 1
-        t_p1 = t + 1
-        t_mask = t < L
-        tp1_mask = t_p1 < L
-        tm1_mask = (t > 0) & t_mask
         p_mask = offs_p < P
+        t0 = c * CHUNK
         A_h = tl.load(A_ptr + h).to(tl.float32)
 
-        dy_base = dy_ptr + b * s_dyb + h * s_dyh
+        dy_base = dy_ptr + b * s_dyb + h * s_dyh + offs_p
         dt_base = dt_ptr + b * s_dtb + h
         bc_base = BC_ptr + b * s_bcb
 
-        # Adjoint for forward direction: ds_fw[t] = alpha_fw[t+1] * ds_fw[t+1] + C_fw[t] * dy[t+1]
-        dt_fp1 = tl.load(dt_base + t_p1 * s_dtl, mask=tp1_mask, other=0.0).to(
-            tl.float32
-        )
-        C_ft = tl.load(bc_base + t * s_bcl + 1, mask=tp1_mask, other=0.0).to(
-            tl.float32
-        )
-        dy_p1 = tl.load(
-            dy_base + t_p1[:, None] * s_dyl + offs_p[None, :],
-            mask=tp1_mask[:, None] & p_mask[None, :],
-            other=0.0,
-        ).to(tl.float32)
-        adt_fw = tl.where(tp1_mask, A_h * dt_fp1, 0.0)
-        a_adj_f = tl.where(tp1_mask, tl.exp(adt_fw), 1.0)
-        g_adj_f = C_ft[:, None] * dy_p1
-        _, dsf_loc = tl.associative_scan(
-            (tl.broadcast_to(a_adj_f[:, None], (CHUNK, BLOCK_P)), g_adj_f),
-            axis=0,
-            combine_fn=_affine_combine,
-            reverse=True,
-        )
-        ds_fw_end = tl.sum(tl.where((offs_k == 0)[:, None], dsf_loc, 0.0), axis=0)
+        # Adjoint for forward scan runs right-to-left:
+        # ds_fw[t] = alpha_fw[t+1] * ds_fw[t+1] + C_fw[t] * dy[t+1]
+        ds_fw = tl.zeros((BLOCK_P,), dtype=tl.float32)
+        sum_adt_fw = 0.0
+        for k_rev in range(CHUNK):
+            t = t0 + (CHUNK - 1 - k_rev)
+            tp1 = t + 1
+            if tp1 < L:
+                dt_fp1 = tl.load(dt_base + tp1 * s_dtl).to(tl.float32)
+                C_ft = tl.load(bc_base + t * s_bcl + 1).to(tl.float32)
+                dy_p1 = tl.load(dy_base + tp1 * s_dyl, mask=p_mask, other=0.0).to(
+                    tl.float32
+                )
+                adt = A_h * dt_fp1
+                ds_fw = tl.exp(adt) * ds_fw + C_ft * dy_p1
+                sum_adt_fw += adt
 
-        # Adjoint for backward direction: ds_bw[t] = alpha_bw[t-1] * ds_bw[t-1] + C_bw[t] * dy[t-1]
-        dt_bm1 = tl.load(dt_base + t_m1 * s_dtl + H, mask=tm1_mask, other=0.0).to(
-            tl.float32
-        )
-        C_bt = tl.load(bc_base + t * s_bcl + 3, mask=tm1_mask, other=0.0).to(
-            tl.float32
-        )
-        dy_m1 = tl.load(
-            dy_base + t_m1[:, None] * s_dyl + offs_p[None, :],
-            mask=tm1_mask[:, None] & p_mask[None, :],
-            other=0.0,
-        ).to(tl.float32)
-        adt_bw = tl.where(tm1_mask, A_h * dt_bm1, 0.0)
-        a_adj_b = tl.where(tm1_mask, tl.exp(adt_bw), 1.0)
-        g_adj_b = C_bt[:, None] * dy_m1
-        _, dsb_loc = tl.associative_scan(
-            (tl.broadcast_to(a_adj_b[:, None], (CHUNK, BLOCK_P)), g_adj_b),
-            axis=0,
-            combine_fn=_affine_combine,
-        )
-        ds_bw_end = tl.sum(
-            tl.where((offs_k == CHUNK - 1)[:, None], dsb_loc, 0.0), axis=0
-        )
+        # Adjoint for backward scan runs left-to-right:
+        # ds_bw[t] = alpha_bw[t-1] * ds_bw[t-1] + C_bw[t] * dy[t-1]
+        ds_bw = tl.zeros((BLOCK_P,), dtype=tl.float32)
+        sum_adt_bw = 0.0
+        for k in range(CHUNK):
+            t = t0 + k
+            if (t > 0) and (t < L):
+                tm1 = t - 1
+                dt_bm1 = tl.load(dt_base + tm1 * s_dtl + H).to(tl.float32)
+                C_bt = tl.load(bc_base + t * s_bcl + 3).to(tl.float32)
+                dy_m1 = tl.load(dy_base + tm1 * s_dyl, mask=p_mask, other=0.0).to(
+                    tl.float32
+                )
+                adt = A_h * dt_bm1
+                ds_bw = tl.exp(adt) * ds_bw + C_bt * dy_m1
+                sum_adt_bw += adt
 
         cs_off = ((b * nchunks + c) * H + h) * P + offs_p
-        tl.store(dcs_fw_ptr + cs_off, ds_fw_end, mask=p_mask)
-        tl.store(dcs_bw_ptr + cs_off, ds_bw_end, mask=p_mask)
+        tl.store(dcs_fw_ptr + cs_off, ds_fw, mask=p_mask)
+        tl.store(dcs_bw_ptr + cs_off, ds_bw, mask=p_mask)
         if p_tile == 0:
             ca_off = (b * nchunks + c) * H + h
-            tl.store(dca_fw_ptr + ca_off, tl.exp(tl.sum(adt_fw, axis=0)))
-            tl.store(dca_bw_ptr + ca_off, tl.exp(tl.sum(adt_bw, axis=0)))
+            tl.store(dca_fw_ptr + ca_off, tl.exp(sum_adt_fw))
+            tl.store(dca_bw_ptr + ca_off, tl.exp(sum_adt_bw))
 
     @triton.jit
     def _bi_ema_bwd_stage3_kernel(
@@ -477,6 +417,8 @@ if HAS_TRITON:
         tm1_mask = (t > 0) & t_mask
         p_mask = offs_p < P
         tp_mask = t_mask[:, None] & p_mask[None, :]
+        tp1_p_mask = tp1_mask[:, None] & p_mask[None, :]
+        tm1_p_mask = tm1_mask[:, None] & p_mask[None, :]
 
         A_h = tl.load(A_ptr + h).to(tl.float32)
 
@@ -492,22 +434,35 @@ if HAS_TRITON:
         dy_tile = tl.load(
             dy_base + t[:, None] * s_dyl + offs_p[None, :], mask=tp_mask, other=0.0
         ).to(tl.float32)
+        dy_p1 = tl.load(
+            dy_base + t_p1[:, None] * s_dyl + offs_p[None, :],
+            mask=tp1_p_mask,
+            other=0.0,
+        ).to(tl.float32)
+        dy_m1 = tl.load(
+            dy_base + t_m1[:, None] * s_dyl + offs_p[None, :],
+            mask=tm1_p_mask,
+            other=0.0,
+        ).to(tl.float32)
+
         d_tile = tl.load(d_base + t * s_dl, mask=t_mask, other=0.0).to(tl.float32)
         dx_acc = d_tile[:, None] * dy_tile
         dd_acc = tl.sum(dy_tile * x_tile, axis=1)
 
         cs_off = ((b * nchunks + c) * H + h) * P + offs_p
+        init_fw = tl.load(init_fw_ptr + cs_off, mask=p_mask, other=0.0)
+        init_bw = tl.load(init_bw_ptr + cs_off, mask=p_mask, other=0.0)
+        dinit_fw = tl.load(dinit_fw_ptr + cs_off, mask=p_mask, other=0.0)
+        dinit_bw = tl.load(dinit_bw_ptr + cs_off, mask=p_mask, other=0.0)
 
         # ---- Forward direction ----
-        init_fw = tl.load(init_fw_ptr + cs_off, mask=p_mask, other=0.0)
-        dinit_fw = tl.load(dinit_fw_ptr + cs_off, mask=p_mask, other=0.0)
-
         dt_f = tl.load(dt_base + t * s_dtl, mask=t_mask, other=0.0).to(tl.float32)
         B_f = tl.load(bc_base + t * s_bcl + 0, mask=t_mask, other=0.0).to(tl.float32)
         C_f = tl.load(bc_base + t * s_bcl + 1, mask=t_mask, other=0.0).to(tl.float32)
         alpha_f = tl.where(t_mask, tl.exp(A_h * dt_f), 1.0)
         u_f = (dt_f * B_f)[:, None] * x_tile
 
+        # Shifted (t-1) forward inputs for s_prev = s_fw[t-1]
         sh_f_mask = (offs_k > 0) & (t_m1 < L)
         dt_fm1 = tl.load(dt_base + t_m1 * s_dtl, mask=sh_f_mask, other=0.0).to(
             tl.float32
@@ -522,29 +477,22 @@ if HAS_TRITON:
         ).to(tl.float32)
         a_sh_f = tl.where(sh_f_mask, tl.exp(A_h * dt_fm1), 1.0)
         u_sh_f = (dt_fm1 * B_fm1)[:, None] * x_m1
+        a_sh_f_2d = tl.broadcast_to(a_sh_f[:, None], (CHUNK, BLOCK_P))
         ac_prev, sl_prev = tl.associative_scan(
-            (tl.broadcast_to(a_sh_f[:, None], (CHUNK, BLOCK_P)), u_sh_f),
-            axis=0,
-            combine_fn=_affine_combine,
+            (a_sh_f_2d, u_sh_f), axis=0, combine_fn=_affine_combine
         )
         s_prev_fw = ac_prev * init_fw[None, :] + sl_prev
         s_cur_fw = alpha_f[:, None] * s_prev_fw + u_f
 
-        dy_p1 = tl.load(
-            dy_base + t_p1[:, None] * s_dyl + offs_p[None, :],
-            mask=tp1_mask[:, None] & p_mask[None, :],
-            other=0.0,
-        ).to(tl.float32)
+        # Adjoint ds_fw[t] via reverse scan
         dt_fp1 = tl.load(dt_base + t_p1 * s_dtl, mask=tp1_mask, other=0.0).to(
             tl.float32
         )
         a_adj_f = tl.where(tp1_mask, tl.exp(A_h * dt_fp1), 1.0)
         g_adj_f = tl.where(tp1_mask[:, None], C_f[:, None] * dy_p1, 0.0)
+        a_adj_f_2d = tl.broadcast_to(a_adj_f[:, None], (CHUNK, BLOCK_P))
         ac_adj_f, dsl_f = tl.associative_scan(
-            (tl.broadcast_to(a_adj_f[:, None], (CHUNK, BLOCK_P)), g_adj_f),
-            axis=0,
-            combine_fn=_affine_combine,
-            reverse=True,
+            (a_adj_f_2d, g_adj_f), axis=0, combine_fn=_affine_combine, reverse=True
         )
         ds_fw = ac_adj_f * dinit_fw[None, :] + dsl_f
 
@@ -557,15 +505,13 @@ if HAS_TRITON:
         dA_acc = tl.sum(tl.where(t_mask, dt_f * da_alpha_fw, 0.0))
 
         # ---- Backward direction ----
-        init_bw = tl.load(init_bw_ptr + cs_off, mask=p_mask, other=0.0)
-        dinit_bw = tl.load(dinit_bw_ptr + cs_off, mask=p_mask, other=0.0)
-
         dt_b = tl.load(dt_base + t * s_dtl + H, mask=t_mask, other=0.0).to(tl.float32)
         B_b = tl.load(bc_base + t * s_bcl + 2, mask=t_mask, other=0.0).to(tl.float32)
         C_b = tl.load(bc_base + t * s_bcl + 3, mask=t_mask, other=0.0).to(tl.float32)
         alpha_b = tl.where(t_mask, tl.exp(A_h * dt_b), 1.0)
         u_b = (dt_b * B_b)[:, None] * x_tile
 
+        # Shifted (t+1) backward inputs for s_next = s_bw[t+1]
         sh_b_mask = (offs_k < CHUNK - 1) & tp1_mask
         dt_bp1 = tl.load(dt_base + t_p1 * s_dtl + H, mask=sh_b_mask, other=0.0).to(
             tl.float32
@@ -580,29 +526,22 @@ if HAS_TRITON:
         ).to(tl.float32)
         a_sh_b = tl.where(sh_b_mask, tl.exp(A_h * dt_bp1), 1.0)
         u_sh_b = (dt_bp1 * B_bp1)[:, None] * x_p1
+        a_sh_b_2d = tl.broadcast_to(a_sh_b[:, None], (CHUNK, BLOCK_P))
         ac_next, sl_next = tl.associative_scan(
-            (tl.broadcast_to(a_sh_b[:, None], (CHUNK, BLOCK_P)), u_sh_b),
-            axis=0,
-            combine_fn=_affine_combine,
-            reverse=True,
+            (a_sh_b_2d, u_sh_b), axis=0, combine_fn=_affine_combine, reverse=True
         )
         s_next_bw = ac_next * init_bw[None, :] + sl_next
         s_cur_bw = alpha_b[:, None] * s_next_bw + u_b
 
-        dy_m1 = tl.load(
-            dy_base + t_m1[:, None] * s_dyl + offs_p[None, :],
-            mask=tm1_mask[:, None] & p_mask[None, :],
-            other=0.0,
-        ).to(tl.float32)
+        # Adjoint ds_bw[t] via forward scan
         dt_bm1 = tl.load(dt_base + t_m1 * s_dtl + H, mask=tm1_mask, other=0.0).to(
             tl.float32
         )
         a_adj_b = tl.where(tm1_mask, tl.exp(A_h * dt_bm1), 1.0)
         g_adj_b = tl.where(tm1_mask[:, None], C_b[:, None] * dy_m1, 0.0)
+        a_adj_b_2d = tl.broadcast_to(a_adj_b[:, None], (CHUNK, BLOCK_P))
         ac_adj_b, dsl_b = tl.associative_scan(
-            (tl.broadcast_to(a_adj_b[:, None], (CHUNK, BLOCK_P)), g_adj_b),
-            axis=0,
-            combine_fn=_affine_combine,
+            (a_adj_b_2d, g_adj_b), axis=0, combine_fn=_affine_combine
         )
         ds_bw = ac_adj_b * dinit_bw[None, :] + dsl_b
 
@@ -614,12 +553,14 @@ if HAS_TRITON:
         ddt_bw = A_h * da_alpha_bw + B_b * x_ds_bw
         dA_acc += tl.sum(tl.where(t_mask, dt_b * da_alpha_bw, 0.0))
 
+        # Store dx directly (unique CTA owner per (b, t, h, p_tile))
         dx_base = dx_ptr + b * s_dxb + h * s_dxh
         tl.store(
             dx_base + t[:, None] * s_dxl + offs_p[None, :], dx_acc, mask=tp_mask
         )
 
-        # Deterministic outputs; when n_p_tiles == 1 (headdim <= 128) dd/ddt write directly!
+        # Deterministic partial buffers (reduced along p_tile / head outside)
+        # dd_part, ddt_part: (n_p_tiles, B, L, H) / (n_p_tiles, B, L, 2*H)
         pt_b_l_h = ((p_tile * B_dim + b) * L + t) * H + h
         tl.store(dd_part_ptr + pt_b_l_h, dd_acc, mask=t_mask)
 
@@ -627,22 +568,16 @@ if HAS_TRITON:
         tl.store(ddt_part_ptr + pt_b_l_2h, ddt_fw, mask=t_mask)
         tl.store(ddt_part_ptr + pt_b_l_2h + H, ddt_bw, mask=t_mask)
 
+        # dBC_part: (H * n_p_tiles, B, L, 4)
         hp_b_l_4 = ((((h * n_p_tiles + p_tile) * B_dim + b) * L + t)) * 4
         tl.store(dBC_part_ptr + hp_b_l_4 + 0, dB_fw, mask=t_mask)
         tl.store(dBC_part_ptr + hp_b_l_4 + 1, dC_fw, mask=t_mask)
         tl.store(dBC_part_ptr + hp_b_l_4 + 2, dB_bw, mask=t_mask)
         tl.store(dBC_part_ptr + hp_b_l_4 + 3, dC_bw, mask=t_mask)
 
+        # dA_part: (B * n_p_tiles * nchunks, H)
         da_off = ((b * n_p_tiles + p_tile) * nchunks + c) * H + h
         tl.store(dA_part_ptr + da_off, dA_acc)
-
-
-def _num_warps(block_p: int) -> int:
-    if block_p >= 128:
-        return 8
-    if block_p >= 64:
-        return 4
-    return 2
 
 
 def _fwd_triton(
@@ -656,7 +591,6 @@ def _fwd_triton(
     nchunks = math.ceil(seqlen / CHUNK_L)
     block_p = min(128, triton.next_power_of_2(headdim))
     n_p_tiles = math.ceil(headdim / block_p)
-    nw = _num_warps(block_p)
 
     ca_fw = torch.empty((bsz, nchunks, nheads), device=x.device, dtype=torch.float32)
     cs_fw = torch.empty(
@@ -691,7 +625,7 @@ def _fwd_triton(
         s_bcl=BC.stride(1),
         CHUNK=CHUNK_L,
         BLOCK_P=block_p,
-        num_warps=nw,
+        num_warps=4 if block_p >= 64 else 2,
     )
     _bi_ema_stage2_kernel[(bsz * nheads * n_p_tiles,)](
         ca_fw,
@@ -705,7 +639,7 @@ def _fwd_triton(
         nchunks=nchunks,
         n_p_tiles=n_p_tiles,
         BLOCK_P=block_p,
-        num_warps=nw,
+        num_warps=4 if block_p >= 64 else 2,
     )
     _bi_ema_fwd_stage3_kernel[(bsz * nheads * n_p_tiles, nchunks)](
         x,
@@ -735,7 +669,7 @@ def _fwd_triton(
         s_yh=y.stride(2),
         CHUNK=CHUNK_L,
         BLOCK_P=block_p,
-        num_warps=nw,
+        num_warps=4 if block_p >= 64 else 2,
     )
     return y, init_fw, init_bw
 
@@ -752,10 +686,9 @@ def _bwd_triton(
 ):
     bsz, seqlen, nheads, headdim = x.shape
     nchunks = math.ceil(seqlen / CHUNK_L)
-    block_p = min(128, triton.next_power_of_2(headdim))
-    n_p_tiles = math.ceil(headdim / block_p)
-    nw = _num_warps(block_p)
 
+    block_p1 = min(128, triton.next_power_of_2(headdim))
+    n_p1 = math.ceil(headdim / block_p1)
     dca_fw = torch.empty((bsz, nchunks, nheads), device=x.device, dtype=torch.float32)
     dcs_fw = torch.empty(
         (bsz, nchunks, nheads, headdim), device=x.device, dtype=torch.float32
@@ -765,7 +698,7 @@ def _bwd_triton(
     dinit_fw = torch.empty_like(dcs_fw)
     dinit_bw = torch.empty_like(dcs_bw)
 
-    _bi_ema_bwd_stage1_kernel[(bsz * nheads * n_p_tiles, nchunks)](
+    _bi_ema_bwd_stage1_kernel[(bsz * nheads * n_p1, nchunks)](
         dy,
         dt,
         A,
@@ -778,7 +711,7 @@ def _bwd_triton(
         H=nheads,
         P=headdim,
         nchunks=nchunks,
-        n_p_tiles=n_p_tiles,
+        n_p_tiles=n_p1,
         s_dyb=dy.stride(0),
         s_dyl=dy.stride(1),
         s_dyh=dy.stride(2),
@@ -787,10 +720,12 @@ def _bwd_triton(
         s_bcb=BC.stride(0),
         s_bcl=BC.stride(1),
         CHUNK=CHUNK_L,
-        BLOCK_P=block_p,
-        num_warps=nw,
+        BLOCK_P=block_p1,
+        num_warps=4 if block_p1 >= 64 else 2,
     )
-    _bi_ema_stage2_kernel[(bsz * nheads * n_p_tiles,)](
+    # Note: adjoint direction for fw runs backward (c = nchunks-1..0), and for bw runs forward (c = 0..nchunks-1),
+    # which is swapped relative to forward stage2!
+    _bi_ema_stage2_kernel[(bsz * nheads * n_p1,)](
         dca_bw,
         dcs_bw,
         dinit_bw,
@@ -800,34 +735,28 @@ def _bwd_triton(
         H=nheads,
         P=headdim,
         nchunks=nchunks,
-        n_p_tiles=n_p_tiles,
-        BLOCK_P=block_p,
-        num_warps=nw,
+        n_p_tiles=n_p1,
+        BLOCK_P=block_p1,
+        num_warps=4 if block_p1 >= 64 else 2,
     )
 
+    block_p3 = min(32, triton.next_power_of_2(headdim))
+    n_p3 = math.ceil(headdim / block_p3)
     dx = torch.empty_like(x)
-    dd_part = (
-        torch.empty((bsz, seqlen, nheads), device=x.device, dtype=d_term.dtype)
-        if n_p_tiles == 1
-        else torch.empty(
-            (n_p_tiles, bsz, seqlen, nheads), device=x.device, dtype=torch.float32
-        )
+    dd_part = torch.empty(
+        (n_p3, bsz, seqlen, nheads), device=x.device, dtype=torch.float32
     )
-    ddt_part = (
-        torch.empty((bsz, seqlen, 2 * nheads), device=x.device, dtype=dt.dtype)
-        if n_p_tiles == 1
-        else torch.empty(
-            (n_p_tiles, bsz, seqlen, 2 * nheads), device=x.device, dtype=torch.float32
-        )
+    ddt_part = torch.empty(
+        (n_p3, bsz, seqlen, 2 * nheads), device=x.device, dtype=torch.float32
     )
     dBC_part = torch.empty(
-        (nheads * n_p_tiles, bsz, seqlen, 4), device=x.device, dtype=torch.float32
+        (nheads * n_p3, bsz, seqlen, 4), device=x.device, dtype=torch.float32
     )
     dA_part = torch.empty(
-        (bsz * n_p_tiles * nchunks, nheads), device=x.device, dtype=torch.float32
+        (bsz * n_p3 * nchunks, nheads), device=x.device, dtype=torch.float32
     )
 
-    _bi_ema_bwd_stage3_kernel[(bsz * nheads * n_p_tiles, nchunks)](
+    _bi_ema_bwd_stage3_kernel[(bsz * nheads * n_p3, nchunks)](
         x,
         dy,
         dt,
@@ -848,7 +777,7 @@ def _bwd_triton(
         H=nheads,
         P=headdim,
         nchunks=nchunks,
-        n_p_tiles=n_p_tiles,
+        n_p_tiles=n_p3,
         s_xb=x.stride(0),
         s_xl=x.stride(1),
         s_xh=x.stride(2),
@@ -865,11 +794,11 @@ def _bwd_triton(
         s_dxl=dx.stride(1),
         s_dxh=dx.stride(2),
         CHUNK=CHUNK_L,
-        BLOCK_P=block_p,
-        num_warps=nw,
+        BLOCK_P=block_p3,
+        num_warps=4,
     )
-    dd = dd_part if n_p_tiles == 1 else dd_part.sum(dim=0).to(d_term.dtype)
-    ddt = ddt_part if n_p_tiles == 1 else ddt_part.sum(dim=0).to(dt.dtype)
+    dd = dd_part.sum(dim=0).to(d_term.dtype)
+    ddt = ddt_part.sum(dim=0).to(dt.dtype)
     dBC = dBC_part.sum(dim=0).to(BC.dtype)
     dA = dA_part.sum(dim=0).to(A.dtype)
     return dx, ddt, dA, dBC, dd
@@ -885,11 +814,7 @@ def _bi_ema_scan_fwd_op(
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     if not HAS_TRITON or not x.is_cuda:
         y = bi_ema_scan_ref(x, dt, A, BC, d_term)
-        return (
-            y,
-            x.new_empty((0,), dtype=torch.float32),
-            x.new_empty((0,), dtype=torch.float32),
-        )
+        return y, x.new_empty((0,), dtype=torch.float32), x.new_empty((0,), dtype=torch.float32)
     return _fwd_triton(x, dt, A, BC, d_term)
 
 
