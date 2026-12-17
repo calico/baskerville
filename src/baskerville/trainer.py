@@ -225,6 +225,9 @@ class Trainer:
         in_order = bool(self.params.get("loader_in_order", True))
         if not in_order and self.num_workers > 0:
             loader_extra["in_order"] = False
+        prefetch_factor = self.params.get("prefetch_factor", None)
+        if prefetch_factor is not None and self.num_workers > 0:
+            loader_extra["prefetch_factor"] = int(prefetch_factor)
         blosc_threads = self.params.get("blosc_threads", None)
         if blosc_threads and self.num_workers > 0:
             import functools
