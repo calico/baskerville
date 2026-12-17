@@ -10,8 +10,8 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
-from torch.utils.data import DataLoader
 import zarr
+from torch.utils.data import DataLoader
 
 from baskerville import blocks, dataset, metrics, seqnn, trainer
 

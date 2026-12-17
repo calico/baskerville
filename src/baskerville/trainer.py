@@ -24,7 +24,7 @@ _PROGRESS_INTERVAL_S = 60.0
 
 def _blosc_worker_init(nthreads: int, _worker_id: int) -> None:
     """Enable multi-threaded blosc decoding inside DataLoader worker threads."""
-    import numcodecs.blosc  # noqa: PLC0415
+    import numcodecs.blosc
 
     numcodecs.blosc.use_threads = True
     numcodecs.blosc.set_nthreads(nthreads)
@@ -165,7 +165,7 @@ class Trainer:
             loader_extra["in_order"] = False
         blosc_threads = self.params.get("blosc_threads", None)
         if blosc_threads and self.num_workers > 0:
-            import functools  # noqa: PLC0415
+            import functools
 
             loader_extra["worker_init_fn"] = functools.partial(
                 _blosc_worker_init, int(blosc_threads)
