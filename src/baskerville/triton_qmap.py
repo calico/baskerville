@@ -120,8 +120,6 @@ def _qmap_apply_fwd_op(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     t_cnt, n_cnt = x.shape
     k_cnt = xk.shape[1]
-    if not HAS_TRITON or not x.is_cuda or k_cnt > 256 or k_cnt < 2:
-        return qmap_apply_ref(x, xk, qk), x.new_empty((0,), dtype=torch.uint8)
     out = torch.empty_like(x)
     idx = (
         torch.empty((t_cnt, n_cnt), device=x.device, dtype=torch.uint8)
@@ -153,8 +151,7 @@ def _qmap_apply_fwd_fake(
     qk: torch.Tensor,
     save_idx: bool,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    k_cnt = xk.shape[1]
-    if not HAS_TRITON or not x.is_cuda or k_cnt > 256 or k_cnt < 2 or not save_idx:
+    if not save_idx:
         return torch.empty_like(x), x.new_empty((0,), dtype=torch.uint8)
     return torch.empty_like(x), torch.empty(x.shape, device=x.device, dtype=torch.uint8)
 
@@ -162,18 +159,11 @@ def _qmap_apply_fwd_fake(
 @torch.library.custom_op("baskerville::qmap_apply_bwd", mutates_args=())
 def _qmap_apply_bwd_op(
     dy: torch.Tensor,
-    x: torch.Tensor,
     xk: torch.Tensor,
     qk: torch.Tensor,
     idx: torch.Tensor,
 ) -> torch.Tensor:
     dy = dy.contiguous()
-    if idx.numel() == 0 or not HAS_TRITON or not dy.is_cuda:
-        with torch.inference_mode(False), torch.enable_grad():
-            x_ = x.detach().clone().requires_grad_(True)
-            return torch.autograd.grad(
-                qmap_apply_ref(x_, xk, qk), x_, dy.detach().clone()
-            )[0]
     t_cnt, n_cnt = dy.shape
     k_cnt = xk.shape[1]
     dx = torch.empty_like(dy)
@@ -195,26 +185,22 @@ def _qmap_apply_bwd_op(
 @_qmap_apply_bwd_op.register_fake
 def _qmap_apply_bwd_fake(
     dy: torch.Tensor,
-    x: torch.Tensor,
     xk: torch.Tensor,
     qk: torch.Tensor,
     idx: torch.Tensor,
 ) -> torch.Tensor:
-    return torch.empty_like(x)
+    return torch.empty_like(dy)
 
 
 def _qmap_setup_context(ctx, inputs, output):
-    x, xk, qk, _ = inputs
+    _, xk, qk, _ = inputs
     _, idx = output
-    if idx.numel() > 0:
-        ctx.save_for_backward(x.new_empty((0,)), xk, qk, idx)
-    else:
-        ctx.save_for_backward(x, xk, qk, idx)
+    ctx.save_for_backward(xk, qk, idx)
 
 
 def _qmap_backward(ctx, dy, _didx):
-    x, xk, qk, idx = ctx.saved_tensors
-    dx = _qmap_apply_bwd_op(dy, x, xk, qk, idx)
+    xk, qk, idx = ctx.saved_tensors
+    dx = _qmap_apply_bwd_op(dy, xk, qk, idx)
     return dx, None, None, None
 
 
@@ -227,6 +213,9 @@ def qmap_apply_triton(
     x: torch.Tensor, xk: torch.Tensor, qk: torch.Tensor
 ) -> torch.Tensor:
     """Apply per-track piecewise-linear qmap using fused Triton kernel when on CUDA."""
+    k_cnt = xk.shape[1]
+    if not HAS_TRITON or not x.is_cuda or k_cnt > 256 or k_cnt < 2:
+        return qmap_apply_ref(x, xk, qk)
     x = x.contiguous()
     xk = xk.contiguous()
     qk = qk.contiguous()

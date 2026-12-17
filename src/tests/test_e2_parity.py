@@ -791,3 +791,20 @@ def test_qmap_apply_triton_cpu_parity() -> None:
     go = torch.autograd.grad(yo, xo, dy)[0]
     torch.testing.assert_close(yr, yo, rtol=1e-6, atol=1e-6)
     torch.testing.assert_close(gr, go, rtol=1e-6, atol=1e-6)
+
+    # Also verify FakeTensor autograd/AOT tracing of the Triton custom_op path itself
+    from torch._subclasses.fake_tensor import FakeTensorMode
+    from torch.fx.experimental.proxy_tensor import make_fx
+
+    with FakeTensorMode():
+        fx_x = torch.randn(4, 513, requires_grad=True)
+        fx_xk = torch.randn(4, 256)
+        fx_qk = torch.randn(4, 256)
+
+        def _loss(t):
+            return triton_qmap._qmap_apply_fwd_op(t, fx_xk, fx_qk, True)[0].sum()
+
+        gm = make_fx(lambda t: torch.autograd.grad(_loss(t), t)[0])(fx_x)
+        assert any(
+            "qmap_apply_bwd" in str(n.target) for n in gm.graph.nodes
+        )
