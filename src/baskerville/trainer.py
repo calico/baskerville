@@ -1355,7 +1355,9 @@ class Trainer:
             x = (x.unsqueeze(1) == bases).to(seq_dtype)
         y = batch_data.coverage_targets
         if y is not None:
-            y = y.to(self.device, non_blocking=True).float()
+            y = y.to(self.device, non_blocking=True)
+            if not self.params.get("keep_y_fp16", False):
+                y = y.float()
 
         yg = gene_presence = gene_out_mask = None
         if batch_data.has_gene:

@@ -270,6 +270,7 @@ def test_end_to_end_trainer_step_parity() -> None:
             **train_cfg_ref,
             "uint8_seq": True,
             "defer_metric_sync": True,
+            "keep_y_fp16": True,
         }
 
         tr_ref = trainer.Trainer(

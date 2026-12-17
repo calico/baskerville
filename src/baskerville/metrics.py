@@ -582,7 +582,7 @@ class PoissonLoss(_Loss):
 
     def forward(self, y_pred, y_true, target_weights=None):
         loss = nn.functional.poisson_nll_loss(
-            y_pred, y_true, log_input=False, eps=self.epsilon, reduction="none"
+            y_pred, y_true.float(), log_input=False, eps=self.epsilon, reduction="none"
         )
         return weighted_reduce(loss, target_weights, self.reduction)
 
