@@ -623,3 +623,29 @@ def test_gpu_rc_matches_cpu_rc_bit_exact(tmp_path) -> None:
     assert tr_cpu.train_metrics[0].compute()["loss"] == pytest.approx(
         tr_gpu.train_metrics[0].compute()["loss"], rel=1e-6, abs=1e-6
     )
+
+
+def test_fast_tree_loss_fp64_parity() -> None:
+    """fast_tree=True matches PoissonTreeLoss forward and gradients to fp64 precision."""
+    torch.manual_seed(13)
+    kwargs = dict(total_weight=1.0, split_knee=32, split_step=0.085, weight_range=10, weight_exp=8)
+    l_ref = metrics.PoissonTreeLoss(**kwargs, fast_tree=False)
+    l_fast = metrics.PoissonTreeLoss(**kwargs, fast_tree=True)
+    l_fast_cmp = torch.compile(l_fast, backend="aot_eager", fullgraph=True)
+
+    yp_ref = (torch.rand(2, 12, 1536, dtype=torch.float64) + 0.05).requires_grad_(True)
+    yp_fast = yp_ref.detach().clone().requires_grad_(True)
+    yp_cmp = yp_ref.detach().clone().requires_grad_(True)
+    yt = torch.rand(2, 12, 1536, dtype=torch.float64) * 5.0
+    tw = torch.rand(1, 12, dtype=torch.float64)
+
+    v_ref = l_ref(yp_ref, yt, tw)
+    v_fast = l_fast(yp_fast, yt, tw)
+    v_cmp = l_fast_cmp(yp_cmp, yt, tw)
+    v_ref.backward()
+    v_fast.backward()
+    v_cmp.backward()
+    torch.testing.assert_close(v_ref, v_fast, rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(v_ref, v_cmp, rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(yp_ref.grad, yp_fast.grad, rtol=1e-12, atol=1e-12)
+    torch.testing.assert_close(yp_ref.grad, yp_cmp.grad, rtol=1e-12, atol=1e-12)

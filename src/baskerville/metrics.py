@@ -729,6 +729,7 @@ class PoissonTreeLoss(PoissonMultinomialLoss):
         epsilon: float = 1e-9,
         reduction: str = "mean",
         split_step: float = 0,
+        fast_tree: bool = False,
     ):
         super().__init__(
             total_weight, weight_range, weight_exp, epsilon, reduction=reduction
@@ -738,6 +739,7 @@ class PoissonTreeLoss(PoissonMultinomialLoss):
         self.split_exp = split_exp
         self.split_knee = split_knee
         self.split_step = split_step
+        self.fast_tree = fast_tree
 
     def forward(self, y_pred, y_true, target_weights=None):
         seq_len = y_true.shape[-1]
@@ -751,14 +753,30 @@ class PoissonTreeLoss(PoissonMultinomialLoss):
         t = self.total_weight
         if self.split_step:
             t = split_profile([2 * seq_len], 0, self.split_knee, self.split_step)[0]
-        loss = 0
-        for level, (a, b) in enumerate(itertools.pairwise([0, *c, t])):
-            coef = b - a
-            if level == 0 or coef != 0:
-                loss = loss + coef * self._poisson(y_true, y_pred).sum(dim=-1)
-            if level < len(factors):
-                y_true = y_true.unflatten(-1, (-1, factors[level])).sum(dim=-1)
-                y_pred = y_pred.unflatten(-1, (-1, factors[level])).sum(dim=-1)
+        if self.fast_tree:
+            loss = t * y_pred.sum(dim=-1)
+            pending_pool = 1
+            for level, (a, b) in enumerate(itertools.pairwise([0, *c, t])):
+                coef = b - a
+                if level == 0 or coef != 0:
+                    if pending_pool > 1:
+                        y_true = y_true.unflatten(-1, (-1, pending_pool)).sum(dim=-1)
+                        y_pred = y_pred.unflatten(-1, (-1, pending_pool)).sum(dim=-1)
+                        pending_pool = 1
+                    loss = loss - coef * (
+                        y_true * torch.log(y_pred + self.epsilon)
+                    ).sum(dim=-1)
+                if level < len(factors):
+                    pending_pool *= factors[level]
+        else:
+            loss = 0
+            for level, (a, b) in enumerate(itertools.pairwise([0, *c, t])):
+                coef = b - a
+                if level == 0 or coef != 0:
+                    loss = loss + coef * self._poisson(y_true, y_pred).sum(dim=-1)
+                if level < len(factors):
+                    y_true = y_true.unflatten(-1, (-1, factors[level])).sum(dim=-1)
+                    y_pred = y_pred.unflatten(-1, (-1, factors[level])).sum(dim=-1)
         return weighted_reduce(loss / self.weights_sum, target_weights, self.reduction)
 
 

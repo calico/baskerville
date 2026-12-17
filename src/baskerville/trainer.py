@@ -317,6 +317,7 @@ class Trainer:
                 self.params.get("split_exp", 0),
                 self.params.get("split_knee", 1),
                 self.params.get("split_step", 0),
+                fast_tree=bool(self.params.get("fast_tree_loss", False)),
             )
 
         # gene expression loss
@@ -1584,6 +1585,7 @@ def parse_loss(
     split_exp: float = 0,
     split_knee: int = 1,
     split_step: float = 0,
+    fast_tree: bool = False,
 ):
     """Parse loss function from label, strategy, and fitting method.
 
@@ -1615,6 +1617,7 @@ def parse_loss(
             weight_range=weight_range,
             weight_exp=weight_exp,
             split_step=split_step,
+            fast_tree=fast_tree,
         )
     else:
         raise ValueError(f"Loss function {loss_label} not recognized")
