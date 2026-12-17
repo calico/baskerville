@@ -406,3 +406,106 @@ def test_cuda_batch_prefetcher_parity(tmp_path) -> None:
     )
     for p_ref, p_pre in zip(tr_ref.model.parameters(), tr_pre.model.parameters(), strict=True):
         torch.testing.assert_close(p_ref, p_pre, rtol=1e-6, atol=1e-6)
+
+
+def test_compiled_poisson_tree_loss_parity(tmp_path) -> None:
+    """Compiled PoissonTreeLoss matches eager reference across Final(channels_last=True/False)."""
+    torch.manual_seed(11)
+    loss_eager = metrics.PoissonTreeLoss(
+        total_weight=1.0,
+        split_knee=8,
+        split_step=0.085,
+        weight_range=10,
+        weight_exp=8,
+    )
+    loss_compiled = torch.compile(
+        metrics.PoissonTreeLoss(
+            total_weight=1.0,
+            split_knee=8,
+            split_step=0.085,
+            weight_range=10,
+            weight_exp=8,
+        ),
+        dynamic=False,
+    )
+    y_true = (torch.rand(2, 4, 32) * 5.0).to(torch.float16)
+    for cl in (False, True):
+        f = blocks.Final(16, 4, channels_last=cl)
+        x_in = torch.randn(2, 16, 32, requires_grad=True)
+        x_c = x_in.detach().clone().requires_grad_(True)
+        f_c = blocks.Final(16, 4, channels_last=cl)
+        f_c.load_state_dict(f.state_dict())
+
+        with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+            l_e = loss_eager(f(x_in), y_true)
+            l_c = loss_compiled(f_c(x_c), y_true)
+        l_e.backward()
+        l_c.backward()
+        torch.testing.assert_close(l_e, l_c, rtol=1e-5, atol=1e-5)
+        torch.testing.assert_close(x_in.grad, x_c.grad, rtol=1e-4, atol=1e-4)
+
+    # Multi-step training parity with compile=True vs eager on PoissonTreeLoss
+    data_dir = _make_tiny_dataset(tmp_path / "data", n_seqs=8, seq_len=512, num_targets=4)
+    base_cfg = {
+        "batch_size": 2,
+        "optimizer": "adamw",
+        "schedule": "cosine",
+        "learning_rate": 1e-3,
+        "warmup_steps": 1,
+        "train_epochs_max": 1,
+        "loss": "poisson_tree",
+        "split_knee": 8,
+        "split_step": 0.085,
+        "weight_range": 10,
+        "weight_exp": 8,
+        "mix_dtype": "bfloat16",
+        "uint8_seq": True,
+        "keep_y_fp16": True,
+        "defer_metric_sync": True,
+        "seed": 23,
+        "num_workers": 0,
+    }
+    model_cfg = {
+        "seq_length": 512,
+        "augment_rc": False,
+        "trunk": [
+            {"name": "ConvDNA", "in_channels": 4, "out_channels": 16, "kernel_size": 5, "pool_size": 2},
+            {"name": "ConvTower", "in_channels": 16, "out_channels": 32, "kernel_size": 3, "pool_size": 2, "repeat": 3},
+        ],
+        "head_human": {"name": "Final", "in_channels": 32, "num_targets": 4, "channels_last": True},
+    }
+    m_eag = seqnn.SeqNN(model_cfg).model
+    m_cmp = seqnn.SeqNN(model_cfg).model
+    m_cmp.load_state_dict(m_eag.state_dict())
+
+    tr_eag = trainer.Trainer(
+        {**base_cfg, "compile": False},
+        [dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=True, seed=23)],
+        [],
+        str(tmp_path / "eag"),
+    )
+    tr_eag.model = m_eag.to(tr_eag.device)
+    tr_eag._setup_optimization()
+    tr_eag._init_metrics()
+    tr_eag.model.train()
+
+    tr_cmp = trainer.Trainer(
+        {**base_cfg, "compile": True},
+        [dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=True, seed=23)],
+        [],
+        str(tmp_path / "cmp"),
+    )
+    tr_cmp.model = m_cmp.to(tr_cmp.device)
+    tr_cmp._setup_optimization()
+    tr_cmp._init_metrics()
+    tr_cmp.model.train()
+
+    tr_eag.tqdm_total = len(tr_eag.train_dataload)
+    tr_eag.log_progress = True
+    tr_cmp.tqdm_total = len(tr_cmp.train_dataload)
+    tr_cmp.log_progress = True
+    tr_eag._train_epoch(0)
+    tr_cmp._train_epoch(0)
+    assert tr_eag.train_metrics[0].compute()["loss"] == pytest.approx(
+        tr_cmp.train_metrics[0].compute()["loss"], rel=1e-3, abs=1e-3
+    )
