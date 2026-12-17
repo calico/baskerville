@@ -313,3 +313,19 @@ def test_end_to_end_trainer_step_parity() -> None:
         assert tr_ref.train_metrics[0].compute()["loss"] == pytest.approx(
             tr_opt.train_metrics[0].compute()["loss"], rel=1e-5, abs=1e-5
         )
+
+
+def test_keep_y_fp16_loss_parity() -> None:
+    torch.manual_seed(7)
+    y_pred = torch.rand(2, 4, 32, dtype=torch.float32) + 0.1
+    y_fp16 = (torch.rand(2, 4, 32) * 5.0).to(torch.float16)
+    y_fp32 = y_fp16.float()
+
+    for loss_fn in (
+        metrics.PoissonLoss(),
+        metrics.PoissonMultinomialLoss(weight_range=10, weight_exp=4),
+        metrics.PoissonTreeLoss(split_knee=8, split_step=0.085, weight_range=10, weight_exp=8),
+    ):
+        l16 = loss_fn(y_pred, y_fp16)
+        l32 = loss_fn(y_pred, y_fp32)
+        torch.testing.assert_close(l16, l32, rtol=1e-6, atol=1e-6)
