@@ -13,6 +13,7 @@ from baskerville.position import (
 
 from baskerville.deprecated.layers import *
 from baskerville.condnorm import CondBatchNorm1d
+from baskerville.triton_bi_ema import bi_ema_scan
 
 RMSNormGated = mamba_chunk_scan_combined = mamba3_siso_combined = None
 
@@ -486,6 +487,7 @@ class Hydra(nn.Module):
         # Fused kernel and sharding options
         chunk_size=256,
         fast_hydra=False,
+        hydra_triton=False,
         layer_idx=None,  # Absorb kwarg for general module
         device=None,
         dtype=None,
@@ -508,6 +510,7 @@ class Hydra(nn.Module):
         self.act_func = act_func
         self.chunk_size = chunk_size
         self.fast_hydra = fast_hydra
+        self.hydra_triton = hydra_triton
         self.layer_idx = layer_idx
 
         # Order: [z, x, B, C, dt]
@@ -603,74 +606,98 @@ class Hydra(nn.Module):
             dim=-1,
         )
 
-        dt = torch.cat(
-            (dt[:, :, : self.nheads], torch.flip(dt[:, :, self.nheads :], (1,))), dim=0
-        )
-        dt = F.softplus(dt + self.dt_bias)  # (2 * B, L, nheads)
-
-        # 1D Convolution
-        if self.fast_hydra:
-            xBC = self.act(self.conv1d.forward_nlc(xBC))
-        else:
-            xBC = self.act(
-                self.conv1d(xBC.transpose(1, 2)).transpose(1, 2)
-            )  # (B, L, self.d_inner + 2 * (2 * ngroups * d_state))
-
-        # Split into 3 main branches: X, B, C
-        # These correspond to V, K, Q respectively in the SSM/attention duality
-        x, BC = torch.split(
-            xBC, [self.d_inner, 2 * (2 * self.ngroups * self.d_state)], dim=-1
-        )
-        x_og = x
-        x = torch.cat((x, torch.flip(x, (1,))), dim=0)
-        BC = torch.cat(
-            (
-                BC[:, :, : 2 * self.ngroups * self.d_state],
-                torch.flip(BC[:, :, 2 * self.ngroups * self.d_state :], (1,)),
-            ),
-            dim=0,
-        )
-        B, C = torch.split(
-            BC, [self.ngroups * self.d_state, self.ngroups * self.d_state], dim=-1
-        )
-
-        y = mamba_chunk_scan_combined(
-            rearrange(x, "b l (h p) -> b l h p", p=self.headdim),
-            dt,
-            A,
-            rearrange(B, "b l (g n) -> b l g n", g=self.ngroups),
-            rearrange(C, "b l (g n) -> b l g n", g=self.ngroups),
-            chunk_size=self.chunk_size,
-            D=None,
-            z=None,
-            seq_idx=seq_idx,
-            initial_states=initial_states,
-            **dt_limit_kwargs,
-        )
-        if self.fast_hydra:
-            y = y.reshape(2 * batch, seqlen, self.d_inner)
-            y_fw = F.pad(y[:batch, :-1, :], (0, 0, 1, 0))
-            y_bw = F.pad(torch.flip(y[batch:, :-1, :], (1,)), (0, 0, 0, 1))
-            d_term = F.linear(x_og, self.fc_D.weight, bias=self.D).unsqueeze(-1)
-            y_skip = (
-                x_og.reshape(batch, seqlen, self.nheads, self.headdim) * d_term
+        if (
+            self.hydra_triton
+            and self.d_state == 1
+            and self.ngroups == 1
+            and not self.learnable_init_states
+            and self.dt_limit == (0.0, float("inf"))
+            and seq_idx is None
+        ):
+            dt_act = F.softplus(dt + torch.cat((self.dt_bias, self.dt_bias)))
+            if self.fast_hydra:
+                xBC = self.act(self.conv1d.forward_nlc(xBC))
+            else:
+                xBC = self.act(self.conv1d(xBC.transpose(1, 2)).transpose(1, 2))
+            x_og, BC = torch.split(xBC, [self.d_inner, 4], dim=-1)
+            d_term = F.linear(x_og, self.fc_D.weight, bias=self.D)
+            y = bi_ema_scan(
+                x_og.view(batch, seqlen, self.nheads, self.headdim),
+                dt_act,
+                A,
+                BC,
+                d_term,
             ).reshape(batch, seqlen, self.d_inner)
-            y = y_fw + y_bw + y_skip
         else:
-            y = rearrange(y, "b l h p -> b l (h p)")
-            y = torch.roll(y, shifts=1, dims=1)
-            y[:, 0, :] = 0.0
-            y_fw, y_bw = y[:batch], torch.flip(y[batch:], (1,))
-            y = (
-                y_fw
-                + y_bw
-                + x_og
-                * repeat(
-                    F.linear(x_og, self.fc_D.weight, bias=self.D),
-                    "b l h -> b l (h p)",
-                    p=self.headdim,
-                )
+            dt = torch.cat(
+                (dt[:, :, : self.nheads], torch.flip(dt[:, :, self.nheads :], (1,))),
+                dim=0,
             )
+            dt = F.softplus(dt + self.dt_bias)  # (2 * B, L, nheads)
+
+            # 1D Convolution
+            if self.fast_hydra:
+                xBC = self.act(self.conv1d.forward_nlc(xBC))
+            else:
+                xBC = self.act(
+                    self.conv1d(xBC.transpose(1, 2)).transpose(1, 2)
+                )  # (B, L, self.d_inner + 2 * (2 * ngroups * d_state))
+
+            # Split into 3 main branches: X, B, C
+            # These correspond to V, K, Q respectively in the SSM/attention duality
+            x, BC = torch.split(
+                xBC, [self.d_inner, 2 * (2 * self.ngroups * self.d_state)], dim=-1
+            )
+            x_og = x
+            x = torch.cat((x, torch.flip(x, (1,))), dim=0)
+            BC = torch.cat(
+                (
+                    BC[:, :, : 2 * self.ngroups * self.d_state],
+                    torch.flip(BC[:, :, 2 * self.ngroups * self.d_state :], (1,)),
+                ),
+                dim=0,
+            )
+            B, C = torch.split(
+                BC, [self.ngroups * self.d_state, self.ngroups * self.d_state], dim=-1
+            )
+
+            y = mamba_chunk_scan_combined(
+                rearrange(x, "b l (h p) -> b l h p", p=self.headdim),
+                dt,
+                A,
+                rearrange(B, "b l (g n) -> b l g n", g=self.ngroups),
+                rearrange(C, "b l (g n) -> b l g n", g=self.ngroups),
+                chunk_size=self.chunk_size,
+                D=None,
+                z=None,
+                seq_idx=seq_idx,
+                initial_states=initial_states,
+                **dt_limit_kwargs,
+            )
+            if self.fast_hydra:
+                y = y.reshape(2 * batch, seqlen, self.d_inner)
+                y_fw = F.pad(y[:batch, :-1, :], (0, 0, 1, 0))
+                y_bw = F.pad(torch.flip(y[batch:, :-1, :], (1,)), (0, 0, 0, 1))
+                d_term = F.linear(x_og, self.fc_D.weight, bias=self.D).unsqueeze(-1)
+                y_skip = (
+                    x_og.reshape(batch, seqlen, self.nheads, self.headdim) * d_term
+                ).reshape(batch, seqlen, self.d_inner)
+                y = y_fw + y_bw + y_skip
+            else:
+                y = rearrange(y, "b l h p -> b l (h p)")
+                y = torch.roll(y, shifts=1, dims=1)
+                y[:, 0, :] = 0.0
+                y_fw, y_bw = y[:batch], torch.flip(y[batch:], (1,))
+                y = (
+                    y_fw
+                    + y_bw
+                    + x_og
+                    * repeat(
+                        F.linear(x_og, self.fc_D.weight, bias=self.D),
+                        "b l h -> b l (h p)",
+                        p=self.headdim,
+                    )
+                )
 
         # Multiply "gate" branch and apply extra normalization layer
         y = self.norm(y, z)

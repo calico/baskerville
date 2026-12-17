@@ -649,3 +649,86 @@ def test_fast_tree_loss_fp64_parity() -> None:
     torch.testing.assert_close(v_ref, v_cmp, rtol=1e-12, atol=1e-12)
     torch.testing.assert_close(yp_ref.grad, yp_fast.grad, rtol=1e-12, atol=1e-12)
     torch.testing.assert_close(yp_ref.grad, yp_cmp.grad, rtol=1e-12, atol=1e-12)
+
+
+def test_bi_ema_scan_custom_op_and_grad() -> None:
+    """bi_ema_scan custom_op matches reference forward/backward and compiles cleanly."""
+    from baskerville import triton_bi_ema
+
+    torch.manual_seed(29)
+    for seqlen in (100, 128):
+        bsz, nheads, headdim = 2, 4, 16
+        x0 = torch.randn(bsz, seqlen, nheads, headdim, dtype=torch.float32) * 0.3
+        dt0 = torch.nn.functional.softplus(
+            torch.randn(bsz, seqlen, 2 * nheads, dtype=torch.float32)
+        )
+        A0 = -torch.exp(torch.randn(nheads, dtype=torch.float32) * 0.5)
+        BC0 = torch.randn(bsz, seqlen, 4, dtype=torch.float32) * 0.3
+        d0 = torch.randn(bsz, seqlen, nheads, dtype=torch.float32) * 0.3
+        dy = torch.randn_like(x0)
+
+        refs = [t.clone().requires_grad_(True) for t in (x0, dt0, A0, BC0, d0)]
+        y_ref = triton_bi_ema.bi_ema_scan_ref(*refs)
+        g_ref = torch.autograd.grad(y_ref, refs, dy)
+
+        ops = [t.clone().requires_grad_(True) for t in (x0, dt0, A0, BC0, d0)]
+        compiled_scan = torch.compile(
+            triton_bi_ema.bi_ema_scan, backend="aot_eager", fullgraph=True
+        )
+        y_op = compiled_scan(*ops)
+        g_op = torch.autograd.grad(y_op, ops, dy)
+
+        torch.testing.assert_close(y_ref, y_op, rtol=1e-5, atol=1e-5)
+        for gr, go in zip(g_ref, g_op, strict=True):
+            torch.testing.assert_close(gr, go, rtol=1e-5, atol=1e-5)
+
+
+def test_hydra_triton_cpu_parity(monkeypatch) -> None:
+    """Hydra(hydra_triton=True) matches fast_hydra=True forward & all parameter grads."""
+    from baskerville import layers
+
+    class _DummyRMSNormGated(torch.nn.Module):
+        def __init__(self, d, eps=1e-5, norm_before_gate=True, **kwargs):
+            super().__init__()
+            self.weight = torch.nn.Parameter(torch.ones(d))
+            self.eps = eps
+
+        def forward(self, x, z):
+            n = x * torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+            return n * self.weight * torch.nn.functional.silu(z)
+
+    def _ref_mamba_scan(x, dt, A, B, C, chunk_size=64, D=None, z=None, **kwargs):
+        # Reference discrete SSD recurrence for ngroups=1, d_state=1
+        bsz, seqlen, nheads, headdim = x.shape
+        x_f, dt_f, A_f = x.float(), dt.float(), A.float().view(1, nheads, 1)
+        B_s = B.float().view(bsz, seqlen, 1, 1)
+        C_s = C.float().view(bsz, seqlen, 1, 1)
+        s = x_f.new_zeros((bsz, nheads, headdim))
+        ys = []
+        for t in range(seqlen):
+            a = torch.exp(A_f * dt_f[:, t].unsqueeze(-1))
+            u = (dt_f[:, t].unsqueeze(-1) * B_s[:, t]) * x_f[:, t]
+            s = a * s + u
+            ys.append(C_s[:, t] * s)
+        return torch.stack(ys, dim=1).to(x.dtype)
+
+    monkeypatch.setattr(layers, "RMSNormGated", _DummyRMSNormGated)
+    monkeypatch.setattr(layers, "mamba_chunk_scan_combined", _ref_mamba_scan)
+
+    torch.manual_seed(37)
+    m_ref = layers.Hydra(d_model=32, d_state=1, d_conv=5, expand=2, headdim=16, ngroups=1, fast_hydra=True)
+    m_tri = layers.Hydra(d_model=32, d_state=1, d_conv=5, expand=2, headdim=16, ngroups=1, fast_hydra=True, hydra_triton=True)
+    m_tri.load_state_dict(m_ref.state_dict())
+
+    u_ref = torch.randn(2, 97, 32, dtype=torch.float32, requires_grad=True)
+    u_tri = u_ref.detach().clone().requires_grad_(True)
+    y_ref = m_ref(u_ref)
+    y_tri = m_tri(u_tri)
+    torch.testing.assert_close(y_ref, y_tri, rtol=1e-5, atol=1e-5)
+
+    go = torch.randn_like(y_ref)
+    y_ref.backward(go)
+    y_tri.backward(go)
+    torch.testing.assert_close(u_ref.grad, u_tri.grad, rtol=1e-5, atol=1e-5)
+    for (n, p_ref), (_, p_tri) in zip(m_ref.named_parameters(), m_tri.named_parameters(), strict=True):
+        torch.testing.assert_close(p_ref.grad, p_tri.grad, rtol=1e-5, atol=1e-5, msg=n)
