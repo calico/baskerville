@@ -299,7 +299,7 @@ class Trainer:
         self.train_metrics_every = self.params.get("train_metrics_every", 10)
 
         # cross-track term in qmap space, one per dataset (its groups and tables);
-        # qmap_weight is one λ or a list with one per dataset; qmap_form its form
+        # qmap_weight is one λ or a list with one per dataset; qmap_form, qmap_center its form
         self.qmap_weight = per_dataset(
             self.params.get("qmap_weight", 0), self.num_datasets, "qmap_weight"
         )
@@ -311,6 +311,7 @@ class Trainer:
                 self.weight_exp,
                 self.spec_group_min,
                 form=self.params.get("qmap_form", "mse"),
+                center=self.params.get("qmap_center", "mean"),
             ).to(self.device)
             if weight > 0 and data.has_coverage
             else None

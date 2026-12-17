@@ -174,7 +174,7 @@ def targets_df():
     return pd.DataFrame(rows, columns=["identifier", "description", "strand_pair"])
 
 
-def _qmap_loss(targets_df, seed=0, form="mse"):
+def _qmap_loss(targets_df, seed=0, form="mse", center="mean"):
     rng = np.random.default_rng(seed)
     y = rng.gamma(0.5, 3, (2, 6, 32)) * (rng.random((2, 6, 32)) < 0.6)
     y = y.astype(np.float16)
@@ -183,7 +183,7 @@ def _qmap_loss(targets_df, seed=0, form="mse"):
     bits = s.view(np.uint16).transpose(1, 0, 2).reshape(6, -1)
     hist = np.stack([np.bincount(b, minlength=dataset.NUM_HIST_BINS) for b in bits])
     loss_fn = metrics.QmapCrossTrackLoss(
-        targets_df, hist, 10, 8, group_min=4, form=form
+        targets_df, hist, 10, 8, group_min=4, form=form, center=center
     )
     return loss_fn, torch.from_numpy(y.astype(np.float64))
 
@@ -411,3 +411,61 @@ def test_split_step_checks_only_tree_loss(tmp_path, data_me_dir, loss, knobs, er
     else:
         with pytest.raises(ValueError, match=error):
             Trainer(params, [data], [], tmp_path)
+
+
+def test_isotonic_matches_sklearn():
+    from sklearn.isotonic import isotonic_regression
+
+    rng = np.random.default_rng(0)
+    y, w = rng.normal(size=(5, 40)), rng.gamma(0.5, 1, (5, 40)) + 1e-3
+    f = metrics.isotonic(torch.from_numpy(y), torch.from_numpy(w)).numpy()
+    for t in range(5):
+        np.testing.assert_allclose(f[t], isotonic_regression(y[t], sample_weight=w[t]))
+
+
+@pytest.mark.parametrize("form", ["mse", "proj"])
+def test_qmap_iso_zero_at_target(targets_df, form):
+    loss_fn, y = _qmap_loss(targets_df, form=form, center="iso")
+    yp = y.clone().requires_grad_()
+    loss = loss_fn(yp, y)
+    (grad,) = torch.autograd.grad(loss, yp)
+    assert abs(loss.item()) < 1e-6 and grad.abs().max().item() < 1e-6
+
+
+def test_qmap_iso_removes_shared_pattern(targets_df):
+    """A track that is a monotone function of the group mean, bent its own way,
+    keeps a residual under mean centering but none under iso; no-grad calls
+    leave the bins alone."""
+    loss_fn = _qmap_loss(targets_df, center="iso")[0].double()
+    loss_fn.position_weights = metrics.position_weights(256, 10, 8, "cpu").double()
+    s = torch.from_numpy(np.random.default_rng(0).gamma(0.5, 1, (1, 2, 256)))
+    z = torch.cat([s, s**2 / 4, 2 * s.sqrt(), s + s**3 / 30])  # (Tq 4, B, L)
+    for _ in range(20):
+        a = loss_fn._resid(z, loss_fn.iso_pred)
+    mean_resid = z - z.mean(0, keepdim=True)
+    assert (a.norm() / mean_resid.norm()).item() < 0.05
+    bins = loss_fn.iso_pred.clone()
+    with torch.no_grad():
+        loss_fn._resid(z, loss_fn.iso_pred)
+    assert torch.equal(bins, loss_fn.iso_pred)
+
+
+def test_qmap_iso_center_checked(targets_df):
+    with pytest.raises(ValueError, match="qmap center"):
+        _qmap_loss(targets_df, form="mn", center="iso")
+
+
+def test_qmap_iso_center_excludes_own_track(targets_df):
+    """A track's iso center does not move with the track itself."""
+    loss_fn = _qmap_loss(targets_df, center="iso")[0].double()
+    loss_fn.position_weights = metrics.position_weights(64, 10, 8, "cpu").double()
+    z = torch.from_numpy(np.random.default_rng(0).gamma(0.5, 1, (4, 2, 64)))
+    for _ in range(5):
+        loss_fn._resid(z, loss_fn.iso_pred)
+    with torch.no_grad():
+        center = z - loss_fn._resid(z, loss_fn.iso_pred)
+        z2 = z.clone()
+        z2[0] *= 3
+        center2 = z2 - loss_fn._resid(z2, loss_fn.iso_pred)
+    torch.testing.assert_close(center[0], center2[0], rtol=0, atol=1e-5)
+    assert not torch.allclose(center[1], center2[1])

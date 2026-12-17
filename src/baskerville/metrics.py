@@ -232,14 +232,42 @@ def qmap_knots(hists, num_knots: int = 256, tables=None):
     return xk, qk
 
 
-def qmap_apply(x, xk, qk):
-    """Map x (T, N) through per-track knots (T, K); clamped outside the knots."""
-    x = torch.clamp(x, xk[:, :1], xk[:, -1:]).contiguous()
+def qmap_apply(x, xk, qk, clamp=True):
+    """Map x (T, N) through per-track knots (T, K); clamped outside the knots,
+    else extended along the end segments."""
+    x = torch.clamp(x, xk[:, :1], xk[:, -1:]) if clamp else x
+    x = x.contiguous()
     i1 = torch.searchsorted(xk, x).clamp(1, xk.shape[1] - 1)
     i0 = i1 - 1
     x0, x1 = xk.gather(1, i0), xk.gather(1, i1)
     q0, q1 = qk.gather(1, i0), qk.gather(1, i1)
     return q0 + (q1 - q0) / (x1 - x0) * (x - x0)
+
+
+def isotonic(y, w):
+    """Weighted nondecreasing least-squares fit of each row of y (T, K), w > 0.
+
+    Exact, by the max-min formula: f_k = max_{i<=k} min_{j>=k} mean(y[i..j]).
+    """
+    W = nn.functional.pad(w.cumsum(1), (1, 0))
+    S = nn.functional.pad((w * y).cumsum(1), (1, 0))
+    mean = (S[:, None, 1:] - S[:, :-1, None]) / (W[:, None, 1:] - W[:, :-1, None])
+    tail_min = mean.flip(2).cummin(2).values.flip(2)  # [i, k]: min over j >= k
+    k = torch.arange(y.shape[1], device=y.device)
+    return tail_min.masked_fill(k[:, None] > k[None, :], -torch.inf).amax(1)
+
+
+def iso_bins(hists, tables, num_bins):
+    """(num_bins + 1,) bin edges for a group mean of mapped tracks.
+
+    The lowest mapped value, then log-spaced from it plus the smallest step one
+    track can move the group mean, up to the highest mapped value.
+    """
+    q = [t[np.flatnonzero(h)] for h, t in zip(hists, tables)]
+    lo, hi = min(v[0] for v in q), max(v[-1] for v in q)
+    delta = min((v[1] - v[0] for v in q if len(v) > 1), default=1.0) / len(q)
+    span = np.geomspace(delta, max(hi - lo, 2 * delta), num_bins)
+    return lo + np.concatenate([[0], span])
 
 
 class QmapCrossTrackLoss(nn.Module):
@@ -260,6 +288,17 @@ class QmapCrossTrackLoss(nn.Module):
       target and pred shares of the group sum, e 1e-3 of the group's mean
       mapped value. Zero at pred = target; weighted by the group's target sum.
 
+    center "iso" replaces the group mean subtracted from each track by a
+    monotone function of the mean of the group's other tracks, so neither side
+    keeps any function of the shared pattern (gain or bend) in its residual,
+    and none of the track's own signal enters its center. Per side and track,
+    the function is the isotonic fit of the track's mapped value on that
+    leave-one-out mean, over
+    running bin means (num_bins, log-spaced over the group's mapped range,
+    decaying by iso_decay per training step), piecewise linear between bins.
+    Each training step (grad enabled) updates the bins first; the fit carries
+    no gradient. Empty bins hold the identity, at weight 1e-3 positions.
+
     Groups weigh equally: each group's loss is divided by its mapped variance
     (mse, dot), SD (proj) or mean (mn), from the table values under each
     track's histogram, averaged over the group. Inputs past a track's observed
@@ -270,9 +309,11 @@ class QmapCrossTrackLoss(nn.Module):
         target_hist: per-track histograms of the stored targets.
         weight_range, weight_exp: position weights, as in PoissonMultinomialLoss.
         form: mse, dot, proj or mn.
+        center: mean or iso (not with mn).
     """
 
     FORMS = ("mse", "dot", "proj", "mn")
+    CENTERS = ("mean", "iso")
 
     def __init__(
         self,
@@ -283,16 +324,21 @@ class QmapCrossTrackLoss(nn.Module):
         group_min: int = 20,
         num_knots: int = 256,
         form: str = "mse",
+        center: str = "mean",
+        num_bins: int = 64,
+        iso_decay: float = 0.999,
     ):
         super().__init__()
         if form not in self.FORMS:
             raise ValueError(f"qmap form {form!r} is not one of {self.FORMS}")
-        self.form = form
+        if center not in self.CENTERS or (center == "iso" and form == "mn"):
+            raise ValueError(f"qmap center {center!r} does not apply to form {form}")
+        self.form, self.center, self.iso_decay = form, center, iso_decay
         self.weight_range, self.weight_exp = weight_range, weight_exp
         rep_pos, pair_pos = dataset.strand_collapse(targets_df)
         groups = dataset.target_groups(targets_df)[rep_pos]
         hist = np.asarray(target_hist)
-        rep, pair, gid, xk, qk, var, avg = [], [], [], [], [], [], []
+        rep, pair, gid, xk, qk, var, avg, edges = [], [], [], [], [], [], [], []
         self.group_names = names = []
         for g in sorted(set(groups)):
             gi = groups == g
@@ -300,6 +346,7 @@ class QmapCrossTrackLoss(nn.Module):
                 h = hist[rep_pos[gi]].astype(np.float64)
                 tables = qmap_tables(hist[rep_pos[gi]]).astype(np.float64)
                 x, q = qmap_knots(hist[rep_pos[gi]], num_knots, tables)
+                edges.append(np.tile(iso_bins(h, tables, num_bins), (gi.sum(), 1)))
                 mean = (h * tables).sum(1, keepdims=True) / h.sum(1, keepdims=True)
                 v = ((h * (tables - mean) ** 2).sum(1) / h.sum(1)).mean()
                 rep.append(rep_pos[gi]), pair.append(pair_pos[gi]), names.append(g)
@@ -331,6 +378,18 @@ class QmapCrossTrackLoss(nn.Module):
             "eps", torch.from_numpy(1e-3 * avg).float().clamp_min(1e-20).view(-1, 1, 1)
         )
         self.register_buffer("position_weights", None)
+        self.register_buffer("iso_pred", None)
+        self.register_buffer("iso_target", None)
+        if center == "iso":
+            # bin sums of (w, w m, w z) per track, one set per side; prior: identity
+            edges = torch.from_numpy(np.concatenate(edges))
+            self.register_buffer("iso_edges", edges[:, 1:-1].float().contiguous())
+            loo = 1 / (size[gid.numpy()] - 1.0)
+            self.register_buffer("iso_loo", torch.from_numpy(loo).float().view(-1, 1, 1))
+            mid = (edges[:, :-1] + edges[:, 1:]) / 2
+            self.register_buffer("iso_prior", 1e-3 * torch.stack([mid**0, mid, mid]))
+            self.register_buffer("iso_pred", torch.zeros_like(self.iso_prior))
+            self.register_buffer("iso_target", torch.zeros_like(self.iso_prior))
 
     def _mapped(self, x):
         """(B, T, L) -> (Tq, B, L) qmap values of strand sums."""
@@ -340,6 +399,25 @@ class QmapCrossTrackLoss(nn.Module):
     def _group_mean(self, z):
         """(Tq, B, L) -> (Tq, B, L) each track's group mean at each position."""
         return torch.einsum("tg,tbl->gbl", self.mean_op, z)[self.gid]
+
+    def _resid(self, z, stats):
+        """(Tq, B, L) z minus its center: the group mean, or (iso) a monotone
+        function of the mean of the group's other tracks."""
+        m = self._group_mean(z)
+        if self.center == "mean":
+            return z - m
+        m = m + (m - z) * self.iso_loo  # leave-one-out mean
+        if torch.is_grad_enabled():  # training step: add the batch to the bins
+            with torch.no_grad():
+                w = self.position_weights.view(1, 1, -1).expand_as(z)
+                v = torch.stack([w, w * m, w * z]).flatten(2)
+                k = torch.searchsorted(self.iso_edges, m.flatten(1).contiguous())
+                batch = v.new_zeros(stats.shape).scatter_add_(2, k.expand_as(v), v)
+                stats.mul_(self.iso_decay).add_(batch)
+        s = stats.detach() + self.iso_prior
+        x, f = s[1] / s[0], isotonic(s[2] / s[0], s[0])
+        h = qmap_apply(m.flatten(1), x.to(z.dtype), f.to(z.dtype), clamp=False)
+        return z - h.view(z.shape)
 
     def per_track(self, zp, zy):
         """(Tq,) per-track loss of mapped preds zp and targets zy, (Tq, B, L)."""
@@ -354,7 +432,7 @@ class QmapCrossTrackLoss(nn.Module):
             log_q = torch.log((zy + e) / (self._group_mean(zy) + e))
             log_p = torch.log((zp + e) / (self._group_mean(zp) + e))
             return wsum((zy + e) * (log_q - log_p)) / n
-        a, b = zp - self._group_mean(zp), zy - self._group_mean(zy)
+        a, b = self._resid(zp, self.iso_pred), self._resid(zy, self.iso_target)
         if self.form == "mse":
             return wsum((a - b).pow(2)) / n
         if self.form == "dot":

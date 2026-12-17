@@ -111,6 +111,12 @@ def main(argv=None):
         help="qmap_form [Default: params train.qmap_form, else mse]",
     )
     parser.add_argument(
+        "--warmup",
+        type=int,
+        default=0,
+        help="Train batches run first, unscored (qmap_center iso fills its bins) [Default: %(default)s]",
+    )
+    parser.add_argument(
         "--push",
         type=float,
         default=0.1,
@@ -162,6 +168,7 @@ def main(argv=None):
             t.get("weight_exp", 1),
             t.get("spec_group_min", 20),
             form=form,
+            center=t.get("qmap_center", "mean"),
         ).to(device)
         tw = parse_target_weights(data.targets_df, t.get("loss_weight", []))
         tw = (
@@ -176,11 +183,11 @@ def main(argv=None):
             di,
             base_fn,
             qmap_fn,
-            args.batches,
+            args.warmup + args.batches,
             args.batch_size,
             tw,
             model_di=t.get("model_di"),
-        )
+        )[args.warmup :]
         median = np.median(r)
         if not np.isfinite(median) or median <= 0:
             parser.error(

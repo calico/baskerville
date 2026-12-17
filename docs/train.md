@@ -136,13 +136,15 @@ The loss is a weighted mean over tracks, so only the ratios matter: scaling ever
 - `proj`: |b|(1 − cos(a, b)) per track over the batch, which rewards direction only.
 - `mn`: a multinomial across the group's tracks at each position, on uncentered mapped values.
 
+`qmap_center` sets what "group-centered" subtracts. `mean` (default) subtracts the group mean. `iso` subtracts a per-track monotone function of the mean of the group's other tracks instead, so a prediction earns nothing for following the group's shared pattern with its own gain or bend, and none of a track's own signal enters its center. Per side and track, the function is an isotonic fit over running bin means of the mapped value given that leave-one-out mean, updated each training step and decaying by 0.999 per step. `iso` does not apply to `mn`.
+
 The term's scale depends on the form and the track set, so set λ by its push: the ratio of its gradient at the trunk output to the main loss's. `hound_qmap_calibrate` measures that ratio R on train batches of a model trained without the term, and prints λ = push / median R per dataset (`--push`, default 0.1) as a params snippet:
 
 ```
-hound_qmap_calibrate [--form proj] [--fold 0] params.json model_best.pth data_dir [data_dir ...]
+hound_qmap_calibrate [--form proj] [--fold 0] [--warmup 0] params.json model_best.pth data_dir [data_dir ...]
 ```
 
-Training and calibration fit their quantile maps to the selected training shards. These read each shard's `shard_target_hist`, which `hound_data` writes; for an older dataset, add it with the `write_target_hist` command above. Calibration uses the training crop and requires a finite, positive median gradient ratio.
+Training and calibration fit their quantile maps to the selected training shards. These read each shard's `shard_target_hist`, which `hound_data` writes; for an older dataset, add it with the `write_target_hist` command above. For `qmap_center` `iso`, `--warmup` batches fill the bins before R is measured. Calibration uses the training crop and requires a finite, positive median gradient ratio.
 
 ### Validation metrics and early stopping
 
