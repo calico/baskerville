@@ -216,7 +216,7 @@ def score_snps(args):
     #################################################################
     # load SNPs
 
-    # clustering SNPs requires sorted VCF and no reference flips
+    # clustering SNPs requires a sorted VCF
     snps_clustered = args.cluster_pct > 0
 
     # filter for worker SNPs
@@ -231,7 +231,8 @@ def score_snps(args):
     vcf_obj = VCF(
         args.vcf_file,
         require_sorted=snps_clustered,
-        flip_ref=~snps_clustered,
+        # flip ALT-matches-reference records for prediction; outputs are swapped back
+        flip_ref=True,
         validate_ref_fasta=args.genome_fasta,
         start_i=start_i,
         end_i=end_i,
