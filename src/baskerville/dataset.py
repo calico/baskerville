@@ -156,6 +156,7 @@ class SeqDataset(Dataset):
         fold: int | None = None,
         cross: int = 0,
         uint8_seq: bool = False,
+        gpu_rc: bool = False,
         seed: int | None = None,
     ):
         super().__init__()
@@ -168,6 +169,7 @@ class SeqDataset(Dataset):
         self.fold = fold
         self.cross = cross
         self.uint8_seq = uint8_seq
+        self.gpu_rc = gpu_rc
         self.seed = seed
         self._epoch = 0
 
@@ -345,10 +347,11 @@ class SeqDataset(Dataset):
 
             if ex_rc:
                 seq_indexes = dna.seqi_rc(seq_indexes)
-                if self.has_coverage:
-                    targets = torch.flip(targets[self.strand_pair], [1])
-                if self.has_genes:
-                    gene_out_mask = torch.flip(gene_out_mask, [-1])
+                if not self.gpu_rc:
+                    if self.has_coverage:
+                        targets = torch.flip(targets[self.strand_pair], [1])
+                    if self.has_genes:
+                        gene_out_mask = torch.flip(gene_out_mask, [-1])
 
         if self.uint8_seq:
             seq_tensor = torch.from_numpy(np.ascontiguousarray(seq_indexes))
@@ -364,6 +367,11 @@ class SeqDataset(Dataset):
             gene_targets=gene_targets if self.has_genes else None,
             gene_presence=gene_presence if self.has_genes else None,
             gene_out_mask=gene_out_mask if self.has_genes else None,
+            rc_mask=(
+                torch.tensor(ex_rc, dtype=torch.bool)
+                if self.mode == "train" and self.gpu_rc
+                else None
+            ),
         )
 
 

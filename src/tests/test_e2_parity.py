@@ -553,3 +553,73 @@ def test_mbconv_nlc_and_hydra_shift_fp64_parity() -> None:
     y_skip = (x_og.reshape(batch, seqlen, nheads, headdim) * d_term).reshape(batch, seqlen, d_inner)
     out_fast = y_fw + y_bw + y_skip
     torch.testing.assert_close(out_ref, out_fast, rtol=1e-12, atol=1e-12)
+
+
+def test_gpu_rc_matches_cpu_rc_bit_exact(tmp_path) -> None:
+    """gpu_rc=True produces bit-identical targets and training trajectories vs CPU RC flip."""
+    data_dir = _make_tiny_dataset(tmp_path / "data", n_seqs=8, seq_len=512, num_targets=4)
+    cfg = {
+        "batch_size": 2,
+        "optimizer": "adamw",
+        "schedule": "cosine",
+        "learning_rate": 1e-3,
+        "warmup_steps": 1,
+        "train_epochs_max": 1,
+        "loss": "poisson",
+        "mix_dtype": "bfloat16",
+        "uint8_seq": True,
+        "keep_y_fp16": True,
+        "defer_metric_sync": True,
+        "seed": 31,
+        "num_workers": 0,
+    }
+    model_cfg = {
+        "seq_length": 512,
+        "augment_rc": False,
+        "trunk": [
+            {"name": "ConvDNA", "in_channels": 4, "out_channels": 16, "kernel_size": 5, "pool_size": 2},
+            {"name": "ConvTower", "in_channels": 16, "out_channels": 32, "kernel_size": 3, "pool_size": 2, "repeat": 3},
+        ],
+        "head_human": {"name": "Final", "in_channels": 32, "num_targets": 4},
+    }
+    m_cpu = seqnn.SeqNN(model_cfg).model
+    m_gpu = seqnn.SeqNN(model_cfg).model
+    m_gpu.load_state_dict(m_cpu.state_dict())
+
+    tr_cpu = trainer.Trainer(
+        cfg,
+        [dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=True, gpu_rc=False, seed=31)],
+        [],
+        str(tmp_path / "cpu"),
+    )
+    tr_cpu.model = m_cpu.to(tr_cpu.device)
+    tr_cpu._setup_optimization()
+    tr_cpu._init_metrics()
+    tr_cpu.model.train()
+
+    tr_gpu = trainer.Trainer(
+        {**cfg, "gpu_rc": True, "async_h2d": True},
+        [dataset.SeqDataset(data_dir, "train", mode="train", uint8_seq=True, gpu_rc=True, seed=31)],
+        [],
+        str(tmp_path / "gpu"),
+    )
+    tr_gpu.model = m_gpu.to(tr_gpu.device)
+    tr_gpu._setup_optimization()
+    tr_gpu._init_metrics()
+    tr_gpu.model.train()
+
+    for (di_c, b_c), (di_g, b_g) in zip(tr_cpu.train_dataload, tr_gpu.train_dataload, strict=True):
+        xc, yc, *_ = tr_cpu._unpack_batch(b_c, di=int(di_c[0].item()))
+        xg, yg, *_ = tr_gpu._unpack_batch(b_g, di=int(di_g[0].item()))
+        assert torch.equal(xc, xg)
+        assert torch.equal(yc, yg)
+
+    tr_cpu.tqdm_total = len(tr_cpu.train_dataload)
+    tr_cpu.log_progress = True
+    tr_gpu.tqdm_total = len(tr_gpu.train_dataload)
+    tr_gpu.log_progress = True
+    tr_cpu._train_epoch(0)
+    tr_gpu._train_epoch(0)
+    assert tr_cpu.train_metrics[0].compute()["loss"] == pytest.approx(
+        tr_gpu.train_metrics[0].compute()["loss"], rel=1e-6, abs=1e-6
+    )

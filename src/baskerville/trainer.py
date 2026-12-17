@@ -47,10 +47,11 @@ class CudaBatchPrefetcher:
         return len(self._loader)
 
     def _stage(self, di_tensor, batch_data):
+        di = int(di_tensor[0].item())
         if self._copy_stream is None:
-            return di_tensor, _DeviceBatch(*self._unpack_fn(batch_data))
+            return di_tensor, _DeviceBatch(*self._unpack_fn(batch_data, di=di))
         with torch.cuda.stream(self._copy_stream):
-            unpacked = self._unpack_fn(batch_data)
+            unpacked = self._unpack_fn(batch_data, di=di)
         return di_tensor, _DeviceBatch(*unpacked)
 
     def _wait_and_record(self, staged_batch: _DeviceBatch) -> None:
@@ -339,6 +340,12 @@ class Trainer:
         self._species_weight_tensors = [
             torch.tensor(w, device=self.device, dtype=torch.float32)
             for w in self.species_weights
+        ]
+        self._strand_pair_tensors = [
+            torch.as_tensor(td.strand_pair, device=self.device, dtype=torch.long)
+            if getattr(td, "strand_pair", None) is not None
+            else None
+            for td in self.train_data
         ]
 
         # get track-specific loss coefficients
@@ -1314,7 +1321,7 @@ class Trainer:
     def _train_batch_cov(self, di_tensor, batch_data, score=True):
         """Coverage-supervised training step; score=False skips coverage metrics."""
         di = di_tensor[0].item()
-        x, y, yg, gene_presence, gene_out_mask = self._unpack_batch(batch_data)
+        x, y, yg, gene_presence, gene_out_mask = self._unpack_batch(batch_data, di=di)
         sw = self._species_weight_tensors[di]
         hi = di if self.model_heads is None else self.model_heads
 
@@ -1400,7 +1407,7 @@ class Trainer:
                 break
         torch.cuda.empty_cache()
 
-    def _unpack_batch(self, batch_data) -> tuple:
+    def _unpack_batch(self, batch_data, di: int | None = None) -> tuple:
         """Unpack batch data and move tensors to device.
 
         Handles both BatchData objects and legacy tuple format (for distillation).
@@ -1446,6 +1453,16 @@ class Trainer:
             yg = batch_data.gene_targets.to(self.device, non_blocking=True).float()
             gene_presence = batch_data.gene_presence.to(self.device, non_blocking=True)
             gene_out_mask = batch_data.gene_out_mask.to(self.device, non_blocking=True)
+
+        if batch_data.rc_mask is not None:
+            sp_idx = 0 if di is None else di
+            sp = self._strand_pair_tensors[sp_idx]
+            for i, is_rc in enumerate(batch_data.rc_mask.tolist()):
+                if is_rc:
+                    if y is not None and sp is not None:
+                        y[i] = y[i, sp].flip(-1)
+                    if gene_out_mask is not None:
+                        gene_out_mask[i] = gene_out_mask[i].flip(-1)
 
         return x, y, yg, gene_presence, gene_out_mask
 

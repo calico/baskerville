@@ -63,6 +63,7 @@ class BatchData:
     species_label: Optional[torch.Tensor] = None
     exon_mask: Optional[torch.Tensor] = None
     repeat_mask: Optional[torch.Tensor] = None
+    rc_mask: Optional[torch.Tensor] = None
 
     @property
     def has_coverage(self) -> bool:
@@ -81,7 +82,7 @@ class BatchData:
             **{
                 f.name: getattr(self, f.name).pin_memory()
                 for f in fields(self)
-                if getattr(self, f.name) is not None
+                if f.name != "rc_mask" and getattr(self, f.name) is not None
             },
         )
 
@@ -130,6 +131,11 @@ class BatchData:
             repeat_mask=(
                 torch.stack([b.repeat_mask for b in batch])
                 if batch[0].repeat_mask is not None
+                else None
+            ),
+            rc_mask=(
+                torch.stack([b.rc_mask for b in batch])
+                if batch[0].rc_mask is not None
                 else None
             ),
         )
