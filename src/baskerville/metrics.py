@@ -9,6 +9,7 @@ import torch.nn as nn
 from torch.nn.modules.loss import _Loss
 
 from baskerville import dataset
+from baskerville.triton_qmap import qmap_apply_triton
 
 
 class Loss:
@@ -293,11 +294,13 @@ class QmapCrossTrackLoss(nn.Module):
         group_min: int = 20,
         num_knots: int = 256,
         form: str = "mse",
+        fast_qmap: bool = False,
     ):
         super().__init__()
         if form not in self.FORMS:
             raise ValueError(f"qmap form {form!r} is not one of {self.FORMS}")
         self.form = form
+        self.fast_qmap = fast_qmap
         self.weight_range, self.weight_exp = weight_range, weight_exp
         rep_pos, pair_pos = dataset.strand_collapse(targets_df)
         groups = dataset.target_groups(targets_df)[rep_pos]
@@ -345,7 +348,8 @@ class QmapCrossTrackLoss(nn.Module):
     def _mapped(self, x):
         """(B, T, L) -> (Tq, B, L) qmap values of strand sums."""
         s = (x[:, self.rep] + x[:, self.pair]).transpose(0, 1)
-        return qmap_apply(s.flatten(1), self.xk, self.qk).view(s.shape)
+        fn = qmap_apply_triton if self.fast_qmap else qmap_apply
+        return fn(s.flatten(1), self.xk, self.qk).view(s.shape)
 
     def _group_mean(self, z):
         """(Tq, B, L) -> (Tq, B, L) each track's group mean at each position."""

@@ -760,3 +760,34 @@ def test_stem_conv2d_cl_fast_pool2_fp64_parity() -> None:
         torch.testing.assert_close(x_ref.grad, x_fp2.grad, rtol=1e-12, atol=1e-12)
         for (n, p_ref), (_, p_fp2) in zip(m_ref.named_parameters(), m_fp2.named_parameters(), strict=True):
             torch.testing.assert_close(p_ref.grad, p_fp2.grad, rtol=1e-12, atol=1e-12, msg=n)
+
+
+def test_qmap_apply_triton_cpu_parity() -> None:
+    """qmap_apply_triton custom_op matches qmap_apply forward, grad, and boundary clamping."""
+    from baskerville import triton_qmap
+
+    torch.manual_seed(43)
+    t_cnt, k_cnt, n_cnt = 4, 256, 513
+    xk = torch.cumsum(torch.rand(t_cnt, k_cnt) + 0.05, dim=-1)
+    qk = torch.cumsum(torch.rand(t_cnt, k_cnt) * 0.2 + 0.01, dim=-1)
+    x_base = torch.randn(t_cnt, n_cnt) * 20.0 + xk.mean(dim=-1, keepdim=True)
+    # Include exact knot values and out-of-range clamped points
+    x_base[:, 0] = xk[:, 0] - 1.0
+    x_base[:, 1] = xk[:, 0]
+    x_base[:, 2] = xk[:, 17]
+    x_base[:, 3] = xk[:, -1]
+    x_base[:, 4] = xk[:, -1] + 5.0
+    dy = torch.randn_like(x_base)
+
+    xr = x_base.clone().requires_grad_(True)
+    yr = metrics.qmap_apply(xr, xk, qk)
+    gr = torch.autograd.grad(yr, xr, dy)[0]
+
+    xo = x_base.clone().requires_grad_(True)
+    compiled_qmap = torch.compile(
+        triton_qmap.qmap_apply_triton, backend="aot_eager", fullgraph=True
+    )
+    yo = compiled_qmap(xo, xk, qk)
+    go = torch.autograd.grad(yo, xo, dy)[0]
+    torch.testing.assert_close(yr, yo, rtol=1e-6, atol=1e-6)
+    torch.testing.assert_close(gr, go, rtol=1e-6, atol=1e-6)

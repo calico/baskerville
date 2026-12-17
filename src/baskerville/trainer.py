@@ -418,6 +418,7 @@ class Trainer:
                 self.weight_exp,
                 self.spec_group_min,
                 form=self.params.get("qmap_form", "mse"),
+                fast_qmap=bool(self.params.get("fast_qmap", False)),
             ).to(self.device)
             if weight > 0 and data.has_coverage
             else None
