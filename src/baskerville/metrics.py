@@ -21,7 +21,9 @@ class Loss:
     def update(self, loss, n):
         """Update metric state for a batch."""
         if torch.is_tensor(loss):
-            detached = loss.detach().to(torch.float64)
+            detached = loss.detach().to(
+                device=_accumulation_device(loss.device), dtype=torch.float64
+            )
             if torch.is_tensor(self._sum):
                 self._sum.add_(detached)
             else:
