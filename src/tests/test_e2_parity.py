@@ -649,3 +649,35 @@ def test_fast_tree_loss_fp64_parity() -> None:
     torch.testing.assert_close(v_ref, v_cmp, rtol=1e-12, atol=1e-12)
     torch.testing.assert_close(yp_ref.grad, yp_fast.grad, rtol=1e-12, atol=1e-12)
     torch.testing.assert_close(yp_ref.grad, yp_cmp.grad, rtol=1e-12, atol=1e-12)
+
+
+def test_bi_ema_scan_custom_op_and_grad() -> None:
+    """bi_ema_scan custom_op matches reference forward/backward and compiles cleanly."""
+    from baskerville import triton_bi_ema
+
+    torch.manual_seed(29)
+    for seqlen in (100, 128):
+        bsz, nheads, headdim = 2, 4, 16
+        x0 = torch.randn(bsz, seqlen, nheads, headdim, dtype=torch.float32) * 0.3
+        dt0 = torch.nn.functional.softplus(
+            torch.randn(bsz, seqlen, 2 * nheads, dtype=torch.float32)
+        )
+        A0 = -torch.exp(torch.randn(nheads, dtype=torch.float32) * 0.5)
+        BC0 = torch.randn(bsz, seqlen, 4, dtype=torch.float32) * 0.3
+        d0 = torch.randn(bsz, seqlen, nheads, dtype=torch.float32) * 0.3
+        dy = torch.randn_like(x0)
+
+        refs = [t.clone().requires_grad_(True) for t in (x0, dt0, A0, BC0, d0)]
+        y_ref = triton_bi_ema.bi_ema_scan_ref(*refs)
+        g_ref = torch.autograd.grad(y_ref, refs, dy)
+
+        ops = [t.clone().requires_grad_(True) for t in (x0, dt0, A0, BC0, d0)]
+        compiled_scan = torch.compile(
+            triton_bi_ema.bi_ema_scan, backend="aot_eager", fullgraph=True
+        )
+        y_op = compiled_scan(*ops)
+        g_op = torch.autograd.grad(y_op, ops, dy)
+
+        torch.testing.assert_close(y_ref, y_op, rtol=1e-5, atol=1e-5)
+        for gr, go in zip(g_ref, g_op, strict=True):
+            torch.testing.assert_close(gr, go, rtol=1e-5, atol=1e-5)
