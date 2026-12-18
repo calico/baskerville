@@ -158,6 +158,7 @@ def main():
     seqnn_model.restore(args.model_file)
     seqnn_model.ensemble_rc = args.rc
     seqnn_model.ensemble_shifts = args.shifts
+    seqnn_model.model.eval()
     mix_dtype = params["train"].get("mix_dtype", "float32")
     if mix_dtype != "float32":
         if check_mixed_precision():
