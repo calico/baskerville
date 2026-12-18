@@ -51,6 +51,9 @@ DEFAULTS = {
     "beta": 1.5,
     "eps": 0.05,
     "uniform": False,
+    "loss": "sign",  # sign (weighted softplus sign loss) | corr (1 - within-window-centred Pearson r) | mse
+    "weighted": True,  # sign loss: w_i = |dm_i| / scale_dm (False: w_i = 1)
+    "s_m": None,  # mse: dm scale; loss = mean((dg / dg_scale - dm / s_m)^2)
     "lam": 1.0,
     "dg_scale": None,  # required: kappa = 2 / dg_scale
     "ema": 0.99,  # scale_dm EMA decay per step
@@ -94,6 +97,8 @@ class ConsistencyStep:
         self.cfg = dict(DEFAULTS)
         self.cfg.update(cfg)
         assert self.cfg["dg_scale"], "consistency: dg_scale is required"
+        assert self.cfg["loss"] in ("sign", "corr", "mse"), f"consistency: unknown loss {self.cfg['loss']!r}"
+        assert self.cfg["loss"] != "mse" or self.cfg["s_m"], "consistency: mse loss needs s_m"
         self.model = model
         self.device = device
         self.seed = 0 if seed is None else int(seed)
@@ -294,10 +299,24 @@ class ConsistencyStep:
         dm = np.concatenate([s[2] for s in sel]).astype(np.float32)
         dg = self.student_dg(rng, genes, starts, sel)
         dm_t = torch.as_tensor(dm, device=self.device)
-        w = dm_t.abs() / self.scale_dm
-        kappa = 2.0 / c["dg_scale"]
-        loss_raw = (w * F.softplus(-kappa * torch.sign(dm_t) * dg)).mean()
+        loss_raw = self.loss_fn(dm_t, dg, [len(s[0]) for s in sel])
         return lam * loss_raw, loss_raw, dm, dg, step_mean
+
+    def loss_fn(self, dm_t, dg, sizes):
+        """Unscaled consistency loss. sizes = sampled SNVs per window (dm_t, dg concatenated in window order)."""
+        c = self.cfg
+        if c["loss"] == "sign":
+            w = dm_t.abs() / self.scale_dm if c["weighted"] else torch.ones_like(dm_t)
+            kappa = 2.0 / c["dg_scale"]
+            return (w * F.softplus(-kappa * torch.sign(dm_t) * dg)).mean()
+        if c["loss"] == "mse":
+            return ((dg / c["dg_scale"] - dm_t / c["s_m"]) ** 2).mean()
+        if c["loss"] == "corr":
+            # 1 - Pearson r over the step's SNVs, each window centred on its own mean (between-window offsets ignored)
+            a = torch.cat([x - x.mean() for x in dm_t.split(sizes)])
+            b = torch.cat([x - x.mean() for x in dg.split(sizes)])
+            return 1.0 - (a * b).sum() / (a.norm() * b.norm() + 1e-12)
+        raise ValueError(f"unknown consistency loss {c['loss']!r}")
 
     def step(self, ei, batch_i, optimizer, clipnorm):
         t0 = time.time()
