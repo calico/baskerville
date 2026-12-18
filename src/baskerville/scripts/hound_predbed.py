@@ -241,7 +241,8 @@ def main():
         )
 
         # predict
-        preds_seq = seqnn_model(seq_1hot, args.head).coverage.squeeze(0)
+        with torch.no_grad():
+            preds_seq = seqnn_model(seq_1hot, args.head).coverage.squeeze(0)
         if args.untransform:
             preds_seq = seqnn_model.untransform_fn(preds_seq, targets_df)
         preds_seq = preds_seq.cpu().detach().numpy()

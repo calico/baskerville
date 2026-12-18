@@ -8,15 +8,21 @@ than 10x for other BLAS builds and thread counts.
 """
 
 import copy
+import json
 import os
+import pathlib
 import subprocess
 import sys
 
+import h5py
+import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
 
 from baskerville import layers
+from baskerville import seqnn
+from baskerville.scripts import hound_predbed
 
 
 def random_scan_inputs(batch, seqlen, nheads, headdim, ngroups, dstate, seed=0):
@@ -199,6 +205,43 @@ def test_hydra3_cpu_raises():
     layer = layers.Hydra3(d_model=32, d_state=8, headdim=8).eval()
     with torch.no_grad(), pytest.raises(NotImplementedError, match="only on CUDA"):
         layer(torch.randn(1, 20, 32))
+
+
+DATA_DIR = pathlib.Path(__file__).parent / "data"
+
+
+def test_predbed_hydra_cpu(tmp_path, monkeypatch):
+    """hound_predbed predicts with gradients off, so a Hydra model runs on CPU; a
+    direct call with gradients on still raises."""
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
+    params = json.loads((DATA_DIR / "params_sc3.json").read_text())
+    params["model"]["trunk"].append(
+        dict(name="HydraTower", channels=32, repeat=1, d_state=4, headdim=8)
+    )
+    torch.manual_seed(0)
+    model = seqnn.SeqNN(params["model"])
+
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(params))
+    model_file = tmp_path / "model.pth"
+    torch.save(model.model.state_dict(), model_file)
+    bed_file = tmp_path / "sites.bed"
+    bed_file.write_text("chrI\t100000\t100500\nchrII\t400000\t400500\n")
+    out_dir = tmp_path / "out"
+    argv = ["hound_predbed", "-f", f"{DATA_DIR}/sc3.fa.gz", "-o", str(out_dir)]
+    monkeypatch.setattr(
+        sys, "argv", argv + [str(params_file), str(model_file), str(bed_file)]
+    )
+    with pytest.warns(UserWarning, match="not on CUDA"):
+        hound_predbed.main()
+    with h5py.File(out_dir / "predict.h5") as h5:
+        preds = h5["preds"][:]
+    assert preds.shape == (2, 2, model.output_length())
+    assert np.isfinite(preds).all()
+
+    with pytest.raises(RuntimeError, match="forward only"):
+        model(torch.zeros(1, 4, params["model"]["seq_length"]))
 
 
 def cuda_kernels_available():
