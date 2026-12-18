@@ -105,6 +105,11 @@ class Trainer:
         self.prune_callback = prune_callback
         self.model_di = self.params.get("model_di", None)
         self.num_datasets = len(self.train_data)
+        # Optional base seed: the train sampler shuffles epoch e with its own
+        # default_rng(seed + e), so the batch order of epoch e is the same in every
+        # run with this seed, including runs resumed from checkpoint.pth; numpy and
+        # torch are also reseeded with seed + e at the start of each epoch.
+        self.seed = self.params.get("seed", None)
 
         # per-dataset settings, one entry per data directory (defaults: one setting
         # for all datasets, as for single-task training)
@@ -150,6 +155,8 @@ class Trainer:
             upsampling_rates=upsampling_rates,
             mode="train",
         )
+        train_sampler.seed = self.params.get("seed", None)
+        self.train_sampler = train_sampler
 
         # Use custom collate function
         if isinstance(self.train_data[0], dataset.SeqDatasetTeacher):
@@ -1344,6 +1351,10 @@ class Trainer:
 
     def _train_epoch(self, ei):
         """Run one training epoch over ``train_dataload``."""
+        if self.seed is not None:
+            self.train_sampler.set_epoch(ei)
+            np.random.seed(self.seed + ei)
+            torch.manual_seed(self.seed + ei)
         train_batch_i = 0
         dataset_batches = [0] * self.num_datasets
         t0 = time.time()

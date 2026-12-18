@@ -672,6 +672,16 @@ class MultiSampler(Sampler):
         if self.upsampling_rates is None:
             self.upsampling_rates = [1 for _ in range(num_datasets)]
         self.mode = mode
+        # Optional seeded shuffling: with seed set, __iter__ shuffles with its own
+        # np.random.default_rng(seed + epoch) instead of the global np.random, so the
+        # batch order depends only on (seed, epoch), not on how many times __iter__ is
+        # called (a persistent-worker DataLoader calls it twice on its first epoch).
+        self.seed = None
+        self.epoch = 0
+
+    def set_epoch(self, epoch):
+        """Set the epoch used by seeded shuffling."""
+        self.epoch = epoch
 
     def __len__(self):
         return sum(
@@ -686,6 +696,9 @@ class MultiSampler(Sampler):
         )
 
     def __iter__(self):
+        rng = np.random
+        if self.seed is not None:
+            rng = np.random.default_rng(self.seed + self.epoch)
         batch_indices = []
         examples_start = 0
         for di, [dataset, batch_size, upsampling_rate] in enumerate(
@@ -701,7 +714,7 @@ class MultiSampler(Sampler):
 
                 # shuffle examples
                 if self.mode == "train":
-                    np.random.shuffle(examples_indices)
+                    rng.shuffle(examples_indices)
 
                 # truncate to batch size
                 overhang = num_examples % batch_size
@@ -720,7 +733,7 @@ class MultiSampler(Sampler):
 
         # shuffle dataset batches
         if self.mode == "train":
-            np.random.shuffle(batch_indices)
+            rng.shuffle(batch_indices)
 
         return iter(batch_indices)
 
