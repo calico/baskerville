@@ -607,6 +607,21 @@ class Trainer:
         epoch_start, valid_best, unimproved = self._load_checkpoint()
         self.loss_nan = False
 
+        # optional consistency step (MPRA head -> genomic head), see consistency.py
+        self.consistency = None
+        if self.params.get("consistency"):
+            from baskerville.consistency import ConsistencyStep
+
+            assert self.joint and not self.is_mlm, "consistency step needs joint MPRA training"
+            assert self.mix_dtype != torch.float16, "consistency step does not support float16 loss scaling"
+            self.consistency = ConsistencyStep(
+                getattr(self.model, "_orig_mod", self.model),
+                self.params["consistency"],
+                self.seed,
+                torch.device(self.device),
+                out_dir=self.out_dir,
+            )
+
         log_out = open(f"{self.out_dir}/log.txt", "a")
         self.tqdm_total = (
             self.train_batches_max
@@ -1102,6 +1117,8 @@ class Trainer:
         else:
             loss.backward()
 
+        if getattr(self, "consistency", None) is not None:
+            self.consistency.record_regular_norm(self._cur_di)
         torch.nn.utils.clip_grad_norm_(
             self.model.parameters(), max_norm=self.global_clipnorm
         )
@@ -1355,6 +1372,8 @@ class Trainer:
             self.train_sampler.set_epoch(ei)
             np.random.seed(self.seed + ei)
             torch.manual_seed(self.seed + ei)
+        if self.consistency is not None:
+            self.consistency.set_epoch(ei)
         train_batch_i = 0
         dataset_batches = [0] * self.num_datasets
         t0 = time.time()
@@ -1373,9 +1392,14 @@ class Trainer:
                 score = dataset_batches[di] % self.train_metrics_every == 0
                 dataset_batches[di] += 1
                 loss = self._train_batch_cov(di_tensor, batch_data, score)
+                self._cur_di = di
             self._optimizer_step(loss)
 
             train_batch_i += 1
+            if self.consistency is not None and self.consistency.due(ei, train_batch_i):
+                self.consistency.step(
+                    ei, train_batch_i, self.optimizer, self.global_clipnorm
+                )
             if self.log_progress:
                 last_progress = _emit_progress(
                     "train", ei, train_batch_i, self.tqdm_total, t0, last_progress
@@ -1386,6 +1410,9 @@ class Trainer:
                 and train_batch_i >= self.train_batches_max
             ):
                 break
+        if self.consistency is not None:
+            self.consistency.flush_norms(ei)
+            self.consistency.flush()
         torch.cuda.empty_cache()
 
     def _unpack_batch(self, batch_data) -> tuple:
