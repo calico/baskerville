@@ -16,6 +16,7 @@
 import argparse
 import gzip
 import json
+import math
 import pdb
 import os
 import random
@@ -265,13 +266,6 @@ def main():
         default="0.05",
         type=str,
         help="Proportion of the data for validation [Default: %(default)s]",
-    )
-    parser.add_argument(
-        "-z",
-        "--zarr_chunks",
-        default=1,
-        type=int,
-        help="Number of chunks per Zarr example [Default: %(default)s]",
     )
     parser.add_argument(
         "--write_mem",
@@ -771,10 +765,9 @@ def main():
     os.makedirs(examples_dir, exist_ok=True)
 
     # zarr prep
-    compressors = zarr.codecs.BloscCodec(cname="zstd", clevel=5, shuffle="bitshuffle")
+    compressors = zarr.codecs.BloscCodec(cname="zstd", clevel=5, shuffle="shuffle")
     target_length = args.seq_length - 2 * args.crop_bp
     target_length = target_length // args.pool_width
-    chunk_length = target_length // args.zarr_chunks
 
     write_jobs = []
 
@@ -786,57 +779,46 @@ def main():
 
         # create zarr file
         fold_zarr_file = f"{examples_dir}/{fold_set}.zarr"
-
         fold_zarr_root = zarr.open_group(fold_zarr_file, mode="a")
-        if not os.path.isdir(f"{fold_zarr_file}/sequence"):
-            fold_zarr_root.create_array(
-                "sequence",
-                shape=(fold_seqs, args.seq_length),
-                chunks=(1, args.seq_length),
-                dtype="uint8",
-            )
 
-        # Create coverage target array only if coverage targets exist
-        if num_targets > 0 and not os.path.isdir(f"{fold_zarr_file}/target"):
-            fold_zarr_root.create_array(
-                "target",
-                shape=(fold_seqs, num_targets, target_length),
-                chunks=(1, num_targets, chunk_length),
-                dtype="float16",
-                compressors=compressors,
+        # write job ranges, their success files, and shards all assume one value
+        seqs_per_write = fold_zarr_root.attrs.get("seqs_per_write", args.seqs_per_write)
+        if seqs_per_write != args.seqs_per_write:
+            raise ValueError(
+                f"{fold_zarr_file} was written with --seqs_per_write {seqs_per_write}"
             )
+        fold_zarr_root.attrs["seqs_per_write"] = seqs_per_write
 
-        # Create gene zarr arrays if gene data is provided
-        if num_targets_gene > 0:
-            if not os.path.isdir(f"{fold_zarr_file}/gene_target"):
+        def create(name, shape, dtype, compressors="auto"):
+            if name not in fold_zarr_root:
+                chunks, shards = zarr_layout(shape, dtype, args.seqs_per_write)
                 fold_zarr_root.create_array(
-                    "gene_target",
-                    shape=(fold_seqs, num_targets_gene, max_genes),
-                    chunks=(1, num_targets_gene, max_genes),
-                    dtype="float16",
-                )
-            if not os.path.isdir(f"{fold_zarr_file}/gene_presence"):
-                fold_zarr_root.create_array(
-                    "gene_presence",
-                    shape=(fold_seqs, max_genes),
-                    chunks=(1, max_genes),
-                    dtype="bool",
-                )
-            if not os.path.isdir(f"{fold_zarr_file}/gene_out_mask"):
-                fold_zarr_root.create_array(
-                    "gene_out_mask",
-                    shape=(fold_seqs, max_genes, target_length),
-                    chunks=(1, max_genes, target_length),
-                    dtype="bool",
+                    name,
+                    shape=shape,
+                    dtype=dtype,
+                    chunks=chunks,
+                    shards=shards,
                     compressors=compressors,
                 )
-            if not os.path.isdir(f"{fold_zarr_file}/gene_ids"):
-                fold_zarr_root.create_array(
-                    "gene_ids",
-                    shape=(fold_seqs, max_genes),
-                    chunks=(1, max_genes),
-                    dtype="<U50",
-                )
+
+        create("sequence", (fold_seqs, args.seq_length), "uint8")
+        if num_targets > 0:
+            create(
+                "target",
+                (fold_seqs, num_targets, target_length),
+                "float16",
+                compressors,
+            )
+        if num_targets_gene > 0:
+            create("gene_target", (fold_seqs, num_targets_gene, max_genes), "float16")
+            create("gene_presence", (fold_seqs, max_genes), "bool")
+            create(
+                "gene_out_mask",
+                (fold_seqs, max_genes, target_length),
+                "bool",
+                compressors,
+            )
+            create("gene_ids", (fold_seqs, max_genes), "<U50")
 
         # Initialize job counters for this fold
         ex_start = fold_set_start
@@ -1212,6 +1194,24 @@ def limit_contigs(contigs, filter_bed):
     os.remove(ctg_bed_file)
 
     return fcontigs
+
+
+def zarr_layout(shape, dtype, seqs_per_write):
+    """Return zarr (chunks, shards) for a (sequences, ...) array, aiming at
+    dataset.CHUNK_BYTES per chunk.
+
+    Larger examples split along axis 1. Smaller ones shard together, by a power of
+    two dividing seqs_per_write, so each write job fills whole shards.
+    """
+    example_bytes = np.dtype(dtype).itemsize * math.prod(shape[1:])
+    if example_bytes > dataset.CHUNK_BYTES:
+        splits = math.ceil(example_bytes / dataset.CHUNK_BYTES)
+        return (1, math.ceil(shape[1] / splits), *shape[2:]), None
+    seqs = math.gcd(
+        2 ** round(math.log2(dataset.CHUNK_BYTES / example_bytes)), seqs_per_write
+    )
+    shards = None if seqs == 1 else (seqs, *shape[1:])
+    return (1, *shape[1:]), shards
 
 
 def map_genes_to_sequences(

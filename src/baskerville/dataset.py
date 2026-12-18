@@ -940,6 +940,10 @@ def target_groups(targets_df):
 # non-negative finite fp16 bit patterns: 0x0000 (0.0) to 0x7BFF (65504)
 NUM_HIST_BINS = 0x7C00
 
+# uncompressed bytes per zarr chunk: large enough to amortize per-chunk and per-file
+# reads, small enough to decompress in parallel
+CHUNK_BYTES = 100_000_000
+
 
 def _target_block_hist(args):
     """Per-track counts of strand-summed fp16 target bit patterns over
@@ -984,8 +988,9 @@ def write_target_hist(data_dir, processes=16, block_seqs=256):
     for path, hist in shard_hists.items():
         root = zarr.open_group(path, mode="r+")
         for name, data in (("shard_target_hist", hist), ("target_hist", total)):
+            tracks = min(len(data), max(1, CHUNK_BYTES // data[0].nbytes))
             root.create_array(
-                name, data=data, chunks=(1, NUM_HIST_BINS), overwrite=True
+                name, data=data, chunks=(tracks, NUM_HIST_BINS), overwrite=True
             )
     return total
 

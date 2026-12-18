@@ -21,9 +21,9 @@ def _placeholder_gcp_config(monkeypatch):
     monkeypatch.setenv("GCPRUNNER_OUTPUT_PREFIX", "gs://my-bucket/output")
 
 
-def _hound_data(tmp_path_factory, name, targets_file, *extra):
+def _hound_data(tmp_path_factory, name, targets_file, *extra, folds_dir=None):
     """Run hound_data on a 10% sample of sc3, returning the folds directory."""
-    folds_dir = str(tmp_path_factory.mktemp(name) / "folds")
+    folds_dir = folds_dir or str(tmp_path_factory.mktemp(name) / "folds")
     cmd = [
         "python",
         "-m",
