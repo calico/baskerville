@@ -362,6 +362,37 @@ class ConsistencyStep:
         loss_raw = self.loss_fn(dm_t, dg, [len(s[0]) for s in sel])
         return lam * loss_raw, loss_raw, dm, dg, step_mean
 
+    def compute_backward(self, rng, lam):
+        """corr_w, sampled teacher: compute() + backward, one window at a time (peak student memory = 1 window of
+        1 + snvs inputs). Exact: the per-window terms are additive and the student_sd weights are detached, so the
+        gradient of sum_w v_w (1 - r_w) / sum_w v_w is accumulated per window and divided by sum_w v_w at the end
+        (v_w = 1 for plain). Same rng draws in the same order as compute(). Returns loss_raw (float), dm, dg."""
+        c = self.cfg
+        assert c["loss"] == "corr_w" and c["teacher"] == "sampled"
+        genes, starts, inserts = self.draw_windows(rng, c["windows"])
+        pa = [self.sample_uniform(rng, self.data["mask"][gi][starts[w] : starts[w] + WIN], inserts[w])
+              for w, gi in enumerate(genes)]
+        dm = self.teacher_snv(inserts, pa)
+        sel, i0 = [], 0
+        for p, a in pa:
+            sel.append((p, a, dm[i0 : i0 + len(p)]))
+            i0 += len(p)
+        num, den, dgs = 0.0, 0.0, []
+        for w in range(len(genes)):
+            dg_w = self.student_dg(rng, genes[w : w + 1], starts[w : w + 1], sel[w : w + 1])
+            x = torch.as_tensor(sel[w][2], device=self.device)
+            x, y = x - x.mean(), dg_w - dg_w.mean()
+            r = (x * y).sum() / (x.norm() * y.norm() + 1e-12)
+            v = float(y.norm()) if c["corr_w_weight"] == "student_sd" else 1.0
+            (lam * v * (1.0 - r)).backward()
+            num += v * (1.0 - float(r))
+            den += v
+            dgs.append(dg_w.detach())
+        for q in self.student_params:
+            if q.grad is not None:
+                q.grad.div_(den + 1e-12)
+        return num / (den + 1e-12), dm, torch.cat(dgs)
+
     def loss_fn(self, dm_t, dg, sizes):
         """Unscaled consistency loss. sizes = sampled SNVs per window (dm_t, dg concatenated in window order)."""
         c = self.cfg
@@ -398,8 +429,12 @@ class ConsistencyStep:
         was_training = self.model.training
         self.model.eval()
         optimizer.zero_grad(set_to_none=True)
-        loss, loss_raw, dm, dg, step_mean = self.compute(self.rng, lam)
-        loss.backward()
+        if self.cfg["loss"] == "corr_w" and self.cfg["teacher"] == "sampled":
+            loss_raw, dm, dg = self.compute_backward(self.rng, lam)  # backward done, per window
+            loss, step_mean = lam * loss_raw, float("nan")
+        else:
+            loss, loss_raw, dm, dg, step_mean = self.compute(self.rng, lam)
+            loss.backward()
         bad = [p for p in self.other_params if p.grad is not None]
         assert not bad, f"consistency step: {len(bad)} non-student parameters got gradients"
         gnorm = torch.nn.utils.clip_grad_norm_(self.student_params, max_norm=clipnorm)
