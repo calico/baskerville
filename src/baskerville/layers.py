@@ -4,6 +4,7 @@ import torch
 from torch import Tensor, einsum, nn
 import torch.nn.functional as F
 from typing import Optional
+import warnings
 
 from baskerville.position import (
     get_central_mask,
@@ -14,17 +15,20 @@ from baskerville.position import (
 from baskerville.deprecated.layers import *
 from baskerville.condnorm import CondBatchNorm1d
 
-RMSNormGated = mamba_chunk_scan_combined = mamba3_siso_combined = None
+RMSNormGated = rmsnorm_fn = mamba_chunk_scan_combined = mamba3_siso_combined = None
+_mamba_error = None  # why the Mamba-2 kernels did not import
 
 
 def _import_mamba():
     """Import mamba_ssm kernels on first use; the package import takes seconds."""
-    global RMSNormGated, mamba_chunk_scan_combined, mamba3_siso_combined
+    global RMSNormGated, rmsnorm_fn, mamba_chunk_scan_combined, mamba3_siso_combined
+    global _mamba_error
     try:
         from mamba_ssm.ops.triton.layernorm_gated import RMSNorm as RMSNormGated
+        from mamba_ssm.ops.triton.layernorm_gated import rmsnorm_fn
         from mamba_ssm.ops.triton.ssd_combined import mamba_chunk_scan_combined
-    except (ImportError, RuntimeError):
-        pass
+    except (ImportError, RuntimeError) as e:
+        _mamba_error = e
     # separate: mamba_ssm builds predating Mamba-3 still provide the Mamba-2 ops above
     try:
         from mamba_ssm.ops.triton.mamba3.mamba3_siso_combined import (
@@ -32,6 +36,15 @@ def _import_mamba():
         )
     except (ImportError, RuntimeError):
         pass
+
+
+def _mamba_kernel(kernel):
+    """A Mamba-2 kernel for CUDA inputs, or the error that kept it from importing."""
+    if kernel is None:
+        raise RuntimeError(
+            "CUDA inputs need mamba_ssm's Triton kernels (the cuda extra)"
+        ) from _mamba_error
+    return kernel
 
 
 class Activation(nn.Module):
@@ -437,10 +450,109 @@ class DepthwiseConv1d(nn.Conv1d):
         return y.to(dtype)
 
 
+def chunk_scan_torch(
+    x,
+    dt,
+    A,
+    B,
+    C,
+    chunk_size,
+    seq_idx=None,
+    initial_states=None,
+    dt_limit=(0.0, float("inf")),
+):
+    """mamba_chunk_scan_combined's forward in PyTorch, for Hydra on CPU.
+
+    Takes the arguments Hydra passes (no D, z, dt_bias or dt_softplus) and computes
+    in float32, or float64 for float64 inputs, autocast or not. Like the Triton
+    kernels it works in chunks: a causal decay matrix within each chunk, the state
+    carried from chunk to chunk. Decay exponents are masked before exp, so all are
+    <= 0 and long sequences cannot overflow.
+
+    Args:
+        x: (batch, seqlen, nheads, headdim)
+        dt: (batch, seqlen, nheads)
+        A: (nheads,)
+        B, C: (batch, seqlen, ngroups, dstate)
+        initial_states: (batch, nheads, headdim, dstate)
+    """
+    if seq_idx is not None:
+        raise NotImplementedError("chunk_scan_torch does not take seq_idx")
+    batch, seqlen, nheads, headdim = x.shape
+    out_dtype = x.dtype
+    dtype = torch.promote_types(x.dtype, torch.float32)
+
+    # pad to whole chunks; padded steps have dt = 0, so they change nothing
+    dt = dt.to(dtype).clamp(*dt_limit)
+    pad = -seqlen % chunk_size
+    x, dt, B, C = (
+        F.pad(t.to(dtype), (0, 0) * (t.ndim - 2) + (0, pad)) for t in (x, dt, B, C)
+    )
+    x = rearrange(x, "b (c l) h p -> c b h l p", l=chunk_size)
+    dt = rearrange(dt, "b (c l) h -> c b h l", l=chunk_size)
+    B, C = (
+        rearrange(t, "b (c l) g n -> c b g l n", l=chunk_size).repeat_interleave(
+            nheads // t.shape[2], dim=2
+        )
+        for t in (B, C)
+    )
+    dA_cs = torch.cumsum(dt * A.to(dtype)[:, None], dim=-1)  # within each chunk
+    causal = torch.ones(chunk_size, chunk_size, dtype=torch.bool, device=x.device)
+    causal = causal.tril()
+
+    if initial_states is None:
+        state = x.new_zeros(batch, nheads, headdim, B.shape[-1])
+    else:
+        state = initial_states.to(dtype)
+    y = torch.empty_like(x)
+    with torch.autocast(x.device.type, enabled=False):  # matmuls stay in dtype
+        for c in range(len(x)):
+            # within the chunk: y_l = sum_{s<=l} C_l.B_s exp(dA_cs_l - dA_cs_s) dt_s x_s
+            segsum = dA_cs[c, ..., :, None] - dA_cs[c, ..., None, :]
+            decay = torch.exp(segsum.masked_fill(~causal, -torch.inf))
+            y[c] = ((C[c] @ B[c].transpose(-1, -2)) * decay) @ (x[c] * dt[c, ..., None])
+            # from earlier chunks: the carried state, decayed to each position
+            y[c] += (C[c] @ state.transpose(-1, -2)) * torch.exp(dA_cs[c, ..., None])
+            # carry the state to the end of this chunk
+            to_end = torch.exp(dA_cs[c, ..., -1:] - dA_cs[c]) * dt[c]
+            state = torch.exp(dA_cs[c, ..., -1, None, None]) * state + (
+                x[c].transpose(-1, -2) @ (B[c] * to_end[..., None])
+            )
+    y = rearrange(y, "c b h l p -> b (c l) h p")
+    return y[:, :seqlen].to(out_dtype)
+
+
+class GatedRMSNorm(nn.Module):
+    """RMSNorm(x) * silu(z), as mamba_ssm's RMSNorm with norm_before_gate=True.
+
+    CUDA inputs run mamba_ssm's Triton kernel; others run in PyTorch, in float32
+    (float64 for float64 inputs), autocast or not. Parameters match mamba_ssm's
+    RMSNorm, so checkpoints load either way.
+    """
+
+    def __init__(self, hidden_size, eps=1e-5, device=None, dtype=None):
+        super().__init__()
+        _import_mamba()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(hidden_size, device=device, dtype=dtype))
+
+    def forward(self, x, z):
+        if x.is_cuda:
+            return _mamba_kernel(rmsnorm_fn)(x, self.weight, None, z=z, eps=self.eps)
+        dtype = torch.promote_types(x.dtype, torch.float32)
+        with torch.autocast(x.device.type, enabled=False):
+            y = x.to(dtype)
+            y = y * torch.rsqrt(y.square().mean(-1, keepdim=True) + self.eps)
+            return (y * self.weight.to(dtype) * F.silu(z.to(dtype))).to(x.dtype)
+
+
 class Hydra(nn.Module):
     """
     Copyright (c) 2024, Sukjun Hwang, Aakash Lahoti, Ratish Puduppully, Tri Dao, Albert Gu.
     Base code from https://github.com/state-spaces/mamba/blob/main/mamba_ssm/modules/mamba2_simple.py
+
+    CUDA inputs run mamba_ssm's Triton kernels. Other inputs (CPU) run chunk_scan_torch
+    and GatedRMSNorm's PyTorch path, forward only, for debugging and tests.
     """
 
     def __init__(
@@ -541,10 +653,7 @@ class Hydra(nn.Module):
         self.fc_D = nn.Linear(self.d_inner, self.nheads, bias=False, **factory_kwargs)
 
         # Extra normalization layer right before output projection
-        assert RMSNormGated is not None
-        self.norm = RMSNormGated(
-            self.d_inner, eps=1e-5, norm_before_gate=True, **factory_kwargs
-        )
+        self.norm = GatedRMSNorm(self.d_inner, eps=1e-5, **factory_kwargs)
 
         self.out_proj = nn.Linear(
             self.d_inner, self.d_model, bias=bias, **factory_kwargs
@@ -555,6 +664,20 @@ class Hydra(nn.Module):
         u: (B, L, D)
         Returns: same shape as u
         """
+        if u.is_cuda:
+            scan = _mamba_kernel(mamba_chunk_scan_combined)
+        elif torch.is_grad_enabled():
+            raise RuntimeError(
+                "Hydra's PyTorch path, for non-CUDA inputs, is forward only; call it "
+                "under torch.no_grad() or torch.inference_mode()."
+            )
+        else:
+            # Python's default warning filter shows this once per process
+            warnings.warn(
+                "Hydra input is not on CUDA, so it runs the PyTorch scan: forward "
+                "only and about 100x slower than the Triton kernels on a GPU."
+            )
+            scan = chunk_scan_torch
         batch, seqlen, dim = u.shape
 
         zxbcdt = self.in_proj(u)  # (B, L, d_in_proj)
@@ -606,15 +729,13 @@ class Hydra(nn.Module):
             BC, [self.ngroups * self.d_state, self.ngroups * self.d_state], dim=-1
         )
 
-        y = mamba_chunk_scan_combined(
+        y = scan(
             rearrange(x, "b l (h p) -> b l h p", p=self.headdim),
             dt,
             A,
             rearrange(B, "b l (g n) -> b l g n", g=self.ngroups),
             rearrange(C, "b l (g n) -> b l g n", g=self.ngroups),
             chunk_size=self.chunk_size,
-            D=None,
-            z=None,
             seq_idx=seq_idx,
             initial_states=initial_states,
             **dt_limit_kwargs,
@@ -803,6 +924,11 @@ class Hydra3(nn.Module):
         u: (B, L, D)
         Returns: same shape as u
         """
+        if not u.is_cuda:
+            raise NotImplementedError(
+                "Hydra3 runs only on CUDA: its Mamba-3 scan is a Triton kernel. "
+                "The CPU path covers Hydra (version 2)."
+            )
         batch, seqlen, _ = u.shape
         bc = self.num_bc_heads * self.d_state
 

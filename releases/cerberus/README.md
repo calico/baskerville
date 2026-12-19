@@ -27,12 +27,15 @@ data is described in [Training data](#training-data).
 
 ## Requirements
 
-The Hydra scan is a Triton kernel from `mamba-ssm`, so Cerberus needs an NVIDIA
-GPU (compute capability 7.0+) and the `cuda` extra:
+The Hydra scan is a Triton kernel from `mamba-ssm`, so training and fast
+inference need an NVIDIA GPU (compute capability 7.0+) and the `cuda` extra:
 
 ```sh
 pip install -e ".[cuda]"
 ```
+
+Without a GPU, Hydra runs in plain PyTorch on CPU, forward only and about a
+minute per 786 kb window on 8 threads of a server CPU, for debugging and tests.
 
 ## Model weights
 
