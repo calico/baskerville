@@ -168,7 +168,9 @@ class ConsistencyStep:
 
     def due(self, ei, batch_i):
         """batch_i: number of regular steps done in this epoch."""
-        return ei >= self.cfg["on_epoch"] and batch_i % self.cfg["every"] == 0
+        # lam_eff > 0: no step at lam 0 (ramp_from_zero epoch on_epoch) -- an AdamW step with zero gradients still
+        # applies momentum and weight decay
+        return ei >= self.cfg["on_epoch"] and batch_i % self.cfg["every"] == 0 and self.lam_eff(ei) > 0
 
     # ---- teacher -------------------------------------------------------------------------------------------------
     def gene_window(self, gi):
