@@ -20,7 +20,7 @@ Joint MPRA + genomic models only (MPRA head attached after the conv tower). One 
    Every non-student parameter must have grad None (AdamW then skips it: no momentum or weight-decay update).
 
 Options (defaults keep the behaviour above): loss corr | mse | corr_w (1 - mean over windows of the per-window
-Pearson r); teacher "sampled" (uniform sampling + corr/corr_w only: the MPRA head scores only reference + sampled SNVs,
+Pearson r; corr_w_weight student_sd: windows weighted by the detached student spread ||dg_w - mean||); teacher "sampled" (uniform sampling + corr/corr_w only: the MPRA head scores only reference + sampled SNVs,
 no full ISM, no scale_dm); mask False (masked positions may be drawn); ramp_from_zero (lam_eff = lam * min(1,
 (epoch - on_epoch) / ramp_epochs)).
 
@@ -58,6 +58,7 @@ DEFAULTS = {
     "uniform": False,
     "loss": "sign",  # sign (weighted softplus sign loss) | corr (1 - within-window-centred Pearson r) | mse
     #                  | corr_w (1 - mean over windows of the per-window Pearson r)
+    "corr_w_weight": "none",  # corr_w: none (plain mean of r_w) | student_sd (weights ||dg_w - mean||, detached)
     "teacher": "full",  # full (exact ISM of the whole window) | sampled (score only reference + sampled SNVs; uniform)
     "mask": True,  # never draw masked (eQTL-benchmark) positions
     "ramp_from_zero": False,  # True: lam_eff = lam * min(1, (epoch - on_epoch) / ramp_epochs) (0 at on_epoch)
@@ -107,6 +108,7 @@ class ConsistencyStep:
         self.cfg.update(cfg)
         assert self.cfg["loss"] in ("sign", "corr", "mse", "corr_w"), f"consistency: unknown loss {self.cfg['loss']!r}"
         assert self.cfg["loss"] != "sign" or self.cfg["dg_scale"], "consistency: sign loss needs dg_scale"
+        assert self.cfg["corr_w_weight"] in ("none", "student_sd"), "consistency: corr_w_weight none | student_sd"
         assert self.cfg["teacher"] in ("full", "sampled"), f"consistency: unknown teacher {self.cfg['teacher']!r}"
         assert self.cfg["teacher"] == "full" or (self.cfg["uniform"] and self.cfg["loss"] in ("corr", "corr_w")), (
             "consistency: teacher 'sampled' needs uniform sampling and a scale-free loss (corr / corr_w)"
@@ -373,12 +375,19 @@ class ConsistencyStep:
             b = torch.cat([x - x.mean() for x in dg.split(sizes)])
             return 1.0 - (a * b).sum() / (a.norm() * b.norm() + 1e-12)
         if c["loss"] == "corr_w":
-            # 1 - mean over windows of the per-window Pearson r (each window's scale and offset are free)
-            rs = []
+            # 1 - mean over windows of the per-window Pearson r (each window's scale and offset are free).
+            # student_sd: window weights s_w = ||dg_w - mean|| (detached), sum_w s_w (1 - r_w) / sum_w s_w; this cancels
+            # the 1/||dg_w - mean|| factor of the r gradient, so every window gets the same push size.
+            rs, ws = [], []
             for x, y in zip(dm_t.split(sizes), dg.split(sizes)):
                 x, y = x - x.mean(), y - y.mean()
                 rs.append((x * y).sum() / (x.norm() * y.norm() + 1e-12))
-            return 1.0 - torch.stack(rs).mean()
+                ws.append(y.norm().detach())
+            rs = torch.stack(rs)
+            if c["corr_w_weight"] == "student_sd":
+                w = torch.stack(ws)
+                return ((w * (1.0 - rs)).sum() / (w.sum() + 1e-12))
+            return 1.0 - rs.mean()
         raise ValueError(f"unknown consistency loss {c['loss']!r}")
 
     def step(self, ei, batch_i, optimizer, clipnorm):
