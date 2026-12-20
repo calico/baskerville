@@ -552,7 +552,7 @@ class Hydra(nn.Module):
     Base code from https://github.com/state-spaces/mamba/blob/main/mamba_ssm/modules/mamba2_simple.py
 
     CUDA inputs run mamba_ssm's Triton kernels. Other inputs (CPU) run chunk_scan_torch
-    and GatedRMSNorm's PyTorch path, about 100x slower, for debugging and tests.
+    and GatedRMSNorm's PyTorch path, slower, for debugging and tests.
     """
 
     def __init__(
@@ -669,7 +669,7 @@ class Hydra(nn.Module):
         else:
             # Python's default warning filter shows this once per process
             warnings.warn(
-                "Hydra input is not on CUDA, so it runs the PyTorch scan, about 100x "
+                "Hydra input is not on CUDA, so it runs the PyTorch scan, which is "
                 "slower than the Triton kernels on a GPU."
             )
             scan = chunk_scan_torch
