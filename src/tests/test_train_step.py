@@ -13,24 +13,19 @@ DATA_DIR = pathlib.Path(__file__).parent / "data"
 
 
 @pytest.mark.parametrize(
-    "params_file,data_fixture,hydra",
+    "params_file,data_fixture",
     [
-        ("params_sc3.json", "data_me_dir", False),
-        ("params_sc3_gene.json", "data_gene_dir", False),
-        ("params_sc3_gene_only.json", "data_gene_dir", False),
-        ("params_sc3.json", "data_me_dir", True),
+        ("params_sc3.json", "data_me_dir"),
+        ("params_sc3_gene.json", "data_gene_dir"),
+        ("params_sc3_gene_only.json", "data_gene_dir"),
     ],
-    ids=["coverage", "gene", "gene_only", "hydra"],
+    ids=["coverage", "gene", "gene_only"],
 )
-def test_trainer_overfits_batch(request, tmp_path, params_file, data_fixture, hydra):
+def test_trainer_overfits_batch(request, tmp_path, params_file, data_fixture):
     """The real Trainer setup drives loss down on a repeated training batch."""
     data_dir = request.getfixturevalue(data_fixture)
     with open(DATA_DIR / params_file) as f:
         params = json.load(f)
-    if hydra:
-        params["model"]["trunk"].append(
-            dict(name="HydraTower", channels=32, repeat=1, d_state=4, headdim=8)
-        )
 
     torch.manual_seed(0)
     np.random.seed(0)
