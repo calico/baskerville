@@ -552,7 +552,7 @@ class Hydra(nn.Module):
     Base code from https://github.com/state-spaces/mamba/blob/main/mamba_ssm/modules/mamba2_simple.py
 
     CUDA inputs run mamba_ssm's Triton kernels. Other inputs (CPU) run chunk_scan_torch
-    and GatedRMSNorm's PyTorch path, forward only, for debugging and tests.
+    and GatedRMSNorm's PyTorch path, about 100x slower, for debugging and tests.
     """
 
     def __init__(
@@ -666,16 +666,11 @@ class Hydra(nn.Module):
         """
         if u.is_cuda:
             scan = _mamba_kernel(mamba_chunk_scan_combined)
-        elif torch.is_grad_enabled():
-            raise RuntimeError(
-                "Hydra's PyTorch path, for non-CUDA inputs, is forward only; call it "
-                "under torch.no_grad() or torch.inference_mode()."
-            )
         else:
             # Python's default warning filter shows this once per process
             warnings.warn(
-                "Hydra input is not on CUDA, so it runs the PyTorch scan: forward "
-                "only and about 100x slower than the Triton kernels on a GPU."
+                "Hydra input is not on CUDA, so it runs the PyTorch scan, about 100x "
+                "slower than the Triton kernels on a GPU."
             )
             scan = chunk_scan_torch
         batch, seqlen, dim = u.shape

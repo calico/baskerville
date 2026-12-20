@@ -34,8 +34,8 @@ inference need an NVIDIA GPU (compute capability 7.0+) and the `cuda` extra:
 pip install -e ".[cuda]"
 ```
 
-Without a GPU, Hydra runs in plain PyTorch on CPU, forward only and about a
-minute per 786 kb window on 8 threads of a server CPU, for debugging and tests.
+Without a GPU, Hydra runs in plain PyTorch on CPU, about a minute per 786 kb
+window forward on 8 threads of a server CPU, for debugging and tests.
 
 ## Model weights
 

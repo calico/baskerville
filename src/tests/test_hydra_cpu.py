@@ -192,10 +192,28 @@ def test_hydra_cpu_forward(learnable_init_states):
     assert max_rel_err(y, ref) < 1e-5
 
 
-def test_hydra_cpu_is_forward_only():
-    layer = hydra_layer()
-    with pytest.raises(RuntimeError, match="forward only"):
-        layer(torch.randn(1, 20, 32))
+def test_scan_gradients():
+    x, dt, A, B, C, h0 = random_scan_inputs(1, 20, 2, 3, 1, 4)
+    inputs = [t.requires_grad_() for t in (x, dt, A, B, C, h0)]
+
+    def scan(x, dt, A, B, C, h0):
+        return layers.chunk_scan_torch(x, dt, A, B, C, 8, initial_states=h0)
+
+    assert torch.autograd.gradcheck(scan, inputs)
+
+
+def test_gated_norm_gradients():
+    x, z = torch.randn(2, 2, 3, 16, dtype=torch.float64).requires_grad_()
+    norm = layers.GatedRMSNorm(16).double()
+    assert torch.autograd.gradcheck(norm, (x, z))
+
+
+def test_hydra_cpu_backward():
+    layer = hydra_layer(learnable_init_states=True).train()
+    with pytest.warns(UserWarning, match="not on CUDA"):
+        layer(torch.randn(2, 50, 32)).square().mean().backward()
+    for name, p in layer.named_parameters():
+        assert p.grad is not None and p.grad.isfinite().all(), name
 
 
 def test_hydra3_cpu_raises():
@@ -211,8 +229,7 @@ DATA_DIR = pathlib.Path(__file__).parent / "data"
 
 
 def test_predbed_hydra_cpu(tmp_path, monkeypatch):
-    """hound_predbed predicts with gradients off, so a Hydra model runs on CPU; a
-    direct call with gradients on still raises."""
+    """hound_predbed runs a Hydra model on CPU."""
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
     params = json.loads((DATA_DIR / "params_sc3.json").read_text())
@@ -239,9 +256,6 @@ def test_predbed_hydra_cpu(tmp_path, monkeypatch):
         preds = h5["preds"][:]
     assert preds.shape == (2, 2, model.output_length())
     assert np.isfinite(preds).all()
-
-    with pytest.raises(RuntimeError, match="forward only"):
-        model(torch.zeros(1, 4, params["model"]["seq_length"]))
 
 
 def cuda_kernels_available():

@@ -24,8 +24,8 @@ pip install .
 ```
 
 Cerberus needs an NVIDIA GPU and the `cuda` extra (`mamba-ssm`) for training
-and fast inference; on CPU its Hydra layers run forward only in plain PyTorch,
-for debugging and tests.
+and fast inference; on CPU its Hydra layers run in slow plain PyTorch, for
+debugging and tests.
 For a development setup, install in editable mode with the `dev` extras:
 
 ```bash
@@ -162,8 +162,8 @@ verification instructions.
 | [Borzoi](releases/borzoi/)             |          4 | separate human, mouse models | 524 kb |  32 bp |          7,611 / 2,608 |
 | [Borzoi Prime](releases/borzoi_prime/) |          4 | separate human, mouse models | 524 kb |  16 bp |          5,431 / 1,774 |
 
-Cerberus needs a GPU for training and fast inference, and runs forward only on
-CPU; Borzoi and Borzoi Prime also run on CPU.
+Cerberus needs a GPU for training and fast inference, and runs slowly on CPU;
+Borzoi and Borzoi Prime also run on CPU.
 
 ## Citation
 
