@@ -2,9 +2,9 @@ import torch
 
 
 def check_mixed_precision():
-    """Check if the current GPU supports native mixed precision training."""
+    """True if the current GPU supports native mixed precision; False without CUDA."""
     if not torch.cuda.is_available():
-        return False, "CUDA is not available"
+        return False
 
     device = torch.cuda.current_device()
     capabilities = torch.cuda.get_device_capability(device)

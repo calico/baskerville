@@ -23,11 +23,13 @@ cd baskerville
 pip install .
 ```
 
-Cerberus needs an NVIDIA GPU and the `cuda` extra (`mamba-ssm`). For a
-development setup, install in editable mode with the `dev` extras:
+Cerberus needs an NVIDIA GPU and the `cuda` extra (`mamba-ssm`) for training
+and fast inference; on CPU its Hydra layers run in slow plain PyTorch, for
+debugging and tests.
+For a development setup, install in editable mode with the `dev` extras:
 
 ```bash
-pip install -e ".[dev,cuda]"   # drop ,cuda on CPU-only hosts (Borzoi only)
+pip install -e ".[dev,cuda]"   # drop ,cuda on CPU-only hosts
 ```
 
 The `*_folds.py` scripts run jobs locally by default, or on GCP Batch with
@@ -160,7 +162,8 @@ verification instructions.
 | [Borzoi](releases/borzoi/)             |          4 | separate human, mouse models | 524 kb |  32 bp |          7,611 / 2,608 |
 | [Borzoi Prime](releases/borzoi_prime/) |          4 | separate human, mouse models | 524 kb |  16 bp |          5,431 / 1,774 |
 
-Cerberus requires a GPU; Borzoi and Borzoi Prime also run on CPU.
+Cerberus needs a GPU for training and fast inference, and runs slowly on CPU;
+Borzoi and Borzoi Prime also run on CPU.
 
 ## Citation
 

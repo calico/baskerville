@@ -646,9 +646,9 @@ class SeqDatasetTeacher(Dataset):
             else:
                 selected_teachers = self.teachers
 
-            # Move batch to device
+            # Move batch to device, in float32: teachers may run without autocast
             device = selected_teachers[0].device
-            seq_device = seq_batch.to(device)
+            seq_device = seq_batch.to(device).float()
 
             if self.head is None:
                 # Use dataset-specific head (all sequences have same dataset index)

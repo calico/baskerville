@@ -14,8 +14,8 @@
 # =========================================================================
 """Forward-pass regression / download-integrity verification for published models.
 
-One mechanism, two layers (forward on CPU; on CUDA for Hydra models, whose scan
-is a Triton kernel):
+One mechanism, two layers (forward on CPU; on CUDA for Hydra models, so their
+Triton scan kernels are what is checked):
 
 * Layer A (synthetic weights): every parameter is filled deterministically from a
   fixed seed, so no trained checkpoint is needed. This runs in CI and guards
