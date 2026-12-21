@@ -1,0 +1,451 @@
+	identifier	source	clip	scale	sum_stat	strand_pair	description
+0	CRX1022865+	ena	768	0.3	sum_sqrt	1	RNA:RheNeuron_RNAseq _replicate 2, sequencing 1
+1	CRX1022865-	ena	768	0.3	sum_sqrt	0	RNA:RheNeuron_RNAseq _replicate 2, sequencing 1
+2	CRX1022866+	ena	768	0.3	sum_sqrt	3	RNA:RheNeuron_RNAseq _replicate 3, sequencing 1
+3	CRX1022866-	ena	768	0.3	sum_sqrt	2	RNA:RheNeuron_RNAseq _replicate 3, sequencing 1
+4	SRX6811972+	ena	768	0.3	sum_sqrt	5	RNA:R02027-RNAseq_R1
+5	SRX6811972-	ena	768	0.3	sum_sqrt	4	RNA:R02027-RNAseq_R1
+6	SRX6811973+	ena	768	0.3	sum_sqrt	7	RNA:R05040-RNAseq_R1
+7	SRX6811973-	ena	768	0.3	sum_sqrt	6	RNA:R05040-RNAseq_R1
+8	SRX6826626+	ena	768	0.3	sum_sqrt	9	RNA:R02027-RNAseq_R3
+9	SRX6826626-	ena	768	0.3	sum_sqrt	8	RNA:R02027-RNAseq_R3
+10	SRX6829540+	ena	768	0.3	sum_sqrt	11	RNA:R02027-RNAseq_R2
+11	SRX6829540-	ena	768	0.3	sum_sqrt	10	RNA:R02027-RNAseq_R2
+12	SRX6829541+	ena	768	0.3	sum_sqrt	13	RNA:R05040-RNAseq_R2
+13	SRX6829541-	ena	768	0.3	sum_sqrt	12	RNA:R05040-RNAseq_R2
+14	ERX2613081-	ena	768	0.3	sum_sqrt	15	RNA:Macaque.Brain.23dpb.Male
+15	ERX2613081+	ena	768	0.3	sum_sqrt	14	RNA:Macaque.Brain.23dpb.Male
+16	ERX2613082-	ena	768	0.3	sum_sqrt	17	RNA:Macaque.Brain.22dpb.Male
+17	ERX2613082+	ena	768	0.3	sum_sqrt	16	RNA:Macaque.Brain.22dpb.Male
+18	ERX2613083-	ena	768	0.3	sum_sqrt	19	RNA:Macaque.Brain.1dpb.Male
+19	ERX2613083+	ena	768	0.3	sum_sqrt	18	RNA:Macaque.Brain.1dpb.Male
+20	ERX2613084-	ena	768	0.3	sum_sqrt	21	RNA:Macaque.Brain.1dpb.Male
+21	ERX2613084+	ena	768	0.3	sum_sqrt	20	RNA:Macaque.Brain.1dpb.Male
+22	ERX2613085-	ena	768	0.3	sum_sqrt	23	RNA:Macaque.Brain.2dpb.Female
+23	ERX2613085+	ena	768	0.3	sum_sqrt	22	RNA:Macaque.Brain.2dpb.Female
+24	ERX2613086-	ena	768	0.3	sum_sqrt	25	RNA:Macaque.Brain.7dpb.Male
+25	ERX2613086+	ena	768	0.3	sum_sqrt	24	RNA:Macaque.Brain.7dpb.Male
+26	ERX2613087-	ena	768	0.3	sum_sqrt	27	RNA:Macaque.Heart.1dpb.Male
+27	ERX2613087+	ena	768	0.3	sum_sqrt	26	RNA:Macaque.Heart.1dpb.Male
+28	ERX2613089-	ena	768	0.3	sum_sqrt	29	RNA:Macaque.Heart.1dpb.Male
+29	ERX2613089+	ena	768	0.3	sum_sqrt	28	RNA:Macaque.Heart.1dpb.Male
+30	ERX2613088-	ena	768	0.3	sum_sqrt	31	RNA:Macaque.Heart.23dpb.Male
+31	ERX2613088+	ena	768	0.3	sum_sqrt	30	RNA:Macaque.Heart.23dpb.Male
+32	ERX2613090-	ena	768	0.3	sum_sqrt	33	RNA:Macaque.Heart.7dpb.Male
+33	ERX2613090+	ena	768	0.3	sum_sqrt	32	RNA:Macaque.Heart.7dpb.Male
+34	ERX2613091-	ena	768	0.3	sum_sqrt	35	RNA:Macaque.Heart.20dpb.Male
+35	ERX2613091+	ena	768	0.3	sum_sqrt	34	RNA:Macaque.Heart.20dpb.Male
+36	ERX2613092-	ena	768	0.3	sum_sqrt	37	RNA:Macaque.Cerebellum.1dpb.Male
+37	ERX2613092+	ena	768	0.3	sum_sqrt	36	RNA:Macaque.Cerebellum.1dpb.Male
+38	ERX2613094-	ena	768	0.3	sum_sqrt	39	RNA:Macaque.Cerebellum.1dpb.Male
+39	ERX2613094+	ena	768	0.3	sum_sqrt	38	RNA:Macaque.Cerebellum.1dpb.Male
+40	ERX2613093-	ena	768	0.3	sum_sqrt	41	RNA:Macaque.Cerebellum.22dpb.Male
+41	ERX2613093+	ena	768	0.3	sum_sqrt	40	RNA:Macaque.Cerebellum.22dpb.Male
+42	ERX2613095-	ena	768	0.3	sum_sqrt	43	RNA:Macaque.Cerebellum.23dpb.Male
+43	ERX2613095+	ena	768	0.3	sum_sqrt	42	RNA:Macaque.Cerebellum.23dpb.Male
+44	ERX2613096-	ena	768	0.3	sum_sqrt	45	RNA:Macaque.Kidney.1dpb.Male
+45	ERX2613096+	ena	768	0.3	sum_sqrt	44	RNA:Macaque.Kidney.1dpb.Male
+46	ERX2613097-	ena	768	0.3	sum_sqrt	47	RNA:Macaque.Kidney.1dpb.Male
+47	ERX2613097+	ena	768	0.3	sum_sqrt	46	RNA:Macaque.Kidney.1dpb.Male
+48	ERX2613098-	ena	768	0.3	sum_sqrt	49	RNA:Macaque.Kidney.22dpb.Male
+49	ERX2613098+	ena	768	0.3	sum_sqrt	48	RNA:Macaque.Kidney.22dpb.Male
+50	ERX2613099-	ena	768	0.3	sum_sqrt	51	RNA:Macaque.Kidney.2dpb.Female
+51	ERX2613099+	ena	768	0.3	sum_sqrt	50	RNA:Macaque.Kidney.2dpb.Female
+52	ERX2613100-	ena	768	0.3	sum_sqrt	53	RNA:Macaque.Kidney.20dpb.Male
+53	ERX2613100+	ena	768	0.3	sum_sqrt	52	RNA:Macaque.Kidney.20dpb.Male
+54	ERX2613101-	ena	768	0.3	sum_sqrt	55	RNA:Macaque.Liver.22dpb.Male
+55	ERX2613101+	ena	768	0.3	sum_sqrt	54	RNA:Macaque.Liver.22dpb.Male
+56	ERX2613102-	ena	768	0.3	sum_sqrt	57	RNA:Macaque.Liver.1dpb.Male
+57	ERX2613102+	ena	768	0.3	sum_sqrt	56	RNA:Macaque.Liver.1dpb.Male
+58	ERX2613103-	ena	768	0.3	sum_sqrt	59	RNA:Macaque.Liver.1dpb.Male
+59	ERX2613103+	ena	768	0.3	sum_sqrt	58	RNA:Macaque.Liver.1dpb.Male
+60	ERX2613104-	ena	768	0.3	sum_sqrt	61	RNA:Macaque.Liver.23dpb.Male
+61	ERX2613104+	ena	768	0.3	sum_sqrt	60	RNA:Macaque.Liver.23dpb.Male
+62	ERX2613105-	ena	768	0.3	sum_sqrt	63	RNA:Macaque.Liver.2dpb.Female
+63	ERX2613105+	ena	768	0.3	sum_sqrt	62	RNA:Macaque.Liver.2dpb.Female
+64	ERX2613106-	ena	768	0.3	sum_sqrt	65	RNA:Macaque.Liver.7dpb.Male
+65	ERX2613106+	ena	768	0.3	sum_sqrt	64	RNA:Macaque.Liver.7dpb.Male
+66	ERX2613107-	ena	768	0.3	sum_sqrt	67	RNA:Macaque.Testis.22dpb.Male
+67	ERX2613107+	ena	768	0.3	sum_sqrt	66	RNA:Macaque.Testis.22dpb.Male
+68	ERX2613108-	ena	768	0.3	sum_sqrt	69	RNA:Macaque.Testis.1dpb.Male
+69	ERX2613108+	ena	768	0.3	sum_sqrt	68	RNA:Macaque.Testis.1dpb.Male
+70	ERX2613110-	ena	768	0.3	sum_sqrt	71	RNA:Macaque.Testis.1dpb.Male
+71	ERX2613110+	ena	768	0.3	sum_sqrt	70	RNA:Macaque.Testis.1dpb.Male
+72	ERX2613109-	ena	768	0.3	sum_sqrt	73	RNA:Macaque.Testis.23dpb.Male
+73	ERX2613109+	ena	768	0.3	sum_sqrt	72	RNA:Macaque.Testis.23dpb.Male
+74	ERX2613111-	ena	768	0.3	sum_sqrt	75	RNA:Macaque.Testis.7dpb.Male
+75	ERX2613111+	ena	768	0.3	sum_sqrt	74	RNA:Macaque.Testis.7dpb.Male
+76	ERX2613112-	ena	768	0.3	sum_sqrt	77	RNA:Macaque.Brain.1ypb.Male
+77	ERX2613112+	ena	768	0.3	sum_sqrt	76	RNA:Macaque.Brain.1ypb.Male
+78	ERX2613113-	ena	768	0.3	sum_sqrt	79	RNA:Macaque.Brain.1ypb.Male
+79	ERX2613113+	ena	768	0.3	sum_sqrt	78	RNA:Macaque.Brain.1ypb.Male
+80	ERX2613114-	ena	768	0.3	sum_sqrt	81	RNA:Macaque.Brain.1ypb.Male
+81	ERX2613114+	ena	768	0.3	sum_sqrt	80	RNA:Macaque.Brain.1ypb.Male
+82	ERX2613115-	ena	768	0.3	sum_sqrt	83	RNA:Macaque.Heart.1ypb.Male
+83	ERX2613115+	ena	768	0.3	sum_sqrt	82	RNA:Macaque.Heart.1ypb.Male
+84	ERX2613116-	ena	768	0.3	sum_sqrt	85	RNA:Macaque.Heart.1ypb.Male
+85	ERX2613116+	ena	768	0.3	sum_sqrt	84	RNA:Macaque.Heart.1ypb.Male
+86	ERX2613117-	ena	768	0.3	sum_sqrt	87	RNA:Macaque.Heart.1ypb.Male
+87	ERX2613117+	ena	768	0.3	sum_sqrt	86	RNA:Macaque.Heart.1ypb.Male
+88	ERX2613118-	ena	768	0.3	sum_sqrt	89	RNA:Macaque.Cerebellum.1ypb.Male
+89	ERX2613118+	ena	768	0.3	sum_sqrt	88	RNA:Macaque.Cerebellum.1ypb.Male
+90	ERX2613119-	ena	768	0.3	sum_sqrt	91	RNA:Macaque.Kidney.1ypb.Male
+91	ERX2613119+	ena	768	0.3	sum_sqrt	90	RNA:Macaque.Kidney.1ypb.Male
+92	ERX2613120-	ena	768	0.3	sum_sqrt	93	RNA:Macaque.Kidney.1ypb.Male
+93	ERX2613120+	ena	768	0.3	sum_sqrt	92	RNA:Macaque.Kidney.1ypb.Male
+94	ERX2613121-	ena	768	0.3	sum_sqrt	95	RNA:Macaque.Kidney.1ypb.Male
+95	ERX2613121+	ena	768	0.3	sum_sqrt	94	RNA:Macaque.Kidney.1ypb.Male
+96	ERX2613122-	ena	768	0.3	sum_sqrt	97	RNA:Macaque.Kidney.1ypb.Male
+97	ERX2613122+	ena	768	0.3	sum_sqrt	96	RNA:Macaque.Kidney.1ypb.Male
+98	ERX2613123-	ena	768	0.3	sum_sqrt	99	RNA:Macaque.Liver.1ypb.Male
+99	ERX2613123+	ena	768	0.3	sum_sqrt	98	RNA:Macaque.Liver.1ypb.Male
+100	ERX2613124-	ena	768	0.3	sum_sqrt	101	RNA:Macaque.Liver.1ypb.Male
+101	ERX2613124+	ena	768	0.3	sum_sqrt	100	RNA:Macaque.Liver.1ypb.Male
+102	ERX2613125-	ena	768	0.3	sum_sqrt	103	RNA:Macaque.Liver.1ypb.Male
+103	ERX2613125+	ena	768	0.3	sum_sqrt	102	RNA:Macaque.Liver.1ypb.Male
+104	ERX2613126-	ena	768	0.3	sum_sqrt	105	RNA:Macaque.Liver.1ypb.Male
+105	ERX2613126+	ena	768	0.3	sum_sqrt	104	RNA:Macaque.Liver.1ypb.Male
+106	ERX2613127-	ena	768	0.3	sum_sqrt	107	RNA:Macaque.Testis.1ypb.Male
+107	ERX2613127+	ena	768	0.3	sum_sqrt	106	RNA:Macaque.Testis.1ypb.Male
+108	ERX2613128-	ena	768	0.3	sum_sqrt	109	RNA:Macaque.Testis.1ypb.Male
+109	ERX2613128+	ena	768	0.3	sum_sqrt	108	RNA:Macaque.Testis.1ypb.Male
+110	ERX2613129-	ena	768	0.3	sum_sqrt	111	RNA:Macaque.Testis.1ypb.Male
+111	ERX2613129+	ena	768	0.3	sum_sqrt	110	RNA:Macaque.Testis.1ypb.Male
+112	ERX2613130-	ena	768	0.3	sum_sqrt	113	RNA:Macaque.Brain.2ypb.Male
+113	ERX2613130+	ena	768	0.3	sum_sqrt	112	RNA:Macaque.Brain.2ypb.Male
+114	ERX2613131-	ena	768	0.3	sum_sqrt	115	RNA:Macaque.Brain.3ypb.Male
+115	ERX2613131+	ena	768	0.3	sum_sqrt	114	RNA:Macaque.Brain.3ypb.Male
+116	ERX2613132-	ena	768	0.3	sum_sqrt	117	RNA:Macaque.Brain.3ypb.Male
+117	ERX2613132+	ena	768	0.3	sum_sqrt	116	RNA:Macaque.Brain.3ypb.Male
+118	ERX2613133-	ena	768	0.3	sum_sqrt	119	RNA:Macaque.Heart.3ypb.Male
+119	ERX2613133+	ena	768	0.3	sum_sqrt	118	RNA:Macaque.Heart.3ypb.Male
+120	ERX2613134-	ena	768	0.3	sum_sqrt	121	RNA:Macaque.Heart.3ypb.Male
+121	ERX2613134+	ena	768	0.3	sum_sqrt	120	RNA:Macaque.Heart.3ypb.Male
+122	ERX2613135-	ena	768	0.3	sum_sqrt	123	RNA:Macaque.Heart.3ypb.Male
+123	ERX2613135+	ena	768	0.3	sum_sqrt	122	RNA:Macaque.Heart.3ypb.Male
+124	ERX2613136-	ena	768	0.3	sum_sqrt	125	RNA:Macaque.Heart.3ypb.Male
+125	ERX2613136+	ena	768	0.3	sum_sqrt	124	RNA:Macaque.Heart.3ypb.Male
+126	ERX2613137-	ena	768	0.3	sum_sqrt	127	RNA:Macaque.Cerebellum.3ypb.Male
+127	ERX2613137+	ena	768	0.3	sum_sqrt	126	RNA:Macaque.Cerebellum.3ypb.Male
+128	ERX2613138-	ena	768	0.3	sum_sqrt	129	RNA:Macaque.Cerebellum.3ypb.Male
+129	ERX2613138+	ena	768	0.3	sum_sqrt	128	RNA:Macaque.Cerebellum.3ypb.Male
+130	ERX2613139-	ena	768	0.3	sum_sqrt	131	RNA:Macaque.Kidney.3ypb.Male
+131	ERX2613139+	ena	768	0.3	sum_sqrt	130	RNA:Macaque.Kidney.3ypb.Male
+132	ERX2613140-	ena	768	0.3	sum_sqrt	133	RNA:Macaque.Kidney.3ypb.Male
+133	ERX2613140+	ena	768	0.3	sum_sqrt	132	RNA:Macaque.Kidney.3ypb.Male
+134	ERX2613141-	ena	768	0.3	sum_sqrt	135	RNA:Macaque.Kidney.3ypb.Male
+135	ERX2613141+	ena	768	0.3	sum_sqrt	134	RNA:Macaque.Kidney.3ypb.Male
+136	ERX2613142-	ena	768	0.3	sum_sqrt	137	RNA:Macaque.Kidney.3ypb.Male
+137	ERX2613142+	ena	768	0.3	sum_sqrt	136	RNA:Macaque.Kidney.3ypb.Male
+138	ERX2613143-	ena	768	0.3	sum_sqrt	139	RNA:Macaque.Liver.3ypb.Male
+139	ERX2613143+	ena	768	0.3	sum_sqrt	138	RNA:Macaque.Liver.3ypb.Male
+140	ERX2613144-	ena	768	0.3	sum_sqrt	141	RNA:Macaque.Liver.3ypb.Male
+141	ERX2613144+	ena	768	0.3	sum_sqrt	140	RNA:Macaque.Liver.3ypb.Male
+142	ERX2613145-	ena	768	0.3	sum_sqrt	143	RNA:Macaque.Liver.3ypb.Male
+143	ERX2613145+	ena	768	0.3	sum_sqrt	142	RNA:Macaque.Liver.3ypb.Male
+144	ERX2613146-	ena	768	0.3	sum_sqrt	145	RNA:Macaque.Testis.3ypb.Male
+145	ERX2613146+	ena	768	0.3	sum_sqrt	144	RNA:Macaque.Testis.3ypb.Male
+146	ERX2613147-	ena	768	0.3	sum_sqrt	147	RNA:Macaque.Testis.3ypb.Male
+147	ERX2613147+	ena	768	0.3	sum_sqrt	146	RNA:Macaque.Testis.3ypb.Male
+148	ERX2613148-	ena	768	0.3	sum_sqrt	149	RNA:Macaque.Testis.3ypb.Male
+149	ERX2613148+	ena	768	0.3	sum_sqrt	148	RNA:Macaque.Testis.3ypb.Male
+150	ERX2613149-	ena	768	0.3	sum_sqrt	151	RNA:Macaque.Testis.3ypb.Male
+151	ERX2613149+	ena	768	0.3	sum_sqrt	150	RNA:Macaque.Testis.3ypb.Male
+152	ERX2613150-	ena	768	0.3	sum_sqrt	153	RNA:Macaque.Brain.151dpb.Male
+153	ERX2613150+	ena	768	0.3	sum_sqrt	152	RNA:Macaque.Brain.151dpb.Male
+154	ERX2613151-	ena	768	0.3	sum_sqrt	155	RNA:Macaque.Brain.153dpb.Male
+155	ERX2613151+	ena	768	0.3	sum_sqrt	154	RNA:Macaque.Brain.153dpb.Male
+156	ERX2613152-	ena	768	0.3	sum_sqrt	157	RNA:Macaque.Heart.153dpb.Male
+157	ERX2613152+	ena	768	0.3	sum_sqrt	156	RNA:Macaque.Heart.153dpb.Male
+158	ERX2613153-	ena	768	0.3	sum_sqrt	159	RNA:Macaque.Heart.6mpb.Male
+159	ERX2613153+	ena	768	0.3	sum_sqrt	158	RNA:Macaque.Heart.6mpb.Male
+160	ERX2613154-	ena	768	0.3	sum_sqrt	161	RNA:Macaque.Heart.6mpb.Male
+161	ERX2613154+	ena	768	0.3	sum_sqrt	160	RNA:Macaque.Heart.6mpb.Male
+162	ERX2613155-	ena	768	0.3	sum_sqrt	163	RNA:Macaque.Heart.6mpb.Male
+163	ERX2613155+	ena	768	0.3	sum_sqrt	162	RNA:Macaque.Heart.6mpb.Male
+164	ERX2613156-	ena	768	0.3	sum_sqrt	165	RNA:Macaque.Cerebellum.153dpb.Male
+165	ERX2613156+	ena	768	0.3	sum_sqrt	164	RNA:Macaque.Cerebellum.153dpb.Male
+166	ERX2613157-	ena	768	0.3	sum_sqrt	167	RNA:Macaque.Cerebellum.151dpb.Male
+167	ERX2613157+	ena	768	0.3	sum_sqrt	166	RNA:Macaque.Cerebellum.151dpb.Male
+168	ERX2613158-	ena	768	0.3	sum_sqrt	169	RNA:Macaque.Kidney.153dpb.Male
+169	ERX2613158+	ena	768	0.3	sum_sqrt	168	RNA:Macaque.Kidney.153dpb.Male
+170	ERX2613159-	ena	768	0.3	sum_sqrt	171	RNA:Macaque.Kidney.151dpb.Male
+171	ERX2613159+	ena	768	0.3	sum_sqrt	170	RNA:Macaque.Kidney.151dpb.Male
+172	ERX2613160-	ena	768	0.3	sum_sqrt	173	RNA:Macaque.Kidney.6mpb.Male
+173	ERX2613160+	ena	768	0.3	sum_sqrt	172	RNA:Macaque.Kidney.6mpb.Male
+174	ERX2613161-	ena	768	0.3	sum_sqrt	175	RNA:Macaque.Liver.153dpb.Male
+175	ERX2613161+	ena	768	0.3	sum_sqrt	174	RNA:Macaque.Liver.153dpb.Male
+176	ERX2613162-	ena	768	0.3	sum_sqrt	177	RNA:Macaque.Liver.6mpb.Male
+177	ERX2613162+	ena	768	0.3	sum_sqrt	176	RNA:Macaque.Liver.6mpb.Male
+178	ERX2613163-	ena	768	0.3	sum_sqrt	179	RNA:Macaque.Liver.6mpb.Male
+179	ERX2613163+	ena	768	0.3	sum_sqrt	178	RNA:Macaque.Liver.6mpb.Male
+180	ERX2613164-	ena	768	0.3	sum_sqrt	181	RNA:Macaque.Testis.151dpb.Male
+181	ERX2613164+	ena	768	0.3	sum_sqrt	180	RNA:Macaque.Testis.151dpb.Male
+182	ERX2613165-	ena	768	0.3	sum_sqrt	183	RNA:Macaque.Testis.153dpb.Male
+183	ERX2613165+	ena	768	0.3	sum_sqrt	182	RNA:Macaque.Testis.153dpb.Male
+184	ERX2613166-	ena	768	0.3	sum_sqrt	185	RNA:Macaque.Testis.6mpb.Male
+185	ERX2613166+	ena	768	0.3	sum_sqrt	184	RNA:Macaque.Testis.6mpb.Male
+186	ERX2613167-	ena	768	0.3	sum_sqrt	187	RNA:Macaque.Testis.6mpb.Male
+187	ERX2613167+	ena	768	0.3	sum_sqrt	186	RNA:Macaque.Testis.6mpb.Male
+188	ERX2613168-	ena	768	0.3	sum_sqrt	189	RNA:Macaque.Brain.8ypb.Female
+189	ERX2613168+	ena	768	0.3	sum_sqrt	188	RNA:Macaque.Brain.8ypb.Female
+190	ERX2613169-	ena	768	0.3	sum_sqrt	191	RNA:Macaque.Heart.8ypb.Female
+191	ERX2613169+	ena	768	0.3	sum_sqrt	190	RNA:Macaque.Heart.8ypb.Female
+192	ERX2613170-	ena	768	0.3	sum_sqrt	193	RNA:Macaque.Kidney.8ypb.Female
+193	ERX2613170+	ena	768	0.3	sum_sqrt	192	RNA:Macaque.Kidney.8ypb.Female
+194	ERX2613171-	ena	768	0.3	sum_sqrt	195	RNA:Macaque.Kidney.8ypb.Male
+195	ERX2613171+	ena	768	0.3	sum_sqrt	194	RNA:Macaque.Kidney.8ypb.Male
+196	ERX2613172-	ena	768	0.3	sum_sqrt	197	RNA:Macaque.Liver.8ypb.Female
+197	ERX2613172+	ena	768	0.3	sum_sqrt	196	RNA:Macaque.Liver.8ypb.Female
+198	ERX2613173-	ena	768	0.3	sum_sqrt	199	RNA:Macaque.Brain.9ypb.Male
+199	ERX2613173+	ena	768	0.3	sum_sqrt	198	RNA:Macaque.Brain.9ypb.Male
+200	ERX2613174-	ena	768	0.3	sum_sqrt	201	RNA:Macaque.Brain.9ypb.Male
+201	ERX2613174+	ena	768	0.3	sum_sqrt	200	RNA:Macaque.Brain.9ypb.Male
+202	ERX2613175-	ena	768	0.3	sum_sqrt	203	RNA:Macaque.Brain.9ypb.Female
+203	ERX2613175+	ena	768	0.3	sum_sqrt	202	RNA:Macaque.Brain.9ypb.Female
+204	ERX2613176-	ena	768	0.3	sum_sqrt	205	RNA:Macaque.Heart.9ypb.Male
+205	ERX2613176+	ena	768	0.3	sum_sqrt	204	RNA:Macaque.Heart.9ypb.Male
+206	ERX2613177-	ena	768	0.3	sum_sqrt	207	RNA:Macaque.Heart.9ypb.Male
+207	ERX2613177+	ena	768	0.3	sum_sqrt	206	RNA:Macaque.Heart.9ypb.Male
+208	ERX2613178-	ena	768	0.3	sum_sqrt	209	RNA:Macaque.Cerebellum.9ypb.Male
+209	ERX2613178+	ena	768	0.3	sum_sqrt	208	RNA:Macaque.Cerebellum.9ypb.Male
+210	ERX2613179-	ena	768	0.3	sum_sqrt	211	RNA:Macaque.Kidney.9ypb.Male
+211	ERX2613179+	ena	768	0.3	sum_sqrt	210	RNA:Macaque.Kidney.9ypb.Male
+212	ERX2613180-	ena	768	0.3	sum_sqrt	213	RNA:Macaque.Kidney.9ypb.Female
+213	ERX2613180+	ena	768	0.3	sum_sqrt	212	RNA:Macaque.Kidney.9ypb.Female
+214	ERX2613181-	ena	768	0.3	sum_sqrt	215	RNA:Macaque.Liver.9ypb.Male
+215	ERX2613181+	ena	768	0.3	sum_sqrt	214	RNA:Macaque.Liver.9ypb.Male
+216	ERX2613182-	ena	768	0.3	sum_sqrt	217	RNA:Macaque.Liver.9ypb.Male
+217	ERX2613182+	ena	768	0.3	sum_sqrt	216	RNA:Macaque.Liver.9ypb.Male
+218	ERX2613183-	ena	768	0.3	sum_sqrt	219	RNA:Macaque.Liver.9ypb.Female
+219	ERX2613183+	ena	768	0.3	sum_sqrt	218	RNA:Macaque.Liver.9ypb.Female
+220	ERX2613184-	ena	768	0.3	sum_sqrt	221	RNA:Macaque.Ovary.9ypb.Female
+221	ERX2613184+	ena	768	0.3	sum_sqrt	220	RNA:Macaque.Ovary.9ypb.Female
+222	ERX2613185-	ena	768	0.3	sum_sqrt	223	RNA:Macaque.Testis.9ypb.Male
+223	ERX2613185+	ena	768	0.3	sum_sqrt	222	RNA:Macaque.Testis.9ypb.Male
+224	ERX2613186-	ena	768	0.3	sum_sqrt	225	RNA:Macaque.Testis.9ypb.Male
+225	ERX2613186+	ena	768	0.3	sum_sqrt	224	RNA:Macaque.Testis.9ypb.Male
+226	ERX2613187-	ena	768	0.3	sum_sqrt	227	RNA:Macaque.Ovary.11ypb.Female
+227	ERX2613187+	ena	768	0.3	sum_sqrt	226	RNA:Macaque.Ovary.11ypb.Female
+228	ERX2613188-	ena	768	0.3	sum_sqrt	229	RNA:Macaque.Brain.24dpb.Male
+229	ERX2613188+	ena	768	0.3	sum_sqrt	228	RNA:Macaque.Brain.24dpb.Male
+230	ERX2613189-	ena	768	0.3	sum_sqrt	231	RNA:Macaque.Brain.93.Female
+231	ERX2613189+	ena	768	0.3	sum_sqrt	230	RNA:Macaque.Brain.93.Female
+232	ERX2613190-	ena	768	0.3	sum_sqrt	233	RNA:Macaque.Brain.93.Female
+233	ERX2613190+	ena	768	0.3	sum_sqrt	232	RNA:Macaque.Brain.93.Female
+234	ERX2613191-	ena	768	0.3	sum_sqrt	235	RNA:Macaque.Heart.93.Female
+235	ERX2613191+	ena	768	0.3	sum_sqrt	234	RNA:Macaque.Heart.93.Female
+236	ERX2613192-	ena	768	0.3	sum_sqrt	237	RNA:Macaque.Kidney.93.Female
+237	ERX2613192+	ena	768	0.3	sum_sqrt	236	RNA:Macaque.Kidney.93.Female
+238	ERX2613193-	ena	768	0.3	sum_sqrt	239	RNA:Macaque.Kidney.93.Female
+239	ERX2613193+	ena	768	0.3	sum_sqrt	238	RNA:Macaque.Kidney.93.Female
+240	ERX2613194-	ena	768	0.3	sum_sqrt	241	RNA:Macaque.Liver.93.Female
+241	ERX2613194+	ena	768	0.3	sum_sqrt	240	RNA:Macaque.Liver.93.Female
+242	ERX2613195-	ena	768	0.3	sum_sqrt	243	RNA:Macaque.Liver.93.Female
+243	ERX2613195+	ena	768	0.3	sum_sqrt	242	RNA:Macaque.Liver.93.Female
+244	ERX2613196-	ena	768	0.3	sum_sqrt	245	RNA:Macaque.Ovary.93.Female
+245	ERX2613196+	ena	768	0.3	sum_sqrt	244	RNA:Macaque.Ovary.93.Female
+246	ERX2613197-	ena	768	0.3	sum_sqrt	247	RNA:Macaque.Brain.109.Male
+247	ERX2613197+	ena	768	0.3	sum_sqrt	246	RNA:Macaque.Brain.109.Male
+248	ERX2613198-	ena	768	0.3	sum_sqrt	249	RNA:Macaque.Heart.109.Male
+249	ERX2613198+	ena	768	0.3	sum_sqrt	248	RNA:Macaque.Heart.109.Male
+250	ERX2613199-	ena	768	0.3	sum_sqrt	251	RNA:Macaque.Heart.109.Male
+251	ERX2613199+	ena	768	0.3	sum_sqrt	250	RNA:Macaque.Heart.109.Male
+252	ERX2613200-	ena	768	0.3	sum_sqrt	253	RNA:Macaque.Kidney.109.Male
+253	ERX2613200+	ena	768	0.3	sum_sqrt	252	RNA:Macaque.Kidney.109.Male
+254	ERX2613201-	ena	768	0.3	sum_sqrt	255	RNA:Macaque.Kidney.109.Male
+255	ERX2613201+	ena	768	0.3	sum_sqrt	254	RNA:Macaque.Kidney.109.Male
+256	ERX2613202-	ena	768	0.3	sum_sqrt	257	RNA:Macaque.Liver.109.Male
+257	ERX2613202+	ena	768	0.3	sum_sqrt	256	RNA:Macaque.Liver.109.Male
+258	ERX2613203-	ena	768	0.3	sum_sqrt	259	RNA:Macaque.Liver.109.Male
+259	ERX2613203+	ena	768	0.3	sum_sqrt	258	RNA:Macaque.Liver.109.Male
+260	ERX2613204-	ena	768	0.3	sum_sqrt	261	RNA:Macaque.Testis.109.Male
+261	ERX2613204+	ena	768	0.3	sum_sqrt	260	RNA:Macaque.Testis.109.Male
+262	ERX2613205-	ena	768	0.3	sum_sqrt	263	RNA:Macaque.Testis.109.Male
+263	ERX2613205+	ena	768	0.3	sum_sqrt	262	RNA:Macaque.Testis.109.Male
+264	ERX2613206-	ena	768	0.3	sum_sqrt	265	RNA:Macaque.Brain.112.Male
+265	ERX2613206+	ena	768	0.3	sum_sqrt	264	RNA:Macaque.Brain.112.Male
+266	ERX2613207-	ena	768	0.3	sum_sqrt	267	RNA:Macaque.Heart.112.Male
+267	ERX2613207+	ena	768	0.3	sum_sqrt	266	RNA:Macaque.Heart.112.Male
+268	ERX2613208-	ena	768	0.3	sum_sqrt	269	RNA:Macaque.Kidney.112.Male
+269	ERX2613208+	ena	768	0.3	sum_sqrt	268	RNA:Macaque.Kidney.112.Male
+270	ERX2613209-	ena	768	0.3	sum_sqrt	271	RNA:Macaque.Liver.112.Male
+271	ERX2613209+	ena	768	0.3	sum_sqrt	270	RNA:Macaque.Liver.112.Male
+272	ERX2613210-	ena	768	0.3	sum_sqrt	273	RNA:Macaque.Testis.112.Male
+273	ERX2613210+	ena	768	0.3	sum_sqrt	272	RNA:Macaque.Testis.112.Male
+274	ERX2613211-	ena	768	0.3	sum_sqrt	275	RNA:Macaque.Brain.123.Male
+275	ERX2613211+	ena	768	0.3	sum_sqrt	274	RNA:Macaque.Brain.123.Male
+276	ERX2613212-	ena	768	0.3	sum_sqrt	277	RNA:Macaque.Brain.123.Male
+277	ERX2613212+	ena	768	0.3	sum_sqrt	276	RNA:Macaque.Brain.123.Male
+278	ERX2613213-	ena	768	0.3	sum_sqrt	279	RNA:Macaque.Brain.123.Male
+279	ERX2613213+	ena	768	0.3	sum_sqrt	278	RNA:Macaque.Brain.123.Male
+280	ERX2613214-	ena	768	0.3	sum_sqrt	281	RNA:Macaque.Heart.123.Male
+281	ERX2613214+	ena	768	0.3	sum_sqrt	280	RNA:Macaque.Heart.123.Male
+282	ERX2613215-	ena	768	0.3	sum_sqrt	283	RNA:Macaque.Heart.123.Male
+283	ERX2613215+	ena	768	0.3	sum_sqrt	282	RNA:Macaque.Heart.123.Male
+284	ERX2613216-	ena	768	0.3	sum_sqrt	285	RNA:Macaque.Cerebellum.123.Male
+285	ERX2613216+	ena	768	0.3	sum_sqrt	284	RNA:Macaque.Cerebellum.123.Male
+286	ERX2613217-	ena	768	0.3	sum_sqrt	287	RNA:Macaque.Kidney.123.Male
+287	ERX2613217+	ena	768	0.3	sum_sqrt	286	RNA:Macaque.Kidney.123.Male
+288	ERX2613218-	ena	768	0.3	sum_sqrt	289	RNA:Macaque.Kidney.123.Male
+289	ERX2613218+	ena	768	0.3	sum_sqrt	288	RNA:Macaque.Kidney.123.Male
+290	ERX2613219-	ena	768	0.3	sum_sqrt	291	RNA:Macaque.Liver.123.Male
+291	ERX2613219+	ena	768	0.3	sum_sqrt	290	RNA:Macaque.Liver.123.Male
+292	ERX2613220-	ena	768	0.3	sum_sqrt	293	RNA:Macaque.Liver.123.Male
+293	ERX2613220+	ena	768	0.3	sum_sqrt	292	RNA:Macaque.Liver.123.Male
+294	ERX2613221-	ena	768	0.3	sum_sqrt	295	RNA:Macaque.Testis.123.Male
+295	ERX2613221+	ena	768	0.3	sum_sqrt	294	RNA:Macaque.Testis.123.Male
+296	ERX2613222-	ena	768	0.3	sum_sqrt	297	RNA:Macaque.Testis.123.Male
+297	ERX2613222+	ena	768	0.3	sum_sqrt	296	RNA:Macaque.Testis.123.Male
+298	ERX2613223-	ena	768	0.3	sum_sqrt	299	RNA:Macaque.Brain.130.Male
+299	ERX2613223+	ena	768	0.3	sum_sqrt	298	RNA:Macaque.Brain.130.Male
+300	ERX2613224-	ena	768	0.3	sum_sqrt	301	RNA:Macaque.Brain.129.Male
+301	ERX2613224+	ena	768	0.3	sum_sqrt	300	RNA:Macaque.Brain.129.Male
+302	ERX2613225-	ena	768	0.3	sum_sqrt	303	RNA:Macaque.Heart.130.Male
+303	ERX2613225+	ena	768	0.3	sum_sqrt	302	RNA:Macaque.Heart.130.Male
+304	ERX2613226-	ena	768	0.3	sum_sqrt	305	RNA:Macaque.Cerebellum.130.Male
+305	ERX2613226+	ena	768	0.3	sum_sqrt	304	RNA:Macaque.Cerebellum.130.Male
+306	ERX2613227-	ena	768	0.3	sum_sqrt	307	RNA:Macaque.Cerebellum.129.Male
+307	ERX2613227+	ena	768	0.3	sum_sqrt	306	RNA:Macaque.Cerebellum.129.Male
+308	ERX2613228-	ena	768	0.3	sum_sqrt	309	RNA:Macaque.Kidney.130.Male
+309	ERX2613228+	ena	768	0.3	sum_sqrt	308	RNA:Macaque.Kidney.130.Male
+310	ERX2613229-	ena	768	0.3	sum_sqrt	311	RNA:Macaque.Kidney.129.Male
+311	ERX2613229+	ena	768	0.3	sum_sqrt	310	RNA:Macaque.Kidney.129.Male
+312	ERX2613230-	ena	768	0.3	sum_sqrt	313	RNA:Macaque.Liver.129.Male
+313	ERX2613230+	ena	768	0.3	sum_sqrt	312	RNA:Macaque.Liver.129.Male
+314	ERX2613231-	ena	768	0.3	sum_sqrt	315	RNA:Macaque.Liver.130.Male
+315	ERX2613231+	ena	768	0.3	sum_sqrt	314	RNA:Macaque.Liver.130.Male
+316	ERX2613232-	ena	768	0.3	sum_sqrt	317	RNA:Macaque.Testis.130.Male
+317	ERX2613232+	ena	768	0.3	sum_sqrt	316	RNA:Macaque.Testis.130.Male
+318	ERX2613233-	ena	768	0.3	sum_sqrt	319	RNA:Macaque.Testis.129.Male
+319	ERX2613233+	ena	768	0.3	sum_sqrt	318	RNA:Macaque.Testis.129.Male
+320	ERX2613234-	ena	768	0.3	sum_sqrt	321	RNA:Macaque.Brain.14ypb.Male
+321	ERX2613234+	ena	768	0.3	sum_sqrt	320	RNA:Macaque.Brain.14ypb.Male
+322	ERX2613235-	ena	768	0.3	sum_sqrt	323	RNA:Macaque.Brain.15ypb.Male
+323	ERX2613235+	ena	768	0.3	sum_sqrt	322	RNA:Macaque.Brain.15ypb.Male
+324	ERX2613236-	ena	768	0.3	sum_sqrt	325	RNA:Macaque.Heart.14ypb.Male
+325	ERX2613236+	ena	768	0.3	sum_sqrt	324	RNA:Macaque.Heart.14ypb.Male
+326	ERX2613237-	ena	768	0.3	sum_sqrt	327	RNA:Macaque.Heart.15ypb.Male
+327	ERX2613237+	ena	768	0.3	sum_sqrt	326	RNA:Macaque.Heart.15ypb.Male
+328	ERX2613238-	ena	768	0.3	sum_sqrt	329	RNA:Macaque.Cerebellum.15ypb.Male
+329	ERX2613238+	ena	768	0.3	sum_sqrt	328	RNA:Macaque.Cerebellum.15ypb.Male
+330	ERX2613239-	ena	768	0.3	sum_sqrt	331	RNA:Macaque.Kidney.14ypb.Male
+331	ERX2613239+	ena	768	0.3	sum_sqrt	330	RNA:Macaque.Kidney.14ypb.Male
+332	ERX2613240-	ena	768	0.3	sum_sqrt	333	RNA:Macaque.Kidney.15ypb.Male
+333	ERX2613240+	ena	768	0.3	sum_sqrt	332	RNA:Macaque.Kidney.15ypb.Male
+334	ERX2613241-	ena	768	0.3	sum_sqrt	335	RNA:Macaque.Liver.15ypb.Male
+335	ERX2613241+	ena	768	0.3	sum_sqrt	334	RNA:Macaque.Liver.15ypb.Male
+336	ERX2613242-	ena	768	0.3	sum_sqrt	337	RNA:Macaque.Liver.14ypb.Male
+337	ERX2613242+	ena	768	0.3	sum_sqrt	336	RNA:Macaque.Liver.14ypb.Male
+338	ERX2613243-	ena	768	0.3	sum_sqrt	339	RNA:Macaque.Liver.14ypb.Male
+339	ERX2613243+	ena	768	0.3	sum_sqrt	338	RNA:Macaque.Liver.14ypb.Male
+340	ERX2613244-	ena	768	0.3	sum_sqrt	341	RNA:Macaque.Testis.15ypb.Male
+341	ERX2613244+	ena	768	0.3	sum_sqrt	340	RNA:Macaque.Testis.15ypb.Male
+342	ERX2613245-	ena	768	0.3	sum_sqrt	343	RNA:Macaque.Testis.14ypb.Male
+343	ERX2613245+	ena	768	0.3	sum_sqrt	342	RNA:Macaque.Testis.14ypb.Male
+344	ERX2613246-	ena	768	0.3	sum_sqrt	345	RNA:Macaque.Brain.21ypb.Male
+345	ERX2613246+	ena	768	0.3	sum_sqrt	344	RNA:Macaque.Brain.21ypb.Male
+346	ERX2613247-	ena	768	0.3	sum_sqrt	347	RNA:Macaque.Heart.20ypb.Male
+347	ERX2613247+	ena	768	0.3	sum_sqrt	346	RNA:Macaque.Heart.20ypb.Male
+348	ERX2613248-	ena	768	0.3	sum_sqrt	349	RNA:Macaque.Heart.26ypb.Male
+349	ERX2613248+	ena	768	0.3	sum_sqrt	348	RNA:Macaque.Heart.26ypb.Male
+350	ERX2613249-	ena	768	0.3	sum_sqrt	351	RNA:Macaque.Cerebellum.21ypb.Male
+351	ERX2613249+	ena	768	0.3	sum_sqrt	350	RNA:Macaque.Cerebellum.21ypb.Male
+352	ERX2613250-	ena	768	0.3	sum_sqrt	353	RNA:Macaque.Kidney.20ypb.Male
+353	ERX2613250+	ena	768	0.3	sum_sqrt	352	RNA:Macaque.Kidney.20ypb.Male
+354	ERX2613251-	ena	768	0.3	sum_sqrt	355	RNA:Macaque.Kidney.26ypb.Male
+355	ERX2613251+	ena	768	0.3	sum_sqrt	354	RNA:Macaque.Kidney.26ypb.Male
+356	ERX2613252-	ena	768	0.3	sum_sqrt	357	RNA:Macaque.Liver.21ypb.Male
+357	ERX2613252+	ena	768	0.3	sum_sqrt	356	RNA:Macaque.Liver.21ypb.Male
+358	ERX2613253-	ena	768	0.3	sum_sqrt	359	RNA:Macaque.Testis.21ypb.Male
+359	ERX2613253+	ena	768	0.3	sum_sqrt	358	RNA:Macaque.Testis.21ypb.Male
+360	ERX2613254-	ena	768	0.3	sum_sqrt	361	RNA:Macaque.Brain.22ypb.Male
+361	ERX2613254+	ena	768	0.3	sum_sqrt	360	RNA:Macaque.Brain.22ypb.Male
+362	ERX2613255-	ena	768	0.3	sum_sqrt	363	RNA:Macaque.Cerebellum.22ypb.Male
+363	ERX2613255+	ena	768	0.3	sum_sqrt	362	RNA:Macaque.Cerebellum.22ypb.Male
+364	ERX2613256-	ena	768	0.3	sum_sqrt	365	RNA:Macaque.Liver.22ypb.Male
+365	ERX2613256+	ena	768	0.3	sum_sqrt	364	RNA:Macaque.Liver.22ypb.Male
+366	ERX2613257-	ena	768	0.3	sum_sqrt	367	RNA:Macaque.Testis.22ypb.Male
+367	ERX2613257+	ena	768	0.3	sum_sqrt	366	RNA:Macaque.Testis.22ypb.Male
+368	GSM1198519	geo	768	0.3	sum_sqrt	368	RNA:muscle_rM_rep 1 / muscle
+369	GSM1198520	geo	768	0.3	sum_sqrt	369	RNA:muscle_rM_rep 2 / muscle
+370	GSM1198521	geo	768	0.3	sum_sqrt	370	RNA:muscle_rM_rep 3 / muscle
+371	GSM1198522	geo	768	0.3	sum_sqrt	371	RNA:muscle_rM_rep 4 / muscle
+372	GSM1198523	geo	768	0.3	sum_sqrt	372	RNA:muscle_rM_rep 5 / muscle
+373	GSM1198524	geo	768	0.3	sum_sqrt	373	RNA:muscle_rM_rep 6 / muscle
+374	GSM1198525	geo	768	0.3	sum_sqrt	374	RNA:kidney_rK_rep 1 / kidney
+375	GSM1198526	geo	768	0.3	sum_sqrt	375	RNA:kidney_rK_rep 2 / kidney
+376	GSM1198527	geo	768	0.3	sum_sqrt	376	RNA:kidney_rK_rep 3 / kidney
+377	GSM1198528	geo	768	0.3	sum_sqrt	377	RNA:kidney_rK_rep 4 / kidney
+378	GSM1198529	geo	768	0.3	sum_sqrt	378	RNA:kidney_rK_rep 5 / kidney
+379	GSM1198530	geo	768	0.3	sum_sqrt	379	RNA:kidney_rK_rep 6 / kidney
+380	GSM1198531	geo	768	0.3	sum_sqrt	380	RNA:PFC_rP_rep 1 / PFC
+381	GSM1198532	geo	768	0.3	sum_sqrt	381	RNA:PFC_rP_rep 2 / PFC
+382	GSM1198533	geo	768	0.3	sum_sqrt	382	RNA:PFC_rP_rep 3 / PFC
+383	GSM1198534	geo	768	0.3	sum_sqrt	383	RNA:PFC_rP_rep 4 / PFC
+384	GSM1198535	geo	768	0.3	sum_sqrt	384	RNA:PFC_rP_rep 5 / PFC
+385	GSM1198536	geo	768	0.3	sum_sqrt	385	RNA:PFC_rP_rep 6 / PFC
+386	GSM1198537	geo	768	0.3	sum_sqrt	386	RNA:VC_rV_rep 1 / VC
+387	GSM1198538	geo	768	0.3	sum_sqrt	387	RNA:VC_rV_rep 2 / VC
+388	GSM1198539	geo	768	0.3	sum_sqrt	388	RNA:VC_rV_rep 3 / VC
+389	GSM1198540	geo	768	0.3	sum_sqrt	389	RNA:VC_rV_rep 4 / VC
+390	GSM1198541	geo	768	0.3	sum_sqrt	390	RNA:VC_rV_rep 5 / VC
+391	GSM1198542	geo	768	0.3	sum_sqrt	391	RNA:VC_rV_rep 6 / VC
+392	GSM1198543	geo	768	0.3	sum_sqrt	392	RNA:CBC_rC_rep 1 / CBC
+393	GSM1198544	geo	768	0.3	sum_sqrt	393	RNA:CBC_rC_rep 2 / CBC
+394	GSM1198545	geo	768	0.3	sum_sqrt	394	RNA:CBC_rC_rep 3 / CBC
+395	GSM1198546	geo	768	0.3	sum_sqrt	395	RNA:CBC_rC_rep 4 / CBC
+396	GSM1198547	geo	768	0.3	sum_sqrt	396	RNA:CBC_rC_rep 5 / CBC
+397	GSM1198548	geo	768	0.3	sum_sqrt	397	RNA:CBC_rC_rep 6 / CBC
+398	GSM752631	geo	768	0.3	sum_sqrt	398	RNA:mml br F 1 / Brain
+399	GSM752632	geo	768	0.3	sum_sqrt	399	RNA:mml br M 1 / Brain
+400	GSM752633	geo	768	0.3	sum_sqrt	400	RNA:mml br M 2 / Brain, prefrontal cortex
+401	GSM752634	geo	768	0.3	sum_sqrt	401	RNA:mml cb F 1 / Cerebellum
+402	GSM752635	geo	768	0.3	sum_sqrt	402	RNA:mml cb M 1 / Cerebellum
+403	GSM752636	geo	768	0.3	sum_sqrt	403	RNA:mml ht F 1 / Heart
+404	GSM752637	geo	768	0.3	sum_sqrt	404	RNA:mml ht M 1 / Heart
+405	GSM752638	geo	768	0.3	sum_sqrt	405	RNA:mml kd F 1 / Kidney
+406	GSM752639	geo	768	0.3	sum_sqrt	406	RNA:mml kd M 1 / Kidney
+407	GSM752640	geo	768	0.3	sum_sqrt	407	RNA:mml lv F 1 / Liver
+408	GSM752641	geo	768	0.3	sum_sqrt	408	RNA:mml lv M 1 / Liver
+409	GSM752642	geo	768	0.3	sum_sqrt	409	RNA:mml ts M 1 / Testis
+410	GSM752643	geo	768	0.3	sum_sqrt	410	RNA:mml ts M 2 / Testis
+411	SRX6806052	ena	768	0.5	sum_sqrt	411	ATAC:R02027-ATAC
+412	SRX6806053	ena	768	0.5	sum_sqrt	412	ATAC:R05040-ATAC
+413	GSM4872659	geo	768	0.5	sum_sqrt	413	ATAC:macaque1_2A_atac_rep 1 / adult female macaque secondary auditory cortex (2A) / bulk tissue
+414	GSM4872660	geo	768	0.5	sum_sqrt	414	ATAC:macaque1_6V_atac_rep 1 / adult female macaque premotor area 6V / bulk tissue
+415	GSM4872661	geo	768	0.5	sum_sqrt	415	ATAC:macaque1_Caudate_atac_rep 1 / adult female macaque caudate / bulk tissue
+416	GSM4872662	geo	768	0.5	sum_sqrt	416	ATAC:macaque1_dorsalM1_atac_rep 1 / adult female macaque primary motor cortex, dorsal portion (dorsalM1) / bulk tissue
+417	GSM4872663	geo	768	0.5	sum_sqrt	417	ATAC:macaque1_Liver_atac_rep 1 / adult female macaque liver / bulk tissue
+418	GSM4872664	geo	768	0.5	sum_sqrt	418	ATAC:macaque1_Muscle_atac_rep 1 / adult female macaque muscle / bulk tissue
+419	GSM4872665	geo	768	0.5	sum_sqrt	419	ATAC:macaque1_NAcc_atac_rep 1 / adult female macaque nucleus accumbens (NAcc) / bulk tissue
+420	GSM4872666	geo	768	0.5	sum_sqrt	420	ATAC:macaque1_Putamen_atac_rep 1 / adult female macaque putamen / bulk tissue
+421	GSM4872667	geo	768	0.5	sum_sqrt	421	ATAC:macaque1_SMA_atac_rep 1 / adult female macaque supplementary motor area (SMA) / bulk tissue
+422	GSM4872668	geo	768	0.5	sum_sqrt	422	ATAC:macaque1_ventralM1_atac_rep 1 / adult female macaque primary motor cortex, ventral portion (ventralM1) / bulk tissue
+423	GSM4872669	geo	768	0.5	sum_sqrt	423	ATAC:macaque2_2A_atac_rep 2 / adult male macaque secondary auditory cortex (2A) / bulk tissue
+424	GSM4872670	geo	768	0.5	sum_sqrt	424	ATAC:macaque2_6V_atac_rep 2 / adult male macaque premotor area 6V / bulk tissue
+425	GSM4872671	geo	768	0.5	sum_sqrt	425	ATAC:macaque2_Caudate_atac_rep 2 / adult male macaque caudate / bulk tissue
+426	GSM4872673	geo	768	0.5	sum_sqrt	426	ATAC:macaque2_Cerebellum_atac_rep 1 / adult male macaque cerebellum / bulk tissue
+427	GSM4872674	geo	768	0.5	sum_sqrt	427	ATAC:macaque2_dorsalM1_atac_rep 2 / adult male macaque primary motor cortex, dorsal portion (dorsalM1) / bulk tissue
+428	GSM4872675	geo	768	0.5	sum_sqrt	428	ATAC:macaque2_dorsalS1_atac_rep 1 / adult male macaque primary somatosensory cortex, dorsal portion (dorsalS1) / bulk tissue
+429	GSM4872676	geo	768	0.5	sum_sqrt	429	ATAC:macaque2_Liver_atac_rep 2 / adult male macaque liver / bulk tissue
+430	GSM4872677	geo	768	0.5	sum_sqrt	430	ATAC:macaque2_Muscle_atac_rep 2 / adult male macaque muscle / bulk tissue
+431	GSM4872679	geo	768	0.5	sum_sqrt	431	ATAC:macaque2_NAcc_atac_rep 2 / adult male macaque nucleus accumbens (NAcc) / bulk tissue
+432	GSM4872680	geo	768	0.5	sum_sqrt	432	ATAC:macaque2_Putamen_atac_rep 2 / adult male macaque putamen / bulk tissue
+433	GSM4872682	geo	768	0.5	sum_sqrt	433	ATAC:macaque2_SMA_atac_rep 2 / adult male macaque supplementary motor area (SMA) / bulk tissue
+434	GSM4872683	geo	768	0.5	sum_sqrt	434	ATAC:macaque2_ventralM1_atac_rep 2 / adult male macaque primary motor cortex, ventral portion (ventralM1) / bulk tissue
+435	GSM4872684	geo	768	0.5	sum_sqrt	435	ATAC:macaque2_ventralS1_atac_rep 1 / adult male macaque primary somatosensory cortex, ventral portion (ventralS1) / bulk tissue
+436	ERX530913	ena	128	5.0	mean	436	CHIP:H3K27Ac_rep 1
+437	ERX531001	ena	128	5.0	mean	437	CHIP:H3K27Ac_rep 3
+438	ERX531008	ena	128	5.0	mean	438	CHIP:H3K27Ac_rep 4
+439	ERX531065	ena	128	5.0	mean	439	CHIP:H3K27Ac_rep 2
+440	ERX530899	ena	128	5.0	mean	440	CHIP:H3K4me3_rep 4
+441	ERX530928	ena	128	5.0	mean	441	CHIP:H3K4me3_rep 2
+442	ERX530964	ena	128	5.0	mean	442	CHIP:H3K4me3_rep 3
+443	ERX531030	ena	128	5.0	mean	443	CHIP:H3K4me3_rep 1
+444	SRX6798717	ena	128	5.0	mean	444	CHIP:R02027-ChIP_H3K4me1
+445	SRX6798718	ena	128	5.0	mean	445	CHIP:R05040-ChIP_H3K4me1
+446	SRX6798988	ena	128	5.0	mean	446	CHIP:R02027-ChIP_H3K4me3
+447	SRX6798989	ena	128	5.0	mean	447	CHIP:R05040-ChIP_H3K4me3
+448	SRX6804023	ena	128	5.0	mean	448	CHIP:R02027-ChIP_H3K27ac
+449	SRX6804024	ena	128	5.0	mean	449	CHIP:R05040-ChIP_H3K27ac

@@ -62,12 +62,12 @@ R_THRESHOLD = 0.9999
 # catching systematic drift above ~0.1%.
 RMSE_THRESHOLD = 1e-3
 
-FAMILIES = ("borzoi", "borzoi_prime", "cerberus")
+FAMILIES = ("borzoi", "borzoi_prime", "cerberus", "mastiff")
 SPECIES = ("human", "mouse")
 
 # Families whose published checkpoints store coverage heads under the old
 # "heads.<i>" keys rather than "heads_cov.<i>".
-LEGACY_FAMILIES: frozenset[str] = frozenset()
+LEGACY_FAMILIES = frozenset({"mastiff"})
 
 # src/baskerville/verification.py -> repo root
 _REPO_ROOT = Path(__file__).resolve().parents[2]

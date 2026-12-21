@@ -1,0 +1,814 @@
+	identifier	source	clip	scale	sum_stat	strand_pair	description
+0	ERX2680016+	ena	768	0.3	sum_sqrt	1	RNA:rnaseq.sus_scrofa.cd4.pig_rep 2
+1	ERX2680016-	ena	768	0.3	sum_sqrt	0	RNA:rnaseq.sus_scrofa.cd4.pig_rep 2
+2	ERX2680017+	ena	768	0.3	sum_sqrt	3	RNA:rnaseq.sus_scrofa.cd4.pig_rep 3
+3	ERX2680017-	ena	768	0.3	sum_sqrt	2	RNA:rnaseq.sus_scrofa.cd4.pig_rep 3
+4	ERX2680018+	ena	768	0.3	sum_sqrt	5	RNA:rnaseq.sus_scrofa.cd4.pig_rep 4
+5	ERX2680018-	ena	768	0.3	sum_sqrt	4	RNA:rnaseq.sus_scrofa.cd4.pig_rep 4
+6	ERX2680019+	ena	768	0.3	sum_sqrt	7	RNA:rnaseq.sus_scrofa.cd8.pig_rep 1
+7	ERX2680019-	ena	768	0.3	sum_sqrt	6	RNA:rnaseq.sus_scrofa.cd8.pig_rep 1
+8	ERX2680020+	ena	768	0.3	sum_sqrt	9	RNA:rnaseq.sus_scrofa.cd8.pig_rep 2
+9	ERX2680020-	ena	768	0.3	sum_sqrt	8	RNA:rnaseq.sus_scrofa.cd8.pig_rep 2
+10	ERX2680021+	ena	768	0.3	sum_sqrt	11	RNA:rnaseq.sus_scrofa.cd8.pig_rep 3
+11	ERX2680021-	ena	768	0.3	sum_sqrt	10	RNA:rnaseq.sus_scrofa.cd8.pig_rep 3
+12	ERX2680022+	ena	768	0.3	sum_sqrt	13	RNA:rnaseq.sus_scrofa.cd8.pig_rep 4
+13	ERX2680022-	ena	768	0.3	sum_sqrt	12	RNA:rnaseq.sus_scrofa.cd8.pig_rep 4
+14	ERX2680023+	ena	768	0.3	sum_sqrt	15	RNA:rnaseq.sus_scrofa.liver.pig_rep 1
+15	ERX2680023-	ena	768	0.3	sum_sqrt	14	RNA:rnaseq.sus_scrofa.liver.pig_rep 1
+16	ERX2680024+	ena	768	0.3	sum_sqrt	17	RNA:rnaseq.sus_scrofa.liver.pig_rep 2
+17	ERX2680024-	ena	768	0.3	sum_sqrt	16	RNA:rnaseq.sus_scrofa.liver.pig_rep 2
+18	ERX2680025+	ena	768	0.3	sum_sqrt	19	RNA:rnaseq.sus_scrofa.liver.pig_rep 3
+19	ERX2680025-	ena	768	0.3	sum_sqrt	18	RNA:rnaseq.sus_scrofa.liver.pig_rep 3
+20	ERX2680026+	ena	768	0.3	sum_sqrt	21	RNA:rnaseq.sus_scrofa.liver.pig_rep 4
+21	ERX2680026-	ena	768	0.3	sum_sqrt	20	RNA:rnaseq.sus_scrofa.liver.pig_rep 4
+22	ERX4795766+	ena	768	0.3	sum_sqrt	23	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_FT_30dpf_POOL_rep 1
+23	ERX4795766-	ena	768	0.3	sum_sqrt	22	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_FT_30dpf_POOL_rep 1
+24	ERX4795767+	ena	768	0.3	sum_sqrt	25	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_FT_30dpf_POOL_rep 2
+25	ERX4795767-	ena	768	0.3	sum_sqrt	24	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_FT_30dpf_POOL_rep 2
+26	ERX4795768+	ena	768	0.3	sum_sqrt	27	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_FT_30dpf_POOL_rep 3
+27	ERX4795768-	ena	768	0.3	sum_sqrt	26	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_FT_30dpf_POOL_rep 3
+28	ERX4795769+	ena	768	0.3	sum_sqrt	29	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_FT_30dpf_POOL_rep 6
+29	ERX4795769-	ena	768	0.3	sum_sqrt	28	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_FT_30dpf_POOL_rep 6
+30	ERX4795770+	ena	768	0.3	sum_sqrt	31	RNA:SSC_INRA_GS_WP1_RNASEQ_Small_Intestine_FT_30dpf_POOL_rep 1
+31	ERX4795770-	ena	768	0.3	sum_sqrt	30	RNA:SSC_INRA_GS_WP1_RNASEQ_Small_Intestine_FT_30dpf_POOL_rep 1
+32	ERX4795771+	ena	768	0.3	sum_sqrt	33	RNA:SSC_INRA_GS_WP1_RNASEQ_Small_Intestine_FT_30dpf_POOL_rep 2
+33	ERX4795771-	ena	768	0.3	sum_sqrt	32	RNA:SSC_INRA_GS_WP1_RNASEQ_Small_Intestine_FT_30dpf_POOL_rep 2
+34	ERX4795772+	ena	768	0.3	sum_sqrt	35	RNA:SSC_INRA_GS_WP1_RNASEQ_Small_Intestine_FT_30dpf_POOL_rep 3
+35	ERX4795772-	ena	768	0.3	sum_sqrt	34	RNA:SSC_INRA_GS_WP1_RNASEQ_Small_Intestine_FT_30dpf_POOL_rep 3
+36	ERX4795773+	ena	768	0.3	sum_sqrt	37	RNA:SSC_INRA_GS_WP1_RNASEQ_Small_Intestine_FT_30dpf_POOL_rep 6
+37	ERX4795773-	ena	768	0.3	sum_sqrt	36	RNA:SSC_INRA_GS_WP1_RNASEQ_Small_Intestine_FT_30dpf_POOL_rep 6
+38	ERX4795774+	ena	768	0.3	sum_sqrt	39	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_30dpf_POOL_rep 1
+39	ERX4795774-	ena	768	0.3	sum_sqrt	38	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_30dpf_POOL_rep 1
+40	ERX4795775+	ena	768	0.3	sum_sqrt	41	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_30dpf_POOL_rep 2
+41	ERX4795775-	ena	768	0.3	sum_sqrt	40	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_30dpf_POOL_rep 2
+42	ERX4795776+	ena	768	0.3	sum_sqrt	43	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_30dpf_POOL_rep 3
+43	ERX4795776-	ena	768	0.3	sum_sqrt	42	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_30dpf_POOL_rep 3
+44	ERX4795777+	ena	768	0.3	sum_sqrt	45	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_30dpf_POOL_rep 6
+45	ERX4795777-	ena	768	0.3	sum_sqrt	44	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_30dpf_POOL_rep 6
+46	ERX4795778+	ena	768	0.3	sum_sqrt	47	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_30dpf_POOL_rep 1
+47	ERX4795778-	ena	768	0.3	sum_sqrt	46	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_30dpf_POOL_rep 1
+48	ERX4795779+	ena	768	0.3	sum_sqrt	49	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_30dpf_POOL_rep 2
+49	ERX4795779-	ena	768	0.3	sum_sqrt	48	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_30dpf_POOL_rep 2
+50	ERX4795780+	ena	768	0.3	sum_sqrt	51	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_30dpf_POOL_rep 3
+51	ERX4795780-	ena	768	0.3	sum_sqrt	50	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_30dpf_POOL_rep 3
+52	ERX4795781+	ena	768	0.3	sum_sqrt	53	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_30dpf_POOL_rep 6
+53	ERX4795781-	ena	768	0.3	sum_sqrt	52	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_30dpf_POOL_rep 6
+54	ERX4795782+	ena	768	0.3	sum_sqrt	55	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindbrain_FT_30dpf_POOL_rep 1
+55	ERX4795782-	ena	768	0.3	sum_sqrt	54	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindbrain_FT_30dpf_POOL_rep 1
+56	ERX4795783+	ena	768	0.3	sum_sqrt	57	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindbrain_FT_30dpf_POOL_rep 2
+57	ERX4795783-	ena	768	0.3	sum_sqrt	56	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindbrain_FT_30dpf_POOL_rep 2
+58	ERX4795784+	ena	768	0.3	sum_sqrt	59	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindbrain_FT_30dpf_POOL_rep 3
+59	ERX4795784-	ena	768	0.3	sum_sqrt	58	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindbrain_FT_30dpf_POOL_rep 3
+60	ERX4795785+	ena	768	0.3	sum_sqrt	61	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindbrain_FT_30dpf_POOL_rep 6
+61	ERX4795785-	ena	768	0.3	sum_sqrt	60	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindbrain_FT_30dpf_POOL_rep 6
+62	ERX4795786+	ena	768	0.3	sum_sqrt	63	RNA:SSC_INRA_GS_WP1_RNASEQ_Skin_FT_30dpf_POOL_rep 1
+63	ERX4795786-	ena	768	0.3	sum_sqrt	62	RNA:SSC_INRA_GS_WP1_RNASEQ_Skin_FT_30dpf_POOL_rep 1
+64	ERX4795787+	ena	768	0.3	sum_sqrt	65	RNA:SSC_INRA_GS_WP1_RNASEQ_Skin_FT_30dpf_POOL_rep 2
+65	ERX4795787-	ena	768	0.3	sum_sqrt	64	RNA:SSC_INRA_GS_WP1_RNASEQ_Skin_FT_30dpf_POOL_rep 2
+66	ERX4795788+	ena	768	0.3	sum_sqrt	67	RNA:SSC_INRA_GS_WP1_RNASEQ_Skin_FT_30dpf_POOL_rep 3
+67	ERX4795788-	ena	768	0.3	sum_sqrt	66	RNA:SSC_INRA_GS_WP1_RNASEQ_Skin_FT_30dpf_POOL_rep 3
+68	ERX4795789+	ena	768	0.3	sum_sqrt	69	RNA:SSC_INRA_GS_WP1_RNASEQ_Skin_FT_30dpf_POOL_rep 6
+69	ERX4795789-	ena	768	0.3	sum_sqrt	68	RNA:SSC_INRA_GS_WP1_RNASEQ_Skin_FT_30dpf_POOL_rep 6
+70	ERX4795790+	ena	768	0.3	sum_sqrt	71	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindlimb_muscle_FT_30dpf_POOL_rep 1
+71	ERX4795790-	ena	768	0.3	sum_sqrt	70	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindlimb_muscle_FT_30dpf_POOL_rep 1
+72	ERX4795791+	ena	768	0.3	sum_sqrt	73	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindlimb_muscle_FT_30dpf_POOL_rep 2
+73	ERX4795791-	ena	768	0.3	sum_sqrt	72	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindlimb_muscle_FT_30dpf_POOL_rep 2
+74	ERX4795792+	ena	768	0.3	sum_sqrt	75	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindlimb_muscle_FT_30dpf_POOL_rep 3
+75	ERX4795792-	ena	768	0.3	sum_sqrt	74	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindlimb_muscle_FT_30dpf_POOL_rep 3
+76	ERX4795793+	ena	768	0.3	sum_sqrt	77	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindlimb_muscle_FT_30dpf_POOL_rep 6
+77	ERX4795793-	ena	768	0.3	sum_sqrt	76	RNA:SSC_INRA_GS_WP1_RNASEQ_Hindlimb_muscle_FT_30dpf_POOL_rep 6
+78	ERX4795794+	ena	768	0.3	sum_sqrt	79	RNA:SSC_INRA_GS_WP1_RNASEQ_liver_FT_70dpf_rep 1
+79	ERX4795794-	ena	768	0.3	sum_sqrt	78	RNA:SSC_INRA_GS_WP1_RNASEQ_liver_FT_70dpf_rep 1
+80	ERX4795795+	ena	768	0.3	sum_sqrt	81	RNA:SSC_INRA_GS_WP1_RNASEQ_liver_FT_70dpf_rep 2
+81	ERX4795795-	ena	768	0.3	sum_sqrt	80	RNA:SSC_INRA_GS_WP1_RNASEQ_liver_FT_70dpf_rep 2
+82	ERX4795796+	ena	768	0.3	sum_sqrt	83	RNA:SSC_INRA_GS_WP1_RNASEQ_liver_FT_70dpf_rep 3
+83	ERX4795796-	ena	768	0.3	sum_sqrt	82	RNA:SSC_INRA_GS_WP1_RNASEQ_liver_FT_70dpf_rep 3
+84	ERX4795797+	ena	768	0.3	sum_sqrt	85	RNA:SSC_INRA_GS_WP1_RNASEQ_liver_FT_70dpf_rep 4
+85	ERX4795797-	ena	768	0.3	sum_sqrt	84	RNA:SSC_INRA_GS_WP1_RNASEQ_liver_FT_70dpf_rep 4
+86	ERX4795798+	ena	768	0.3	sum_sqrt	87	RNA:SSC_INRA_GS_WP1_RNASEQ_small_intestine_FT_70dpf_rep 1
+87	ERX4795798-	ena	768	0.3	sum_sqrt	86	RNA:SSC_INRA_GS_WP1_RNASEQ_small_intestine_FT_70dpf_rep 1
+88	ERX4795799+	ena	768	0.3	sum_sqrt	89	RNA:SSC_INRA_GS_WP1_RNASEQ_small_intestine_FT_70dpf_rep 2
+89	ERX4795799-	ena	768	0.3	sum_sqrt	88	RNA:SSC_INRA_GS_WP1_RNASEQ_small_intestine_FT_70dpf_rep 2
+90	ERX4795800+	ena	768	0.3	sum_sqrt	91	RNA:SSC_INRA_GS_WP1_RNASEQ_small_intestine_FT_70dpf_rep 3
+91	ERX4795800-	ena	768	0.3	sum_sqrt	90	RNA:SSC_INRA_GS_WP1_RNASEQ_small_intestine_FT_70dpf_rep 3
+92	ERX4795801+	ena	768	0.3	sum_sqrt	93	RNA:SSC_INRA_GS_WP1_RNASEQ_small_intestine_FT_70dpf_rep 4
+93	ERX4795801-	ena	768	0.3	sum_sqrt	92	RNA:SSC_INRA_GS_WP1_RNASEQ_small_intestine_FT_70dpf_rep 4
+94	ERX4795802+	ena	768	0.3	sum_sqrt	95	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_70dpf_rep 1
+95	ERX4795802-	ena	768	0.3	sum_sqrt	94	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_70dpf_rep 1
+96	ERX4795803+	ena	768	0.3	sum_sqrt	97	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_70dpf_rep 2
+97	ERX4795803-	ena	768	0.3	sum_sqrt	96	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_70dpf_rep 2
+98	ERX4795804+	ena	768	0.3	sum_sqrt	99	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_70dpf_rep 3
+99	ERX4795804-	ena	768	0.3	sum_sqrt	98	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_70dpf_rep 3
+100	ERX4795805+	ena	768	0.3	sum_sqrt	101	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_70dpf_rep 4
+101	ERX4795805-	ena	768	0.3	sum_sqrt	100	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_FT_70dpf_rep 4
+102	ERX4795806+	ena	768	0.3	sum_sqrt	103	RNA:SSC_INRA_GS_WP1_RNASEQ_Cerebellum_FT_70dpf_rep 1
+103	ERX4795806-	ena	768	0.3	sum_sqrt	102	RNA:SSC_INRA_GS_WP1_RNASEQ_Cerebellum_FT_70dpf_rep 1
+104	ERX4795807+	ena	768	0.3	sum_sqrt	105	RNA:SSC_INRA_GS_WP1_RNASEQ_Cerebellum_FT_70dpf_rep 2
+105	ERX4795807-	ena	768	0.3	sum_sqrt	104	RNA:SSC_INRA_GS_WP1_RNASEQ_Cerebellum_FT_70dpf_rep 2
+106	ERX4795808+	ena	768	0.3	sum_sqrt	107	RNA:SSC_INRA_GS_WP1_RNASEQ_Cerebellum_FT_70dpf_rep 3
+107	ERX4795808-	ena	768	0.3	sum_sqrt	106	RNA:SSC_INRA_GS_WP1_RNASEQ_Cerebellum_FT_70dpf_rep 3
+108	ERX4795809+	ena	768	0.3	sum_sqrt	109	RNA:SSC_INRA_GS_WP1_RNASEQ_Cerebellum_FT_70dpf_rep 4
+109	ERX4795809-	ena	768	0.3	sum_sqrt	108	RNA:SSC_INRA_GS_WP1_RNASEQ_Cerebellum_FT_70dpf_rep 4
+110	ERX4795810+	ena	768	0.3	sum_sqrt	111	RNA:SSC_INRA_GS_WP1_RNASEQ_Back_skin_FT_70dpf_rep 1
+111	ERX4795810-	ena	768	0.3	sum_sqrt	110	RNA:SSC_INRA_GS_WP1_RNASEQ_Back_skin_FT_70dpf_rep 1
+112	ERX4795811+	ena	768	0.3	sum_sqrt	113	RNA:SSC_INRA_GS_WP1_RNASEQ_Back_skin_FT_70dpf_rep 2
+113	ERX4795811-	ena	768	0.3	sum_sqrt	112	RNA:SSC_INRA_GS_WP1_RNASEQ_Back_skin_FT_70dpf_rep 2
+114	ERX4795812+	ena	768	0.3	sum_sqrt	115	RNA:SSC_INRA_GS_WP1_RNASEQ_Back_skin_FT_70dpf_rep 3
+115	ERX4795812-	ena	768	0.3	sum_sqrt	114	RNA:SSC_INRA_GS_WP1_RNASEQ_Back_skin_FT_70dpf_rep 3
+116	ERX4795813+	ena	768	0.3	sum_sqrt	117	RNA:SSC_INRA_GS_WP1_RNASEQ_Back_skin_FT_70dpf_rep 4
+117	ERX4795813-	ena	768	0.3	sum_sqrt	116	RNA:SSC_INRA_GS_WP1_RNASEQ_Back_skin_FT_70dpf_rep 4
+118	ERX4795814+	ena	768	0.3	sum_sqrt	119	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_70dpf_rep 1
+119	ERX4795814-	ena	768	0.3	sum_sqrt	118	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_70dpf_rep 1
+120	ERX4795815+	ena	768	0.3	sum_sqrt	121	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_70dpf_rep 2
+121	ERX4795815-	ena	768	0.3	sum_sqrt	120	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_70dpf_rep 2
+122	ERX4795816+	ena	768	0.3	sum_sqrt	123	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_70dpf_rep 3
+123	ERX4795816-	ena	768	0.3	sum_sqrt	122	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_70dpf_rep 3
+124	ERX4795817+	ena	768	0.3	sum_sqrt	125	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_70dpf_rep 4
+125	ERX4795817-	ena	768	0.3	sum_sqrt	124	RNA:SSC_INRA_GS_WP1_RNASEQ_Kidney_FT_70dpf_rep 4
+126	ERX4795818+	ena	768	0.3	sum_sqrt	127	RNA:SSC_INRA_GS_WP1_RNASEQ_hindlimb_muscle_FT_70dpf_rep 1
+127	ERX4795818-	ena	768	0.3	sum_sqrt	126	RNA:SSC_INRA_GS_WP1_RNASEQ_hindlimb_muscle_FT_70dpf_rep 1
+128	ERX4795819+	ena	768	0.3	sum_sqrt	129	RNA:SSC_INRA_GS_WP1_RNASEQ_hindlimb_muscle_FT_70dpf_rep 2
+129	ERX4795819-	ena	768	0.3	sum_sqrt	128	RNA:SSC_INRA_GS_WP1_RNASEQ_hindlimb_muscle_FT_70dpf_rep 2
+130	ERX4795820+	ena	768	0.3	sum_sqrt	131	RNA:SSC_INRA_GS_WP1_RNASEQ_hindlimb_muscle_FT_70dpf_rep 3
+131	ERX4795820-	ena	768	0.3	sum_sqrt	130	RNA:SSC_INRA_GS_WP1_RNASEQ_hindlimb_muscle_FT_70dpf_rep 3
+132	ERX4795821+	ena	768	0.3	sum_sqrt	133	RNA:SSC_INRA_GS_WP1_RNASEQ_hindlimb_muscle_FT_70dpf_rep 4
+133	ERX4795821-	ena	768	0.3	sum_sqrt	132	RNA:SSC_INRA_GS_WP1_RNASEQ_hindlimb_muscle_FT_70dpf_rep 4
+134	ERX4795822+	ena	768	0.3	sum_sqrt	135	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_NB_rep 1
+135	ERX4795822-	ena	768	0.3	sum_sqrt	134	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_NB_rep 1
+136	ERX4795823+	ena	768	0.3	sum_sqrt	137	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_NB_rep 2
+137	ERX4795823-	ena	768	0.3	sum_sqrt	136	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_NB_rep 2
+138	ERX4795824+	ena	768	0.3	sum_sqrt	139	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_NB_rep 3
+139	ERX4795824-	ena	768	0.3	sum_sqrt	138	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_NB_rep 3
+140	ERX4795825+	ena	768	0.3	sum_sqrt	141	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_NB_rep 4
+141	ERX4795825-	ena	768	0.3	sum_sqrt	140	RNA:SSC_INRA_GS_WP1_RNASEQ_Liver_NB_rep 4
+142	ERX4795826+	ena	768	0.3	sum_sqrt	143	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_NB_rep 1
+143	ERX4795826-	ena	768	0.3	sum_sqrt	142	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_NB_rep 1
+144	ERX4795827+	ena	768	0.3	sum_sqrt	145	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_NB_rep 2
+145	ERX4795827-	ena	768	0.3	sum_sqrt	144	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_NB_rep 2
+146	ERX4795828+	ena	768	0.3	sum_sqrt	147	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_NB_rep 3
+147	ERX4795828-	ena	768	0.3	sum_sqrt	146	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_NB_rep 3
+148	ERX4795829+	ena	768	0.3	sum_sqrt	149	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_NB_rep 4
+149	ERX4795829-	ena	768	0.3	sum_sqrt	148	RNA:SSC_INRA_GS_WP1_RNASEQ_Lung_NB_rep 4
+150	ERX4795830+	ena	768	0.3	sum_sqrt	151	RNA:SSC_INRA_GS_WP1_RNASEQ_kidney_NB_rep 1
+151	ERX4795830-	ena	768	0.3	sum_sqrt	150	RNA:SSC_INRA_GS_WP1_RNASEQ_kidney_NB_rep 1
+152	ERX4795831+	ena	768	0.3	sum_sqrt	153	RNA:SSC_INRA_GS_WP1_RNASEQ_kidney_NB_rep 2
+153	ERX4795831-	ena	768	0.3	sum_sqrt	152	RNA:SSC_INRA_GS_WP1_RNASEQ_kidney_NB_rep 2
+154	ERX4795832+	ena	768	0.3	sum_sqrt	155	RNA:SSC_INRA_GS_WP1_RNASEQ_kidney_NB_rep 3
+155	ERX4795832-	ena	768	0.3	sum_sqrt	154	RNA:SSC_INRA_GS_WP1_RNASEQ_kidney_NB_rep 3
+156	ERX4795833+	ena	768	0.3	sum_sqrt	157	RNA:SSC_INRA_GS_WP1_RNASEQ_kidney_NB_rep 4
+157	ERX4795833-	ena	768	0.3	sum_sqrt	156	RNA:SSC_INRA_GS_WP1_RNASEQ_kidney_NB_rep 4
+158	ERX4795834+	ena	768	0.3	sum_sqrt	159	RNA:SSC_INRA_GS_WP1_RNASEQ_Ileum_NB_rep 1
+159	ERX4795834-	ena	768	0.3	sum_sqrt	158	RNA:SSC_INRA_GS_WP1_RNASEQ_Ileum_NB_rep 1
+160	ERX4795835+	ena	768	0.3	sum_sqrt	161	RNA:SSC_INRA_GS_WP1_RNASEQ_Ileum_NB_rep 2
+161	ERX4795835-	ena	768	0.3	sum_sqrt	160	RNA:SSC_INRA_GS_WP1_RNASEQ_Ileum_NB_rep 2
+162	ERX4795836+	ena	768	0.3	sum_sqrt	163	RNA:SSC_INRA_GS_WP1_RNASEQ_Ileum_NB_rep 3
+163	ERX4795836-	ena	768	0.3	sum_sqrt	162	RNA:SSC_INRA_GS_WP1_RNASEQ_Ileum_NB_rep 3
+164	ERX4795837+	ena	768	0.3	sum_sqrt	165	RNA:SSC_INRA_GS_WP1_RNASEQ_Ileum_NB_rep 4
+165	ERX4795837-	ena	768	0.3	sum_sqrt	164	RNA:SSC_INRA_GS_WP1_RNASEQ_Ileum_NB_rep 4
+166	ERX4795838+	ena	768	0.3	sum_sqrt	167	RNA:SSC_INRA_GS_WP1_RNASEQ_cerebellum_NB_rep 1
+167	ERX4795838-	ena	768	0.3	sum_sqrt	166	RNA:SSC_INRA_GS_WP1_RNASEQ_cerebellum_NB_rep 1
+168	ERX4795839+	ena	768	0.3	sum_sqrt	169	RNA:SSC_INRA_GS_WP1_RNASEQ_cerebellum_NB_rep 2
+169	ERX4795839-	ena	768	0.3	sum_sqrt	168	RNA:SSC_INRA_GS_WP1_RNASEQ_cerebellum_NB_rep 2
+170	ERX4795840+	ena	768	0.3	sum_sqrt	171	RNA:SSC_INRA_GS_WP1_RNASEQ_cerebellum_NB_rep 3
+171	ERX4795840-	ena	768	0.3	sum_sqrt	170	RNA:SSC_INRA_GS_WP1_RNASEQ_cerebellum_NB_rep 3
+172	ERX4795841+	ena	768	0.3	sum_sqrt	173	RNA:SSC_INRA_GS_WP1_RNASEQ_cerebellum_NB_rep 4
+173	ERX4795841-	ena	768	0.3	sum_sqrt	172	RNA:SSC_INRA_GS_WP1_RNASEQ_cerebellum_NB_rep 4
+174	ERX4795842+	ena	768	0.3	sum_sqrt	175	RNA:SSC_INRA_GS_WP1_RNASEQ_gluteus_medius_NB_rep 1
+175	ERX4795842-	ena	768	0.3	sum_sqrt	174	RNA:SSC_INRA_GS_WP1_RNASEQ_gluteus_medius_NB_rep 1
+176	ERX4795843+	ena	768	0.3	sum_sqrt	177	RNA:SSC_INRA_GS_WP1_RNASEQ_gluteus_medius_NB_rep 2
+177	ERX4795843-	ena	768	0.3	sum_sqrt	176	RNA:SSC_INRA_GS_WP1_RNASEQ_gluteus_medius_NB_rep 2
+178	ERX4795844+	ena	768	0.3	sum_sqrt	179	RNA:SSC_INRA_GS_WP1_RNASEQ_gluteus_medius_NB_rep 3
+179	ERX4795844-	ena	768	0.3	sum_sqrt	178	RNA:SSC_INRA_GS_WP1_RNASEQ_gluteus_medius_NB_rep 3
+180	ERX4795845+	ena	768	0.3	sum_sqrt	181	RNA:SSC_INRA_GS_WP1_RNASEQ_gluteus_medius_NB_rep 4
+181	ERX4795845-	ena	768	0.3	sum_sqrt	180	RNA:SSC_INRA_GS_WP1_RNASEQ_gluteus_medius_NB_rep 4
+182	ERX4795846+	ena	768	0.3	sum_sqrt	183	RNA:SSC_INRA_GS_WP1_RNASEQ_back_skin_NB_rep 1
+183	ERX4795846-	ena	768	0.3	sum_sqrt	182	RNA:SSC_INRA_GS_WP1_RNASEQ_back_skin_NB_rep 1
+184	ERX4795847+	ena	768	0.3	sum_sqrt	185	RNA:SSC_INRA_GS_WP1_RNASEQ_back_skin_NB_rep 2
+185	ERX4795847-	ena	768	0.3	sum_sqrt	184	RNA:SSC_INRA_GS_WP1_RNASEQ_back_skin_NB_rep 2
+186	ERX4795848+	ena	768	0.3	sum_sqrt	187	RNA:SSC_INRA_GS_WP1_RNASEQ_back_skin_NB_rep 3
+187	ERX4795848-	ena	768	0.3	sum_sqrt	186	RNA:SSC_INRA_GS_WP1_RNASEQ_back_skin_NB_rep 3
+188	ERX4795849+	ena	768	0.3	sum_sqrt	189	RNA:SSC_INRA_GS_WP1_RNASEQ_back_skin_NB_rep 4
+189	ERX4795849-	ena	768	0.3	sum_sqrt	188	RNA:SSC_INRA_GS_WP1_RNASEQ_back_skin_NB_rep 4
+190	SRX1569835	ena	768	0.3	sum_sqrt	190	RNA:BK-heart
+191	SRX1569836	ena	768	0.3	sum_sqrt	191	RNA:BK-liver
+192	SRX1569837	ena	768	0.3	sum_sqrt	192	RNA:BK-spleen
+193	SRX1569838	ena	768	0.3	sum_sqrt	193	RNA:BK-lung
+194	SRX1569839	ena	768	0.3	sum_sqrt	194	RNA:BK-kidney
+195	SRX1569840	ena	768	0.3	sum_sqrt	195	RNA:BK-psoas major muscle
+196	SRX1569841	ena	768	0.3	sum_sqrt	196	RNA:BK-longissimus dorsi
+197	SRX1569842	ena	768	0.3	sum_sqrt	197	RNA:BK-subcutaneous adipose
+198	SRX1569843	ena	768	0.3	sum_sqrt	198	RNA:BK-ovary
+199	SRX1569844	ena	768	0.3	sum_sqrt	199	RNA:BK-mixtures
+200	SRX1569845	ena	768	0.3	sum_sqrt	200	RNA:HA-heart
+201	SRX1569846	ena	768	0.3	sum_sqrt	201	RNA:HA-liver
+202	SRX1569847	ena	768	0.3	sum_sqrt	202	RNA:HA-spleen
+203	SRX1569848	ena	768	0.3	sum_sqrt	203	RNA:HA-lung
+204	SRX1569849	ena	768	0.3	sum_sqrt	204	RNA:HA-kidney
+205	SRX1569850	ena	768	0.3	sum_sqrt	205	RNA:HA-psoas major muscle
+206	SRX1569851	ena	768	0.3	sum_sqrt	206	RNA:HA-longissimus dorsi muscle
+207	SRX1569852	ena	768	0.3	sum_sqrt	207	RNA:HA-subcutaneous adipose
+208	SRX1569853	ena	768	0.3	sum_sqrt	208	RNA:HA-ovary
+209	SRX1569854	ena	768	0.3	sum_sqrt	209	RNA:HA-mixtures
+210	SRX1569855	ena	768	0.3	sum_sqrt	210	RNA:LA-heart
+211	SRX1569856	ena	768	0.3	sum_sqrt	211	RNA:LA-liver
+212	SRX1569857	ena	768	0.3	sum_sqrt	212	RNA:LA-spleen
+213	SRX1569858	ena	768	0.3	sum_sqrt	213	RNA:LA-lung
+214	SRX1569859	ena	768	0.3	sum_sqrt	214	RNA:LA-kidney
+215	SRX1569860	ena	768	0.3	sum_sqrt	215	RNA:LA-psoas major muscle
+216	SRX1569861	ena	768	0.3	sum_sqrt	216	RNA:LA-longissimus dorsi muscle
+217	SRX1569862	ena	768	0.3	sum_sqrt	217	RNA:LA-subcutaneous adipose
+218	SRX1569863	ena	768	0.3	sum_sqrt	218	RNA:LA-ovary
+219	SRX1569864	ena	768	0.3	sum_sqrt	219	RNA:LA-mixtures
+220	SRX1569865	ena	768	0.3	sum_sqrt	220	RNA:LW-heart
+221	SRX1569866	ena	768	0.3	sum_sqrt	221	RNA:LW-liver
+222	SRX1569867	ena	768	0.3	sum_sqrt	222	RNA:LW-spleen
+223	SRX1569868	ena	768	0.3	sum_sqrt	223	RNA:LW-lung
+224	SRX1569869	ena	768	0.3	sum_sqrt	224	RNA:LW-kidney
+225	SRX1569870	ena	768	0.3	sum_sqrt	225	RNA:LW-psoas major muscle
+226	SRX1569871	ena	768	0.3	sum_sqrt	226	RNA:LW-longissimus dorsi muscle
+227	SRX1569872	ena	768	0.3	sum_sqrt	227	RNA:LW-subcutaneous adipose
+228	SRX1569873	ena	768	0.3	sum_sqrt	228	RNA:LW-ovary
+229	SRX1569874	ena	768	0.3	sum_sqrt	229	RNA:LW-mixtures
+230	SRX1569875	ena	768	0.3	sum_sqrt	230	RNA:PI-heart
+231	SRX1569876	ena	768	0.3	sum_sqrt	231	RNA:PI-liver
+232	SRX1569877	ena	768	0.3	sum_sqrt	232	RNA:PI-spleen
+233	SRX1569878	ena	768	0.3	sum_sqrt	233	RNA:PI-lung
+234	SRX1569879	ena	768	0.3	sum_sqrt	234	RNA:PI-kidney
+235	SRX1569880	ena	768	0.3	sum_sqrt	235	RNA:PI-psoas major muscle
+236	SRX1569881	ena	768	0.3	sum_sqrt	236	RNA:PI-longissimus dorsi muscle
+237	SRX1569882	ena	768	0.3	sum_sqrt	237	RNA:PI-subcutaneous adipose
+238	SRX1569883	ena	768	0.3	sum_sqrt	238	RNA:PI-ovary
+239	SRX1569884	ena	768	0.3	sum_sqrt	239	RNA:PI-mixtures
+240	SRX1569885	ena	768	0.3	sum_sqrt	240	RNA:BM-heart
+241	SRX1569886	ena	768	0.3	sum_sqrt	241	RNA:BM-liver
+242	SRX1569887	ena	768	0.3	sum_sqrt	242	RNA:BM-spleen
+243	SRX1569888	ena	768	0.3	sum_sqrt	243	RNA:BM-lung
+244	SRX1569889	ena	768	0.3	sum_sqrt	244	RNA:BM-kidney
+245	SRX1569890	ena	768	0.3	sum_sqrt	245	RNA:BM-psoas major muscle
+246	SRX1569891	ena	768	0.3	sum_sqrt	246	RNA:BM-longissimus dorsi muscle
+247	SRX1569892	ena	768	0.3	sum_sqrt	247	RNA:BM-subcutaneous adipose
+248	SRX1569893	ena	768	0.3	sum_sqrt	248	RNA:BM-ovary
+249	SRX1569894	ena	768	0.3	sum_sqrt	249	RNA:BM-mixtures
+250	SRX1569895	ena	768	0.3	sum_sqrt	250	RNA:JH-heart
+251	SRX1569896	ena	768	0.3	sum_sqrt	251	RNA:JH-liver
+252	SRX1569897	ena	768	0.3	sum_sqrt	252	RNA:JH-spleen
+253	SRX1569898	ena	768	0.3	sum_sqrt	253	RNA:JH-lung
+254	SRX1569899	ena	768	0.3	sum_sqrt	254	RNA:JH-kidney
+255	SRX1569900	ena	768	0.3	sum_sqrt	255	RNA:JH-psoas major muscle
+256	SRX1569901	ena	768	0.3	sum_sqrt	256	RNA:JH-longissimus dorsi muscle
+257	SRX1569902	ena	768	0.3	sum_sqrt	257	RNA:JH-subcutaneous adipose
+258	SRX1569903	ena	768	0.3	sum_sqrt	258	RNA:JH-ovary
+259	SRX1569904	ena	768	0.3	sum_sqrt	259	RNA:JH-mixtures
+260	SRX1569905	ena	768	0.3	sum_sqrt	260	RNA:MS-heart
+261	SRX1569906	ena	768	0.3	sum_sqrt	261	RNA:MS-liver
+262	SRX1569907	ena	768	0.3	sum_sqrt	262	RNA:MS-spleen
+263	SRX1569908	ena	768	0.3	sum_sqrt	263	RNA:MS-lung
+264	SRX1569909	ena	768	0.3	sum_sqrt	264	RNA:MS-kidney
+265	SRX1569910	ena	768	0.3	sum_sqrt	265	RNA:MS-psoas major muscle
+266	SRX1569911	ena	768	0.3	sum_sqrt	266	RNA:MS-longissimus dorsi muscle
+267	SRX1569912	ena	768	0.3	sum_sqrt	267	RNA:MS-subcutaneous adipose
+268	SRX1569913	ena	768	0.3	sum_sqrt	268	RNA:MS-ovary
+269	SRX1569914	ena	768	0.3	sum_sqrt	269	RNA:MS-mixtures
+270	SRX1569915	ena	768	0.3	sum_sqrt	270	RNA:RC-heart
+271	SRX1569916	ena	768	0.3	sum_sqrt	271	RNA:RC-liver
+272	SRX1569917	ena	768	0.3	sum_sqrt	272	RNA:RC-spleen
+273	SRX1569918	ena	768	0.3	sum_sqrt	273	RNA:RC-kidney
+274	SRX1569919	ena	768	0.3	sum_sqrt	274	RNA:RC-psoas major muscle
+275	SRX1569920	ena	768	0.3	sum_sqrt	275	RNA:RC-longissimus dorsi muscle
+276	SRX1569921	ena	768	0.3	sum_sqrt	276	RNA:RC-subcutaneous adipose
+277	SRX1569922	ena	768	0.3	sum_sqrt	277	RNA:RC-ovary
+278	SRX1569923	ena	768	0.3	sum_sqrt	278	RNA:RC-mixtures
+279	SRX1569924	ena	768	0.3	sum_sqrt	279	RNA:TP-spleen
+280	SRX1569925	ena	768	0.3	sum_sqrt	280	RNA:TP-longissimus dorsi muscle
+281	SRX1569926	ena	768	0.3	sum_sqrt	281	RNA:TP-psoas major muscle
+282	SRX2506210	ena	768	0.3	sum_sqrt	282	RNA:L-pig_muscle1
+283	SRX2506211	ena	768	0.3	sum_sqrt	283	RNA:L-pig_muscle3
+284	SRX2506212	ena	768	0.3	sum_sqrt	284	RNA:L-pig_heart1
+285	SRX2506213	ena	768	0.3	sum_sqrt	285	RNA:L-pig_lung1
+286	SRX2506214	ena	768	0.3	sum_sqrt	286	RNA:L-pig_heart2
+287	SRX2506215	ena	768	0.3	sum_sqrt	287	RNA:L-pig_lung2
+288	SRX2506216	ena	768	0.3	sum_sqrt	288	RNA:L-pig_muscle2
+289	SRX2506217	ena	768	0.3	sum_sqrt	289	RNA:L-pig_heart3
+290	SRX2506218	ena	768	0.3	sum_sqrt	290	RNA:L-pig_lung3
+291	SRX2506228	ena	768	0.3	sum_sqrt	291	RNA:H-pig_heart1
+292	SRX2506229	ena	768	0.3	sum_sqrt	292	RNA:H-pig_lung1
+293	SRX2506230	ena	768	0.3	sum_sqrt	293	RNA:H-pig_muscle1
+294	SRX2506231	ena	768	0.3	sum_sqrt	294	RNA:H-pig_heart2
+295	SRX2506232	ena	768	0.3	sum_sqrt	295	RNA:H-pig_lung2
+296	SRX2506233	ena	768	0.3	sum_sqrt	296	RNA:H-pig_muscle2
+297	SRX2506234	ena	768	0.3	sum_sqrt	297	RNA:H-pig_heart3
+298	SRX2506235	ena	768	0.3	sum_sqrt	298	RNA:H-pig_lung3
+299	SRX2506236	ena	768	0.3	sum_sqrt	299	RNA:H-pig_muscle3
+300	SRX2506267	ena	768	0.3	sum_sqrt	300	RNA:L-pig_kidney1
+301	SRX2506268	ena	768	0.3	sum_sqrt	301	RNA:L-pig_kidney2
+302	SRX2506269	ena	768	0.3	sum_sqrt	302	RNA:L-pig_kidney3
+303	SRX2506285	ena	768	0.3	sum_sqrt	303	RNA:L-pig_liver1
+304	SRX2506286	ena	768	0.3	sum_sqrt	304	RNA:L-pig_spleen1
+305	SRX2506287	ena	768	0.3	sum_sqrt	305	RNA:L-pig_liver2
+306	SRX2506288	ena	768	0.3	sum_sqrt	306	RNA:L-pig_spleen2
+307	SRX2506289	ena	768	0.3	sum_sqrt	307	RNA:L-pig_liver3
+308	SRX2506290	ena	768	0.3	sum_sqrt	308	RNA:L-pig_spleen3
+309	SRX2506297	ena	768	0.3	sum_sqrt	309	RNA:H-pig_liver1
+310	SRX2506298	ena	768	0.3	sum_sqrt	310	RNA:H-pig_spleen1
+311	SRX2506299	ena	768	0.3	sum_sqrt	311	RNA:H-pig_liver2
+312	SRX2506300	ena	768	0.3	sum_sqrt	312	RNA:H-pig_spleen2
+313	SRX2506301	ena	768	0.3	sum_sqrt	313	RNA:H-pig_liver3
+314	SRX2506302	ena	768	0.3	sum_sqrt	314	RNA:H-pig_spleen3
+315	SRX2506324	ena	768	0.3	sum_sqrt	315	RNA:H-pig_kidney1
+316	SRX2506325	ena	768	0.3	sum_sqrt	316	RNA:H-pig_kidney2
+317	SRX2506326	ena	768	0.3	sum_sqrt	317	RNA:H-pig_kidney3
+318	SRX7066508	ena	768	0.3	sum_sqrt	318	RNA:2cell-1_1
+319	SRX7066509	ena	768	0.3	sum_sqrt	319	RNA:2cell-1_2
+320	SRX7066510	ena	768	0.3	sum_sqrt	320	RNA:2cell-3_1
+321	SRX7066511	ena	768	0.3	sum_sqrt	321	RNA:2cell-3_2
+322	SRX7066512	ena	768	0.3	sum_sqrt	322	RNA:2cell-5_1
+323	SRX7066513	ena	768	0.3	sum_sqrt	323	RNA:2cell-5_2
+324	SRX7066514	ena	768	0.3	sum_sqrt	324	RNA:2cell-pull
+325	SRX7066515	ena	768	0.3	sum_sqrt	325	RNA:4cell-1_1
+326	SRX7066516	ena	768	0.3	sum_sqrt	326	RNA:4cell-1_2
+327	SRX7066517	ena	768	0.3	sum_sqrt	327	RNA:4cell-1_3
+328	SRX7066518	ena	768	0.3	sum_sqrt	328	RNA:4cell-2_3
+329	SRX7066519	ena	768	0.3	sum_sqrt	329	RNA:4cell-2_4
+330	SRX7066520	ena	768	0.3	sum_sqrt	330	RNA:4cell-3_1
+331	SRX7066521	ena	768	0.3	sum_sqrt	331	RNA:4cell-3_2
+332	SRX7066522	ena	768	0.3	sum_sqrt	332	RNA:4cell-3_3
+333	SRX7066523	ena	768	0.3	sum_sqrt	333	RNA:4cell-3_4
+334	SRX7066524	ena	768	0.3	sum_sqrt	334	RNA:4cell-4_1
+335	SRX7066525	ena	768	0.3	sum_sqrt	335	RNA:4cell-4_2
+336	SRX7066526	ena	768	0.3	sum_sqrt	336	RNA:4cell-4_3
+337	SRX7066527	ena	768	0.3	sum_sqrt	337	RNA:4cell-4_4
+338	SRX7066528	ena	768	0.3	sum_sqrt	338	RNA:4cell-pull
+339	SRX7066529	ena	768	0.3	sum_sqrt	339	RNA:8cell-1_1
+340	SRX7066530	ena	768	0.3	sum_sqrt	340	RNA:8cell-1_2
+341	SRX7066531	ena	768	0.3	sum_sqrt	341	RNA:8cell-1_3
+342	SRX7066532	ena	768	0.3	sum_sqrt	342	RNA:8cell-1_4
+343	SRX7066533	ena	768	0.3	sum_sqrt	343	RNA:8cell-1_5
+344	SRX7066534	ena	768	0.3	sum_sqrt	344	RNA:8cell-1_6
+345	SRX7066535	ena	768	0.3	sum_sqrt	345	RNA:8cell-1_7
+346	SRX7066536	ena	768	0.3	sum_sqrt	346	RNA:8cell-1_8
+347	SRX7066537	ena	768	0.3	sum_sqrt	347	RNA:8cell-2_1
+348	SRX7066539	ena	768	0.3	sum_sqrt	348	RNA:8cell-2_3
+349	SRX7066540	ena	768	0.3	sum_sqrt	349	RNA:8cell-2_4
+350	SRX7066541	ena	768	0.3	sum_sqrt	350	RNA:8cell-2_5
+351	SRX7066542	ena	768	0.3	sum_sqrt	351	RNA:8cell-2_6
+352	SRX7066543	ena	768	0.3	sum_sqrt	352	RNA:8cell-2_7
+353	SRX7066544	ena	768	0.3	sum_sqrt	353	RNA:8cell-2_8
+354	SRX7066545	ena	768	0.3	sum_sqrt	354	RNA:8cell-3_1
+355	SRX7066546	ena	768	0.3	sum_sqrt	355	RNA:8cell-3_2
+356	SRX7066547	ena	768	0.3	sum_sqrt	356	RNA:8cell-3_3
+357	SRX7066548	ena	768	0.3	sum_sqrt	357	RNA:8cell-3_5
+358	SRX7066549	ena	768	0.3	sum_sqrt	358	RNA:8cell-3_6
+359	SRX7066550	ena	768	0.3	sum_sqrt	359	RNA:8cell-3_7
+360	SRX7066552	ena	768	0.3	sum_sqrt	360	RNA:8cell-4_1
+361	SRX7066553	ena	768	0.3	sum_sqrt	361	RNA:8cell-4_8
+362	SRX7066554	ena	768	0.3	sum_sqrt	362	RNA:8cell-pull
+363	SRX7066555	ena	768	0.3	sum_sqrt	363	RNA:icm-1
+364	SRX7066556	ena	768	0.3	sum_sqrt	364	RNA:icm-2
+365	SRX7066557	ena	768	0.3	sum_sqrt	365	RNA:icm-3
+366	SRX7066558	ena	768	0.3	sum_sqrt	366	RNA:M-1_1
+367	SRX7066559	ena	768	0.3	sum_sqrt	367	RNA:M-1_10
+368	SRX7066560	ena	768	0.3	sum_sqrt	368	RNA:M-1_11
+369	SRX7066562	ena	768	0.3	sum_sqrt	369	RNA:M-1_3
+370	SRX7066563	ena	768	0.3	sum_sqrt	370	RNA:M-1_4
+371	SRX7066564	ena	768	0.3	sum_sqrt	371	RNA:M-1_6
+372	SRX7066565	ena	768	0.3	sum_sqrt	372	RNA:M-1_7
+373	SRX7066566	ena	768	0.3	sum_sqrt	373	RNA:M-1_8
+374	SRX7066567	ena	768	0.3	sum_sqrt	374	RNA:M-1_9
+375	SRX7066568	ena	768	0.3	sum_sqrt	375	RNA:M-2_1
+376	SRX7066569	ena	768	0.3	sum_sqrt	376	RNA:M-2_11
+377	SRX7066570	ena	768	0.3	sum_sqrt	377	RNA:M-2_13
+378	SRX7066571	ena	768	0.3	sum_sqrt	378	RNA:M-2_7
+379	SRX7066572	ena	768	0.3	sum_sqrt	379	RNA:M-2_8
+380	SRX7066573	ena	768	0.3	sum_sqrt	380	RNA:M-3_2
+381	SRX7066574	ena	768	0.3	sum_sqrt	381	RNA:M-3_5
+382	SRX7066575	ena	768	0.3	sum_sqrt	382	RNA:M-3_7
+383	SRX7066576	ena	768	0.3	sum_sqrt	383	RNA:M-4_10
+384	SRX7066577	ena	768	0.3	sum_sqrt	384	RNA:M-4_11
+385	SRX7066578	ena	768	0.3	sum_sqrt	385	RNA:M-4_12
+386	SRX7066579	ena	768	0.3	sum_sqrt	386	RNA:M-4_13
+387	SRX7066580	ena	768	0.3	sum_sqrt	387	RNA:M-4_14
+388	SRX7066581	ena	768	0.3	sum_sqrt	388	RNA:M-4_15
+389	SRX7066582	ena	768	0.3	sum_sqrt	389	RNA:M-4_16
+390	SRX7066583	ena	768	0.3	sum_sqrt	390	RNA:M-4_2
+391	SRX7066584	ena	768	0.3	sum_sqrt	391	RNA:M-4_3
+392	SRX7066585	ena	768	0.3	sum_sqrt	392	RNA:M-4_4
+393	SRX7066586	ena	768	0.3	sum_sqrt	393	RNA:M-4_6
+394	SRX7066587	ena	768	0.3	sum_sqrt	394	RNA:M-4_7
+395	SRX7066588	ena	768	0.3	sum_sqrt	395	RNA:M-pull
+396	SRX7066589	ena	768	0.3	sum_sqrt	396	RNA:oocyte-2
+397	SRX7066590	ena	768	0.3	sum_sqrt	397	RNA:oocyte-4
+398	SRX7066591	ena	768	0.3	sum_sqrt	398	RNA:S-Bla-1
+399	SRX7066592	ena	768	0.3	sum_sqrt	399	RNA:S-Bla-3
+400	SRX7066593	ena	768	0.3	sum_sqrt	400	RNA:te-1
+401	SRX7066594	ena	768	0.3	sum_sqrt	401	RNA:te-2
+402	SRX7066595	ena	768	0.3	sum_sqrt	402	RNA:te-3
+403	SRX7066596	ena	768	0.3	sum_sqrt	403	RNA:zygote-1
+404	SRX7066597	ena	768	0.3	sum_sqrt	404	RNA:zygote-2
+405	SRX7066598	ena	768	0.3	sum_sqrt	405	RNA:zygote-3
+406	SRX7438561+	ena	768	0.3	sum_sqrt	407	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+407	SRX7438561-	ena	768	0.3	sum_sqrt	406	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+408	SRX7438572+	ena	768	0.3	sum_sqrt	409	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+409	SRX7438572-	ena	768	0.3	sum_sqrt	408	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+410	SRX7438583+	ena	768	0.3	sum_sqrt	411	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+411	SRX7438583-	ena	768	0.3	sum_sqrt	410	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+412	SRX7438589+	ena	768	0.3	sum_sqrt	413	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+413	SRX7438589-	ena	768	0.3	sum_sqrt	412	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+414	SRX7438590+	ena	768	0.3	sum_sqrt	415	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+415	SRX7438590-	ena	768	0.3	sum_sqrt	414	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+416	SRX7438591+	ena	768	0.3	sum_sqrt	417	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+417	SRX7438591-	ena	768	0.3	sum_sqrt	416	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+418	SRX7438593+	ena	768	0.3	sum_sqrt	419	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+419	SRX7438593-	ena	768	0.3	sum_sqrt	418	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+420	SRX7438594+	ena	768	0.3	sum_sqrt	421	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+421	SRX7438594-	ena	768	0.3	sum_sqrt	420	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+422	SRX7438595+	ena	768	0.3	sum_sqrt	423	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Large White at age 2 weeks
+423	SRX7438595-	ena	768	0.3	sum_sqrt	422	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Large White at age 2 weeks
+424	SRX7438596+	ena	768	0.3	sum_sqrt	425	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Large White at age 2 weeks
+425	SRX7438596-	ena	768	0.3	sum_sqrt	424	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Large White at age 2 weeks
+426	SRX7438597+	ena	768	0.3	sum_sqrt	427	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+427	SRX7438597-	ena	768	0.3	sum_sqrt	426	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+428	SRX7438598+	ena	768	0.3	sum_sqrt	429	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+429	SRX7438598-	ena	768	0.3	sum_sqrt	428	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+430	SRX7438599+	ena	768	0.3	sum_sqrt	431	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+431	SRX7438599-	ena	768	0.3	sum_sqrt	430	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+432	SRX7438600+	ena	768	0.3	sum_sqrt	433	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+433	SRX7438600-	ena	768	0.3	sum_sqrt	432	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+434	SRX7438601+	ena	768	0.3	sum_sqrt	435	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Large White at age 2 weeks
+435	SRX7438601-	ena	768	0.3	sum_sqrt	434	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Large White at age 2 weeks
+436	SRX7438602+	ena	768	0.3	sum_sqrt	437	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Large White at age 2 weeks
+437	SRX7438602-	ena	768	0.3	sum_sqrt	436	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Large White at age 2 weeks
+438	SRX7438604+	ena	768	0.3	sum_sqrt	439	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : cerebellum tissue of Large White at age 2 weeks
+439	SRX7438604-	ena	768	0.3	sum_sqrt	438	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : cerebellum tissue of Large White at age 2 weeks
+440	SRX7438605+	ena	768	0.3	sum_sqrt	441	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : cerebellum tissue of Large White at age 2 weeks
+441	SRX7438605-	ena	768	0.3	sum_sqrt	440	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : cerebellum tissue of Large White at age 2 weeks
+442	SRX7438606+	ena	768	0.3	sum_sqrt	443	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : cerebrum tissue of Large White at age 2 weeks
+443	SRX7438606-	ena	768	0.3	sum_sqrt	442	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : cerebrum tissue of Large White at age 2 weeks
+444	SRX7438607+	ena	768	0.3	sum_sqrt	445	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : cerebrum tissue of Large White at age 2 weeks
+445	SRX7438607-	ena	768	0.3	sum_sqrt	444	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : cerebrum tissue of Large White at age 2 weeks
+446	SRX7438608+	ena	768	0.3	sum_sqrt	447	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : duodenum tissue of Large White at age 2 weeks
+447	SRX7438608-	ena	768	0.3	sum_sqrt	446	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : duodenum tissue of Large White at age 2 weeks
+448	SRX7438609+	ena	768	0.3	sum_sqrt	449	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : duodenum tissue of Large White at age 2 weeks
+449	SRX7438609-	ena	768	0.3	sum_sqrt	448	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : duodenum tissue of Large White at age 2 weeks
+450	SRX7438610+	ena	768	0.3	sum_sqrt	451	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : kidney tissue of Large White at age 2 weeks
+451	SRX7438610-	ena	768	0.3	sum_sqrt	450	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : kidney tissue of Large White at age 2 weeks
+452	SRX7438611+	ena	768	0.3	sum_sqrt	453	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : kidney tissue of Large White at age 2 weeks
+453	SRX7438611-	ena	768	0.3	sum_sqrt	452	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : kidney tissue of Large White at age 2 weeks
+454	SRX7438612+	ena	768	0.3	sum_sqrt	455	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : lung tissue of Large White at age 2 weeks
+455	SRX7438612-	ena	768	0.3	sum_sqrt	454	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : lung tissue of Large White at age 2 weeks
+456	SRX7438613+	ena	768	0.3	sum_sqrt	457	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : lung tissue of Large White at age 2 weeks
+457	SRX7438613-	ena	768	0.3	sum_sqrt	456	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : lung tissue of Large White at age 2 weeks
+458	SRX7438603+	ena	768	0.3	sum_sqrt	459	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+459	SRX7438603-	ena	768	0.3	sum_sqrt	458	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+460	SRX7438614+	ena	768	0.3	sum_sqrt	461	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+461	SRX7438614-	ena	768	0.3	sum_sqrt	460	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+462	SRX7438615+	ena	768	0.3	sum_sqrt	463	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : thymus tissue of Large White at age 2 weeks
+463	SRX7438615-	ena	768	0.3	sum_sqrt	462	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : thymus tissue of Large White at age 2 weeks
+464	SRX7438616+	ena	768	0.3	sum_sqrt	465	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : thymus tissue of Large White at age 2 weeks
+465	SRX7438616-	ena	768	0.3	sum_sqrt	464	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : thymus tissue of Large White at age 2 weeks
+466	SRX7438625+	ena	768	0.3	sum_sqrt	467	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+467	SRX7438625-	ena	768	0.3	sum_sqrt	466	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+468	SRX7438636+	ena	768	0.3	sum_sqrt	469	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+469	SRX7438636-	ena	768	0.3	sum_sqrt	468	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+470	SRX7438647+	ena	768	0.3	sum_sqrt	471	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+471	SRX7438647-	ena	768	0.3	sum_sqrt	470	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+472	SRX7438658+	ena	768	0.3	sum_sqrt	473	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+473	SRX7438658-	ena	768	0.3	sum_sqrt	472	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+474	SRX7438669+	ena	768	0.3	sum_sqrt	475	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+475	SRX7438669-	ena	768	0.3	sum_sqrt	474	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+476	SRX7438670+	ena	768	0.3	sum_sqrt	477	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+477	SRX7438670-	ena	768	0.3	sum_sqrt	476	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+478	SRX7438671+	ena	768	0.3	sum_sqrt	479	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+479	SRX7438671-	ena	768	0.3	sum_sqrt	478	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+480	SRX7438682+	ena	768	0.3	sum_sqrt	481	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+481	SRX7438682-	ena	768	0.3	sum_sqrt	480	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+482	SRX7438693+	ena	768	0.3	sum_sqrt	483	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Meishan at age 2 weeks
+483	SRX7438693-	ena	768	0.3	sum_sqrt	482	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Meishan at age 2 weeks
+484	SRX7438704+	ena	768	0.3	sum_sqrt	485	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Meishan at age 2 weeks
+485	SRX7438704-	ena	768	0.3	sum_sqrt	484	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Meishan at age 2 weeks
+486	SRX7438715+	ena	768	0.3	sum_sqrt	487	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+487	SRX7438715-	ena	768	0.3	sum_sqrt	486	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+488	SRX7438726+	ena	768	0.3	sum_sqrt	489	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+489	SRX7438726-	ena	768	0.3	sum_sqrt	488	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+490	SRX7438737+	ena	768	0.3	sum_sqrt	491	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+491	SRX7438737-	ena	768	0.3	sum_sqrt	490	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+492	SRX7438748+	ena	768	0.3	sum_sqrt	493	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+493	SRX7438748-	ena	768	0.3	sum_sqrt	492	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+494	SRX7438759+	ena	768	0.3	sum_sqrt	495	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Meishan at age 2 weeks
+495	SRX7438759-	ena	768	0.3	sum_sqrt	494	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Meishan at age 2 weeks
+496	SRX7438770+	ena	768	0.3	sum_sqrt	497	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Meishan at age 2 weeks
+497	SRX7438770-	ena	768	0.3	sum_sqrt	496	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : spleen tissue of Meishan at age 2 weeks
+498	SRX7438592+	ena	768	0.3	sum_sqrt	499	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+499	SRX7438592-	ena	768	0.3	sum_sqrt	498	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+500	SRX7438781+	ena	768	0.3	sum_sqrt	501	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+501	SRX7438781-	ena	768	0.3	sum_sqrt	500	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+502	SRX7438782+	ena	768	0.3	sum_sqrt	503	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+503	SRX7438782-	ena	768	0.3	sum_sqrt	502	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+504	SRX7438793+	ena	768	0.3	sum_sqrt	505	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+505	SRX7438793-	ena	768	0.3	sum_sqrt	504	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+506	SRX7438550+	ena	768	0.3	sum_sqrt	507	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+507	SRX7438550-	ena	768	0.3	sum_sqrt	506	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+508	SRX7438804+	ena	768	0.3	sum_sqrt	509	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+509	SRX7438804-	ena	768	0.3	sum_sqrt	508	RNA:HiSeq X Ten sequencing: RNA-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+510	GSM4799544+	geo	768	0.3	sum_sqrt	511	RNA:RNA-seq from UC Davis FAANG pig adipose rep P348 / Adipose
+511	GSM4799544-	geo	768	0.3	sum_sqrt	510	RNA:RNA-seq from UC Davis FAANG pig adipose rep P348 / Adipose
+512	GSM4799545+	geo	768	0.3	sum_sqrt	513	RNA:RNA-seq from UC Davis FAANG pig adipose rep P350 / Adipose
+513	GSM4799545-	geo	768	0.3	sum_sqrt	512	RNA:RNA-seq from UC Davis FAANG pig adipose rep P350 / Adipose
+514	GSM4799550+	geo	768	0.3	sum_sqrt	515	RNA:RNA-seq from UC Davis FAANG pig cerebellum rep P348 / Cerebellum
+515	GSM4799550-	geo	768	0.3	sum_sqrt	514	RNA:RNA-seq from UC Davis FAANG pig cerebellum rep P348 / Cerebellum
+516	GSM4799551+	geo	768	0.3	sum_sqrt	517	RNA:RNA-seq from UC Davis FAANG pig cerebellum rep P350 / Cerebellum
+517	GSM4799551-	geo	768	0.3	sum_sqrt	516	RNA:RNA-seq from UC Davis FAANG pig cerebellum rep P350 / Cerebellum
+518	GSM4799556+	geo	768	0.3	sum_sqrt	519	RNA:RNA-seq from UC Davis FAANG pig cerebral cortex rep P348 / Cortex
+519	GSM4799556-	geo	768	0.3	sum_sqrt	518	RNA:RNA-seq from UC Davis FAANG pig cerebral cortex rep P348 / Cortex
+520	GSM4799557+	geo	768	0.3	sum_sqrt	521	RNA:RNA-seq from UC Davis FAANG pig cerebral cortex rep P350 / Cortex
+521	GSM4799557-	geo	768	0.3	sum_sqrt	520	RNA:RNA-seq from UC Davis FAANG pig cerebral cortex rep P350 / Cortex
+522	GSM4799562+	geo	768	0.3	sum_sqrt	523	RNA:RNA-seq from UC Davis FAANG pig hypothalamus rep P348 / Hypothalamus
+523	GSM4799562-	geo	768	0.3	sum_sqrt	522	RNA:RNA-seq from UC Davis FAANG pig hypothalamus rep P348 / Hypothalamus
+524	GSM4799563+	geo	768	0.3	sum_sqrt	525	RNA:RNA-seq from UC Davis FAANG pig hypothalamus rep P350 / Hypothalamus
+525	GSM4799563-	geo	768	0.3	sum_sqrt	524	RNA:RNA-seq from UC Davis FAANG pig hypothalamus rep P350 / Hypothalamus
+526	GSM4799568+	geo	768	0.3	sum_sqrt	527	RNA:RNA-seq from UC Davis FAANG pig liver rep P348 / Liver
+527	GSM4799568-	geo	768	0.3	sum_sqrt	526	RNA:RNA-seq from UC Davis FAANG pig liver rep P348 / Liver
+528	GSM4799569+	geo	768	0.3	sum_sqrt	529	RNA:RNA-seq from UC Davis FAANG pig liver rep P350 / Liver
+529	GSM4799569-	geo	768	0.3	sum_sqrt	528	RNA:RNA-seq from UC Davis FAANG pig liver rep P350 / Liver
+530	GSM4799574+	geo	768	0.3	sum_sqrt	531	RNA:RNA-seq from UC Davis FAANG pig lung rep P348 / Lung
+531	GSM4799574-	geo	768	0.3	sum_sqrt	530	RNA:RNA-seq from UC Davis FAANG pig lung rep P348 / Lung
+532	GSM4799575+	geo	768	0.3	sum_sqrt	533	RNA:RNA-seq from UC Davis FAANG pig lung rep P350 / Lung
+533	GSM4799575-	geo	768	0.3	sum_sqrt	532	RNA:RNA-seq from UC Davis FAANG pig lung rep P350 / Lung
+534	GSM4799580+	geo	768	0.3	sum_sqrt	535	RNA:RNA-seq from UC Davis FAANG pig skeletal muscle rep P348 / Muscle
+535	GSM4799580-	geo	768	0.3	sum_sqrt	534	RNA:RNA-seq from UC Davis FAANG pig skeletal muscle rep P348 / Muscle
+536	GSM4799581+	geo	768	0.3	sum_sqrt	537	RNA:RNA-seq from UC Davis FAANG pig skeletal muscle rep P350 / Muscle
+537	GSM4799581-	geo	768	0.3	sum_sqrt	536	RNA:RNA-seq from UC Davis FAANG pig skeletal muscle rep P350 / Muscle
+538	GSM4799586+	geo	768	0.3	sum_sqrt	539	RNA:RNA-seq from UC Davis FAANG pig spleen rep P348 / Spleen
+539	GSM4799586-	geo	768	0.3	sum_sqrt	538	RNA:RNA-seq from UC Davis FAANG pig spleen rep P348 / Spleen
+540	GSM4799587+	geo	768	0.3	sum_sqrt	541	RNA:RNA-seq from UC Davis FAANG pig spleen rep P350 / Spleen
+541	GSM4799587-	geo	768	0.3	sum_sqrt	540	RNA:RNA-seq from UC Davis FAANG pig spleen rep P350 / Spleen
+542	Pig_2cell_Else	kaessmann_2025	768	0.3	sum_sqrt	542	RNA:Pig_2cell_Else
+543	Pig_2cell_FivePrime	kaessmann_2025	768	0.3	sum_sqrt	543	RNA:Pig_2cell_FivePrime
+544	Pig_4cell_Else	kaessmann_2025	768	0.3	sum_sqrt	544	RNA:Pig_4cell_Else
+545	Pig_4cell_FivePrime	kaessmann_2025	768	0.3	sum_sqrt	545	RNA:Pig_4cell_FivePrime
+546	Pig_Day2_Else	kaessmann_2025	768	0.3	sum_sqrt	546	RNA:Pig_Day2_Else
+547	Pig_Day2_FivePrime	kaessmann_2025	768	0.3	sum_sqrt	547	RNA:Pig_Day2_FivePrime
+548	Pig_Day3_Else	kaessmann_2025	768	0.3	sum_sqrt	548	RNA:Pig_Day3_Else
+549	Pig_Day3_FivePrime	kaessmann_2025	768	0.3	sum_sqrt	549	RNA:Pig_Day3_FivePrime
+550	Pig_Morula_Else	kaessmann_2025	768	0.3	sum_sqrt	550	RNA:Pig_Morula_Else
+551	Pig_Morula_FivePrime	kaessmann_2025	768	0.3	sum_sqrt	551	RNA:Pig_Morula_FivePrime
+552	Pig_Oocyte_Else	kaessmann_2025	768	0.3	sum_sqrt	552	RNA:Pig_Oocyte_Else
+553	Pig_Oocyte_FivePrime	kaessmann_2025	768	0.3	sum_sqrt	553	RNA:Pig_Oocyte_FivePrime
+554	Pig_Zygote_Else	kaessmann_2025	768	0.3	sum_sqrt	554	RNA:Pig_Zygote_Else
+555	Pig_Zygote_FivePrime	kaessmann_2025	768	0.3	sum_sqrt	555	RNA:Pig_Zygote_FivePrime
+556	ERX2628502	ena	768	0.5	sum_sqrt	556	ATAC:ATACSEQ_SUS_1203_CD4
+557	ERX2628503	ena	768	0.5	sum_sqrt	557	ATAC:ATACSEQ_SUS_1346_CD4
+558	ERX2628504	ena	768	0.5	sum_sqrt	558	ATAC:ATACSEQ_SUS_0886_CD4
+559	ERX2628505	ena	768	0.5	sum_sqrt	559	ATAC:ATACSEQ_SUS_0999_CD4
+560	ERX2628506	ena	768	0.5	sum_sqrt	560	ATAC:ATACSEQ_SUS_1203_CD8
+561	ERX2628507	ena	768	0.5	sum_sqrt	561	ATAC:ATACSEQ_SUS_1346_CD8
+562	ERX2628508	ena	768	0.5	sum_sqrt	562	ATAC:ATACSEQ_SUS_0886_CD8
+563	ERX2628509	ena	768	0.5	sum_sqrt	563	ATAC:ATACSEQ_SUS_0999_CD8
+564	SRX7438556	ena	768	0.5	sum_sqrt	564	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+565	SRX7438557	ena	768	0.5	sum_sqrt	565	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+566	SRX7438558	ena	768	0.5	sum_sqrt	566	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+567	SRX7438559	ena	768	0.5	sum_sqrt	567	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+568	SRX7438560	ena	768	0.5	sum_sqrt	568	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+569	SRX7438562	ena	768	0.5	sum_sqrt	569	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+570	SRX7438563	ena	768	0.5	sum_sqrt	570	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+571	SRX7438564	ena	768	0.5	sum_sqrt	571	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+572	SRX7438565	ena	768	0.5	sum_sqrt	572	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+573	SRX7438566	ena	768	0.5	sum_sqrt	573	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+574	SRX7438567	ena	768	0.5	sum_sqrt	574	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+575	SRX7438568	ena	768	0.5	sum_sqrt	575	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+576	SRX7438570	ena	768	0.5	sum_sqrt	576	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+577	SRX7438571	ena	768	0.5	sum_sqrt	577	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+578	SRX7438573	ena	768	0.5	sum_sqrt	578	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+579	SRX7438574	ena	768	0.5	sum_sqrt	579	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+580	SRX7438575	ena	768	0.5	sum_sqrt	580	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+581	SRX7438576	ena	768	0.5	sum_sqrt	581	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+582	SRX7438577	ena	768	0.5	sum_sqrt	582	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+583	SRX7438579	ena	768	0.5	sum_sqrt	583	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+584	SRX7438580	ena	768	0.5	sum_sqrt	584	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+585	SRX7438581	ena	768	0.5	sum_sqrt	585	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+586	SRX7438582	ena	768	0.5	sum_sqrt	586	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+587	SRX7438585	ena	768	0.5	sum_sqrt	587	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+588	SRX7438586	ena	768	0.5	sum_sqrt	588	ATAC:HiSeq X Ten sequencing: ATAC-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+589	GSM4799608	geo	768	0.5	sum_sqrt	589	ATAC:ATAC-seq from UC Davis FAANG pig adipose rep P348 / Adipose
+590	GSM4799609	geo	768	0.5	sum_sqrt	590	ATAC:ATAC-seq from UC Davis FAANG pig adipose rep P350 / Adipose
+591	GSM4799611	geo	768	0.5	sum_sqrt	591	ATAC:ATAC-seq from UC Davis FAANG pig cerebellum rep P348 / Cerebellum
+592	GSM4799612	geo	768	0.5	sum_sqrt	592	ATAC:ATAC-seq from UC Davis FAANG pig cerebellum rep P350 / Cerebellum
+593	GSM4799615	geo	768	0.5	sum_sqrt	593	ATAC:ATAC-seq from UC Davis FAANG pig cerebral cortex rep P348 / Cortex
+594	GSM4799616	geo	768	0.5	sum_sqrt	594	ATAC:ATAC-seq from UC Davis FAANG pig cerebral cortex rep P350 / Cortex
+595	GSM4799619	geo	768	0.5	sum_sqrt	595	ATAC:ATAC-seq from UC Davis FAANG pig hypothalamus rep P348 / Hypothalamus
+596	GSM4799620	geo	768	0.5	sum_sqrt	596	ATAC:ATAC-seq from UC Davis FAANG pig hypothalamus rep P350 / Hypothalamus
+597	GSM4799623	geo	768	0.5	sum_sqrt	597	ATAC:ATAC-seq from UC Davis FAANG pig liver rep P348 / Liver
+598	GSM4799624	geo	768	0.5	sum_sqrt	598	ATAC:ATAC-seq from UC Davis FAANG pig liver rep P350 / Liver
+599	GSM4799627	geo	768	0.5	sum_sqrt	599	ATAC:ATAC-seq from UC Davis FAANG pig lung rep P348 / Lung
+600	GSM4799628	geo	768	0.5	sum_sqrt	600	ATAC:ATAC-seq from UC Davis FAANG pig lung rep P350 / Lung
+601	GSM4799631	geo	768	0.5	sum_sqrt	601	ATAC:ATAC-seq from UC Davis FAANG pig skeletal muscle rep P348 / Muscle
+602	GSM4799632	geo	768	0.5	sum_sqrt	602	ATAC:ATAC-seq from UC Davis FAANG pig skeletal muscle rep P350 / Muscle
+603	GSM4799635	geo	768	0.5	sum_sqrt	603	ATAC:ATAC-seq from UC Davis FAANG pig spleen rep P348 / Spleen
+604	GSM4799636	geo	768	0.5	sum_sqrt	604	ATAC:ATAC-seq from UC Davis FAANG pig spleen rep P350 / Spleen
+605	ERX530896	ena	128	5.0	mean	605	CHIP:H3K27Ac_rep 3
+606	ERX530983	ena	128	5.0	mean	606	CHIP:H3K27Ac_rep 2
+607	ERX530998	ena	128	5.0	mean	607	CHIP:H3K27Ac_rep 1
+608	ERX530977	ena	128	5.0	mean	608	CHIP:H3K4me3_rep 2
+609	ERX531060	ena	128	5.0	mean	609	CHIP:H3K4me3_rep 1
+610	ERX531069	ena	128	5.0	mean	610	CHIP:H3K4me3_rep 3
+611	SRX7438551	ena	128	5.0	mean	611	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : thymus tissue of Large White at age 2 weeks
+612	SRX7438554	ena	128	5.0	mean	612	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : thymus tissue of Large White at age 2 weeks
+613	SRX7438553	ena	128	5.0	mean	613	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : thymus tissue of Large White at age 2 weeks
+614	SRX7438814	ena	128	5.0	mean	614	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : thymus tissue of Large White at age 2 weeks
+615	SRX7438618	ena	128	5.0	mean	615	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+616	SRX7438621	ena	128	5.0	mean	616	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+617	SRX7438617	ena	128	5.0	mean	617	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+618	SRX7438620	ena	128	5.0	mean	618	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : fat tissue of Duroc at age 2 weeks
+619	SRX7438623	ena	128	5.0	mean	619	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+620	SRX7438627	ena	128	5.0	mean	620	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+621	SRX7438624	ena	128	5.0	mean	621	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+622	SRX7438628	ena	128	5.0	mean	622	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : heart tissue of Duroc at age 2 weeks
+623	SRX7438630	ena	128	5.0	mean	623	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+624	SRX7438633	ena	128	5.0	mean	624	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+625	SRX7438631	ena	128	5.0	mean	625	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+626	SRX7438634	ena	128	5.0	mean	626	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : liver tissue of Duroc at age 2 weeks
+627	SRX7438637	ena	128	5.0	mean	627	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+628	SRX7438640	ena	128	5.0	mean	628	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+629	SRX7438638	ena	128	5.0	mean	629	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+630	SRX7438641	ena	128	5.0	mean	630	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : muscle tissue of Duroc at age 2 weeks
+631	SRX7438643	ena	128	5.0	mean	631	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+632	SRX7438646	ena	128	5.0	mean	632	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+633	SRX7438644	ena	128	5.0	mean	633	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+634	SRX7438648	ena	128	5.0	mean	634	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : spleen tissue of Duroc at age 2 weeks
+635	SRX7438650	ena	128	5.0	mean	635	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+636	SRX7438653	ena	128	5.0	mean	636	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+637	SRX7438651	ena	128	5.0	mean	637	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+638	SRX7438654	ena	128	5.0	mean	638	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : fat tissue of Meishan at age 2 weeks
+639	SRX7438656	ena	128	5.0	mean	639	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : heart tissue of Meishan at age 2 weeks
+640	SRX7438660	ena	128	5.0	mean	640	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : heart tissue of Meishan at age 2 weeks
+641	SRX7438657	ena	128	5.0	mean	641	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : heart tissue of Meishan at age 2 weeks
+642	SRX7438661	ena	128	5.0	mean	642	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : heart tissue of Meishan at age 2 weeks
+643	SRX7438663	ena	128	5.0	mean	643	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+644	SRX7438666	ena	128	5.0	mean	644	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+645	SRX7438664	ena	128	5.0	mean	645	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+646	SRX7438667	ena	128	5.0	mean	646	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : liver tissue of Meishan at age 2 weeks
+647	SRX7438672	ena	128	5.0	mean	647	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+648	SRX7438675	ena	128	5.0	mean	648	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+649	SRX7438673	ena	128	5.0	mean	649	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+650	SRX7438676	ena	128	5.0	mean	650	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : muscle tissue of Meishan at age 2 weeks
+651	SRX7438679	ena	128	5.0	mean	651	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : spleen tissue of Meishan at age 2 weeks
+652	SRX7438683	ena	128	5.0	mean	652	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : spleen tissue of Meishan at age 2 weeks
+653	SRX7438678	ena	128	5.0	mean	653	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : spleen tissue of Meishan at age 2 weeks
+654	SRX7438681	ena	128	5.0	mean	654	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : spleen tissue of Meishan at age 2 weeks
+655	SRX7438686	ena	128	5.0	mean	655	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+656	SRX7438689	ena	128	5.0	mean	656	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+657	SRX7438685	ena	128	5.0	mean	657	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+658	SRX7438688	ena	128	5.0	mean	658	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : fat tissue of Enshi Black at age 2 weeks
+659	SRX7438691	ena	128	5.0	mean	659	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+660	SRX7438695	ena	128	5.0	mean	660	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+661	SRX7438692	ena	128	5.0	mean	661	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+662	SRX7438696	ena	128	5.0	mean	662	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : heart tissue of Enshi Black at age 2 weeks
+663	SRX7438698	ena	128	5.0	mean	663	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+664	SRX7438701	ena	128	5.0	mean	664	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+665	SRX7438699	ena	128	5.0	mean	665	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+666	SRX7438702	ena	128	5.0	mean	666	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : liver tissue of Enshi Black at age 2 weeks
+667	SRX7438705	ena	128	5.0	mean	667	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+668	SRX7438708	ena	128	5.0	mean	668	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+669	SRX7438706	ena	128	5.0	mean	669	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+670	SRX7438709	ena	128	5.0	mean	670	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : muscle tissue of Enshi Black at age 2 weeks
+671	SRX7438711	ena	128	5.0	mean	671	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+672	SRX7438714	ena	128	5.0	mean	672	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+673	SRX7438712	ena	128	5.0	mean	673	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+674	SRX7438716	ena	128	5.0	mean	674	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : spleen tissue of Enshi Black at age 2 weeks
+675	SRX7438718	ena	128	5.0	mean	675	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : cerebellum tissue of Enshi Black at age 2 weeks
+676	SRX7438719	ena	128	5.0	mean	676	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : cerebellum tissue of Enshi Black at age 2 weeks
+677	SRX7438721	ena	128	5.0	mean	677	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : cerebrum tissue of Enshi Black at age 2 weeks
+678	SRX7438722	ena	128	5.0	mean	678	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : cerebrum tissue of Enshi Black at age 2 weeks
+679	SRX7438724	ena	128	5.0	mean	679	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : duodenum tissue of Enshi Black at age 2 weeks
+680	SRX7438725	ena	128	5.0	mean	680	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : duodenum tissue of Enshi Black at age 2 weeks
+681	SRX7438728	ena	128	5.0	mean	681	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : kidney tissue of Enshi Black at age 2 weeks
+682	SRX7438729	ena	128	5.0	mean	682	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : kidney tissue of Enshi Black at age 2 weeks
+683	SRX7438731	ena	128	5.0	mean	683	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : lung tissue of Enshi Black at age 2 weeks
+684	SRX7438732	ena	128	5.0	mean	684	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : lung tissue of Enshi Black at age 2 weeks
+685	SRX7438734	ena	128	5.0	mean	685	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : pancreas tissue of Enshi Black at age 2 weeks
+686	SRX7438735	ena	128	5.0	mean	686	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : pancreas tissue of Enshi Black at age 2 weeks
+687	SRX7438738	ena	128	5.0	mean	687	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : thymus tissue of Enshi Black at age 2 weeks
+688	SRX7438739	ena	128	5.0	mean	688	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : thymus tissue of Enshi Black at age 2 weeks
+689	SRX7438741	ena	128	5.0	mean	689	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+690	SRX7438744	ena	128	5.0	mean	690	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+691	SRX7438742	ena	128	5.0	mean	691	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+692	SRX7438745	ena	128	5.0	mean	692	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : fat tissue of Large White at age 2 weeks
+693	SRX7438747	ena	128	5.0	mean	693	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : heart tissue of Large White at age 2 weeks
+694	SRX7438751	ena	128	5.0	mean	694	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : heart tissue of Large White at age 2 weeks
+695	SRX7438749	ena	128	5.0	mean	695	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : heart tissue of Large White at age 2 weeks
+696	SRX7438752	ena	128	5.0	mean	696	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : heart tissue of Large White at age 2 weeks
+697	SRX7438754	ena	128	5.0	mean	697	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+698	SRX7438757	ena	128	5.0	mean	698	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+699	SRX7438755	ena	128	5.0	mean	699	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+700	SRX7438758	ena	128	5.0	mean	700	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : liver tissue of Large White at age 2 weeks
+701	SRX7438761	ena	128	5.0	mean	701	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+702	SRX7438764	ena	128	5.0	mean	702	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+703	SRX7438762	ena	128	5.0	mean	703	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+704	SRX7438765	ena	128	5.0	mean	704	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : muscle tissue of Large White at age 2 weeks
+705	SRX7438767	ena	128	5.0	mean	705	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : spleen tissue of Large White at age 2 weeks
+706	SRX7438771	ena	128	5.0	mean	706	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : spleen tissue of Large White at age 2 weeks
+707	SRX7438768	ena	128	5.0	mean	707	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : spleen tissue of Large White at age 2 weeks
+708	SRX7438772	ena	128	5.0	mean	708	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : spleen tissue of Large White at age 2 weeks
+709	SRX7438775	ena	128	5.0	mean	709	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : cerebellum tissue of Large White at age 2 weeks
+710	SRX7438778	ena	128	5.0	mean	710	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : cerebellum tissue of Large White at age 2 weeks
+711	SRX7438774	ena	128	5.0	mean	711	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : cerebellum tissue of Large White at age 2 weeks
+712	SRX7438777	ena	128	5.0	mean	712	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : cerebellum tissue of Large White at age 2 weeks
+713	SRX7438780	ena	128	5.0	mean	713	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : cerebrum tissue of Large White at age 2 weeks
+714	SRX7438785	ena	128	5.0	mean	714	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : cerebrum tissue of Large White at age 2 weeks
+715	SRX7438783	ena	128	5.0	mean	715	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : cerebrum tissue of Large White at age 2 weeks
+716	SRX7438786	ena	128	5.0	mean	716	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : cerebrum tissue of Large White at age 2 weeks
+717	SRX7438788	ena	128	5.0	mean	717	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : duodenum tissue of Large White at age 2 weeks
+718	SRX7438791	ena	128	5.0	mean	718	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : duodenum tissue of Large White at age 2 weeks
+719	SRX7438789	ena	128	5.0	mean	719	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : duodenum tissue of Large White at age 2 weeks
+720	SRX7438792	ena	128	5.0	mean	720	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : duodenum tissue of Large White at age 2 weeks
+721	SRX7438795	ena	128	5.0	mean	721	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : kidney tissue of Large White at age 2 weeks
+722	SRX7438798	ena	128	5.0	mean	722	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : kidney tissue of Large White at age 2 weeks
+723	SRX7438796	ena	128	5.0	mean	723	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : kidney tissue of Large White at age 2 weeks
+724	SRX7438799	ena	128	5.0	mean	724	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : kidney tissue of Large White at age 2 weeks
+725	SRX7438801	ena	128	5.0	mean	725	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : lung tissue of Large White at age 2 weeks
+726	SRX7438805	ena	128	5.0	mean	726	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : lung tissue of Large White at age 2 weeks
+727	SRX7438802	ena	128	5.0	mean	727	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : lung tissue of Large White at age 2 weeks
+728	SRX7438806	ena	128	5.0	mean	728	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : lung tissue of Large White at age 2 weeks
+729	SRX7438808	ena	128	5.0	mean	729	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : pancreas tissue of Large White at age 2 weeks
+730	SRX7438811	ena	128	5.0	mean	730	CHIP:HiSeq X Ten sequencing: H3K27ac ChIP-Seq of Sus scrofa : pancreas tissue of Large White at age 2 weeks
+731	SRX7438809	ena	128	5.0	mean	731	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : pancreas tissue of Large White at age 2 weeks
+732	SRX7438812	ena	128	5.0	mean	732	CHIP:HiSeq X Ten sequencing: H3K4me3 ChIP-Seq of Sus scrofa : pancreas tissue of Large White at age 2 weeks
+733	GSM4799659	geo	128	5.0	mean	733	CHIP:CTCF from UC Davis FAANG pig adipose rep P348 / Adipose
+734	GSM4799660	geo	128	5.0	mean	734	CHIP:CTCF from UC Davis FAANG pig adipose rep P350 / Adipose
+735	GSM4799665	geo	128	5.0	mean	735	CHIP:CTCF from UC Davis FAANG pig cerebellum rep P348 / Cerebellum
+736	GSM4799666	geo	128	5.0	mean	736	CHIP:CTCF from UC Davis FAANG pig cerebellum rep P350 / Cerebellum
+737	GSM4799671	geo	128	5.0	mean	737	CHIP:CTCF from UC Davis FAANG pig cerebral cortex rep P348 / Cortex
+738	GSM4799672	geo	128	5.0	mean	738	CHIP:CTCF from UC Davis FAANG pig cerebral cortex rep P350 / Cortex
+739	GSM4799677	geo	128	5.0	mean	739	CHIP:CTCF from UC Davis FAANG pig hypothalamus rep P348 / Hypothalamus
+740	GSM4799678	geo	128	5.0	mean	740	CHIP:CTCF from UC Davis FAANG pig hypothalamus rep P350 / Hypothalamus
+741	GSM4799683	geo	128	5.0	mean	741	CHIP:CTCF from UC Davis FAANG pig liver rep P348 / Liver
+742	GSM4799684	geo	128	5.0	mean	742	CHIP:CTCF from UC Davis FAANG pig liver rep P350 / Liver
+743	GSM4799689	geo	128	5.0	mean	743	CHIP:CTCF from UC Davis FAANG pig lung rep P348 / Lung
+744	GSM4799690	geo	128	5.0	mean	744	CHIP:CTCF from UC Davis FAANG pig lung rep P350 / Lung
+745	GSM4799695	geo	128	5.0	mean	745	CHIP:CTCF from UC Davis FAANG pig skeletal muscle rep P348 / Muscle
+746	GSM4799696	geo	128	5.0	mean	746	CHIP:CTCF from UC Davis FAANG pig skeletal muscle rep P350 / Muscle
+747	GSM4799701	geo	128	5.0	mean	747	CHIP:CTCF from UC Davis FAANG pig spleen rep P348 / Spleen
+748	GSM4799702	geo	128	5.0	mean	748	CHIP:CTCF from UC Davis FAANG pig spleen rep P350 / Spleen
+749	GSM4799722	geo	128	5.0	mean	749	CHIP:H3K27ac from UC Davis FAANG pig adipose rep P348 / Adipose
+750	GSM4799723	geo	128	5.0	mean	750	CHIP:H3K27ac from UC Davis FAANG pig adipose rep P350 / Adipose
+751	GSM4799728	geo	128	5.0	mean	751	CHIP:H3K27ac from UC Davis FAANG pig cerebellum rep P348 / Cerebellum
+752	GSM4799729	geo	128	5.0	mean	752	CHIP:H3K27ac from UC Davis FAANG pig cerebellum rep P350 / Cerebellum
+753	GSM4799734	geo	128	5.0	mean	753	CHIP:H3K27ac from UC Davis FAANG pig cerebral cortex rep P348 / Cortex
+754	GSM4799735	geo	128	5.0	mean	754	CHIP:H3K27ac from UC Davis FAANG pig cerebral cortex rep P350 / Cortex
+755	GSM4799740	geo	128	5.0	mean	755	CHIP:H3K27ac from UC Davis FAANG pig hypothalamus rep P348 / Hypothalamus
+756	GSM4799741	geo	128	5.0	mean	756	CHIP:H3K27ac from UC Davis FAANG pig hypothalamus rep P350 / Hypothalamus
+757	GSM4799746	geo	128	5.0	mean	757	CHIP:H3K27ac from UC Davis FAANG pig liver rep P348 / Liver
+758	GSM4799747	geo	128	5.0	mean	758	CHIP:H3K27ac from UC Davis FAANG pig liver rep P350 / Liver
+759	GSM4799752	geo	128	5.0	mean	759	CHIP:H3K27ac from UC Davis FAANG pig lung rep P348 / Lung
+760	GSM4799753	geo	128	5.0	mean	760	CHIP:H3K27ac from UC Davis FAANG pig lung rep P350 / Lung
+761	GSM4799758	geo	128	5.0	mean	761	CHIP:H3K27ac from UC Davis FAANG pig skeletal muscle rep P348 / Muscle
+762	GSM4799759	geo	128	5.0	mean	762	CHIP:H3K27ac from UC Davis FAANG pig skeletal muscle rep P350 / Muscle
+763	GSM4799764	geo	128	5.0	mean	763	CHIP:H3K27ac from UC Davis FAANG pig spleen rep P348 / Spleen
+764	GSM4799765	geo	128	5.0	mean	764	CHIP:H3K27ac from UC Davis FAANG pig spleen rep P350 / Spleen
+765	GSM4799770	geo	128	5.0	mean	765	CHIP:H3K27me3 from UC Davis FAANG pig adipose rep P348 / Adipose
+766	GSM4799771	geo	128	5.0	mean	766	CHIP:H3K27me3 from UC Davis FAANG pig adipose rep P350 / Adipose
+767	GSM4799776	geo	128	5.0	mean	767	CHIP:H3K27me3 from UC Davis FAANG pig cerebellum rep P348 / Cerebellum
+768	GSM4799777	geo	128	5.0	mean	768	CHIP:H3K27me3 from UC Davis FAANG pig cerebellum rep P350 / Cerebellum
+769	GSM4799782	geo	128	5.0	mean	769	CHIP:H3K27me3 from UC Davis FAANG pig cerebral cortex rep P348 / Cortex
+770	GSM4799783	geo	128	5.0	mean	770	CHIP:H3K27me3 from UC Davis FAANG pig cerebral cortex rep P350 / Cortex
+771	GSM4799788	geo	128	5.0	mean	771	CHIP:H3K27me3 from UC Davis FAANG pig hypothalamus rep P348 / Hypothalamus
+772	GSM4799789	geo	128	5.0	mean	772	CHIP:H3K27me3 from UC Davis FAANG pig hypothalamus rep P350 / Hypothalamus
+773	GSM4799794	geo	128	5.0	mean	773	CHIP:H3K27me3 from UC Davis FAANG pig liver rep P348 / Liver
+774	GSM4799795	geo	128	5.0	mean	774	CHIP:H3K27me3 from UC Davis FAANG pig liver rep P350 / Liver
+775	GSM4799800	geo	128	5.0	mean	775	CHIP:H3K27me3 from UC Davis FAANG pig lung rep P348 / Lung
+776	GSM4799801	geo	128	5.0	mean	776	CHIP:H3K27me3 from UC Davis FAANG pig lung rep P350 / Lung
+777	GSM4799806	geo	128	5.0	mean	777	CHIP:H3K27me3 from UC Davis FAANG pig skeletal muscle rep P348 / Muscle
+778	GSM4799807	geo	128	5.0	mean	778	CHIP:H3K27me3 from UC Davis FAANG pig skeletal muscle rep P350 / Muscle
+779	GSM4799812	geo	128	5.0	mean	779	CHIP:H3K27me3 from UC Davis FAANG pig spleen rep P348 / Spleen
+780	GSM4799813	geo	128	5.0	mean	780	CHIP:H3K27me3 from UC Davis FAANG pig spleen rep P350 / Spleen
+781	GSM4800042	geo	128	5.0	mean	781	CHIP:H3K4me1 from UC Davis FAANG pig adipose rep P348 / Adipose
+782	GSM4800043	geo	128	5.0	mean	782	CHIP:H3K4me1 from UC Davis FAANG pig adipose rep P350 / Adipose
+783	GSM4800048	geo	128	5.0	mean	783	CHIP:H3K4me1 from UC Davis FAANG pig cerebellum rep P348 / Cerebellum
+784	GSM4800049	geo	128	5.0	mean	784	CHIP:H3K4me1 from UC Davis FAANG pig cerebellum rep P350 / Cerebellum
+785	GSM4800054	geo	128	5.0	mean	785	CHIP:H3K4me1 from UC Davis FAANG pig cerebral cortex rep P348 / Cortex
+786	GSM4800055	geo	128	5.0	mean	786	CHIP:H3K4me1 from UC Davis FAANG pig cerebral cortex rep P350 / Cortex
+787	GSM4800060	geo	128	5.0	mean	787	CHIP:H3K4me1 from UC Davis FAANG pig hypothalamus rep P348 / Hypothalamus
+788	GSM4800061	geo	128	5.0	mean	788	CHIP:H3K4me1 from UC Davis FAANG pig hypothalamus rep P350 / Hypothalamus
+789	GSM4800066	geo	128	5.0	mean	789	CHIP:H3K4me1 from UC Davis FAANG pig liver rep P348 / Liver
+790	GSM4800067	geo	128	5.0	mean	790	CHIP:H3K4me1 from UC Davis FAANG pig liver rep P350 / Liver
+791	GSM4800072	geo	128	5.0	mean	791	CHIP:H3K4me1 from UC Davis FAANG pig lung rep P348 / Lung
+792	GSM4800073	geo	128	5.0	mean	792	CHIP:H3K4me1 from UC Davis FAANG pig lung rep P350 / Lung
+793	GSM4800078	geo	128	5.0	mean	793	CHIP:H3K4me1 from UC Davis FAANG pig skeletal muscle rep P348 / Muscle
+794	GSM4800079	geo	128	5.0	mean	794	CHIP:H3K4me1 from UC Davis FAANG pig skeletal muscle rep P350 / Muscle
+795	GSM4800084	geo	128	5.0	mean	795	CHIP:H3K4me1 from UC Davis FAANG pig spleen rep P348 / Spleen
+796	GSM4800085	geo	128	5.0	mean	796	CHIP:H3K4me1 from UC Davis FAANG pig spleen rep P350 / Spleen
+797	GSM4800102	geo	128	5.0	mean	797	CHIP:H3K4me3 from UC Davis FAANG pig adipose rep P348 / Adipose
+798	GSM4800103	geo	128	5.0	mean	798	CHIP:H3K4me3 from UC Davis FAANG pig adipose rep P350 / Adipose
+799	GSM4800108	geo	128	5.0	mean	799	CHIP:H3K4me3 from UC Davis FAANG pig cerebellum rep P348 / Cerebellum
+800	GSM4800109	geo	128	5.0	mean	800	CHIP:H3K4me3 from UC Davis FAANG pig cerebellum rep P350 / Cerebellum
+801	GSM4800114	geo	128	5.0	mean	801	CHIP:H3K4me3 from UC Davis FAANG pig cerebral cortex rep P348 / Cortex
+802	GSM4800115	geo	128	5.0	mean	802	CHIP:H3K4me3 from UC Davis FAANG pig cerebral cortex rep P350 / Cortex
+803	GSM4800120	geo	128	5.0	mean	803	CHIP:H3K4me3 from UC Davis FAANG pig hypothalamus rep P348 / Hypothalamus
+804	GSM4800121	geo	128	5.0	mean	804	CHIP:H3K4me3 from UC Davis FAANG pig hypothalamus rep P350 / Hypothalamus
+805	GSM4800126	geo	128	5.0	mean	805	CHIP:H3K4me3 from UC Davis FAANG pig liver rep P348 / Liver
+806	GSM4800127	geo	128	5.0	mean	806	CHIP:H3K4me3 from UC Davis FAANG pig liver rep P350 / Liver
+807	GSM4800132	geo	128	5.0	mean	807	CHIP:H3K4me3 from UC Davis FAANG pig lung rep P348 / Lung
+808	GSM4800133	geo	128	5.0	mean	808	CHIP:H3K4me3 from UC Davis FAANG pig lung rep P350 / Lung
+809	GSM4800138	geo	128	5.0	mean	809	CHIP:H3K4me3 from UC Davis FAANG pig skeletal muscle rep P348 / Muscle
+810	GSM4800139	geo	128	5.0	mean	810	CHIP:H3K4me3 from UC Davis FAANG pig skeletal muscle rep P350 / Muscle
+811	GSM4800144	geo	128	5.0	mean	811	CHIP:H3K4me3 from UC Davis FAANG pig spleen rep P348 / Spleen
+812	GSM4800145	geo	128	5.0	mean	812	CHIP:H3K4me3 from UC Davis FAANG pig spleen rep P350 / Spleen

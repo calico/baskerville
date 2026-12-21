@@ -1,0 +1,175 @@
+	identifier	source	clip	scale	sum_stat	strand_pair	description
+0	SRX3088666+	ena	768	0.3	sum_sqrt	1	RNA:Illumina HiSeq 4000 sequencing: marmoset kidney RNA-seq
+1	SRX3088666-	ena	768	0.3	sum_sqrt	0	RNA:Illumina HiSeq 4000 sequencing: marmoset kidney RNA-seq
+2	SRX3088667+	ena	768	0.3	sum_sqrt	3	RNA:Illumina HiSeq 4000 sequencing: marmoset liver RNA-seq
+3	SRX3088667-	ena	768	0.3	sum_sqrt	2	RNA:Illumina HiSeq 4000 sequencing: marmoset liver RNA-seq
+4	SRX3088668+	ena	768	0.3	sum_sqrt	5	RNA:Illumina HiSeq 4000 sequencing: marmoset lung RNA-seq
+5	SRX3088668-	ena	768	0.3	sum_sqrt	4	RNA:Illumina HiSeq 4000 sequencing: marmoset lung RNA-seq
+6	SRX3088669+	ena	768	0.3	sum_sqrt	7	RNA:Illumina HiSeq 4000 sequencing: marmoset muscle RNA-seq
+7	SRX3088669-	ena	768	0.3	sum_sqrt	6	RNA:Illumina HiSeq 4000 sequencing: marmoset muscle RNA-seq
+8	SRX3088670+	ena	768	0.3	sum_sqrt	9	RNA:Illumina HiSeq 4000 sequencing: marmoset brain RNA-seq
+9	SRX3088670-	ena	768	0.3	sum_sqrt	8	RNA:Illumina HiSeq 4000 sequencing: marmoset brain RNA-seq
+10	SRX3088671+	ena	768	0.3	sum_sqrt	11	RNA:Illumina HiSeq 4000 sequencing: marmoset eye RNA-seq
+11	SRX3088671-	ena	768	0.3	sum_sqrt	10	RNA:Illumina HiSeq 4000 sequencing: marmoset eye RNA-seq
+12	SRX3088672+	ena	768	0.3	sum_sqrt	13	RNA:Illumina HiSeq 4000 sequencing: marmoset heart RNA-seq
+13	SRX3088672-	ena	768	0.3	sum_sqrt	12	RNA:Illumina HiSeq 4000 sequencing: marmoset heart RNA-seq
+14	SRX3088673+	ena	768	0.3	sum_sqrt	15	RNA:Illumina HiSeq 4000 sequencing: marmoset intestine RNA-seq
+15	SRX3088673-	ena	768	0.3	sum_sqrt	14	RNA:Illumina HiSeq 4000 sequencing: marmoset intestine RNA-seq
+16	SRX3088674+	ena	768	0.3	sum_sqrt	17	RNA:Illumina HiSeq 4000 sequencing: marmoset retina RNA-seq
+17	SRX3088674-	ena	768	0.3	sum_sqrt	16	RNA:Illumina HiSeq 4000 sequencing: marmoset retina RNA-seq
+18	SRX3088675+	ena	768	0.3	sum_sqrt	19	RNA:Illumina HiSeq 4000 sequencing: marmoset skin RNA-seq
+19	SRX3088675-	ena	768	0.3	sum_sqrt	18	RNA:Illumina HiSeq 4000 sequencing: marmoset skin RNA-seq
+20	SRX7158187+	ena	768	0.3	sum_sqrt	21	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female brain stem
+21	SRX7158187-	ena	768	0.3	sum_sqrt	20	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female brain stem
+22	SRX7158188+	ena	768	0.3	sum_sqrt	23	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female cerebellum
+23	SRX7158188-	ena	768	0.3	sum_sqrt	22	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female cerebellum
+24	SRX7158189+	ena	768	0.3	sum_sqrt	25	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female hippocampus
+25	SRX7158189-	ena	768	0.3	sum_sqrt	24	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female hippocampus
+26	SRX7158190+	ena	768	0.3	sum_sqrt	27	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female prefrontal cortex
+27	SRX7158190-	ena	768	0.3	sum_sqrt	26	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female prefrontal cortex
+28	SRX7158191+	ena	768	0.3	sum_sqrt	29	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female spinal cord
+29	SRX7158191-	ena	768	0.3	sum_sqrt	28	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female spinal cord
+30	SRX7158192+	ena	768	0.3	sum_sqrt	31	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female striatum
+31	SRX7158192-	ena	768	0.3	sum_sqrt	30	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female striatum
+32	SRX7158193+	ena	768	0.3	sum_sqrt	33	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female thalamus
+33	SRX7158193-	ena	768	0.3	sum_sqrt	32	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult female thalamus
+34	SRX7158194+	ena	768	0.3	sum_sqrt	35	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult fetal visual cortex
+35	SRX7158194-	ena	768	0.3	sum_sqrt	34	RNA:Illumina HiSeq 4000 sequencing: RNA-seq of marmoset: adult fetal visual cortex
+36	SRX843207+	ena	768	0.3	sum_sqrt	37	RNA:Illumina HiSeq 2000 sequencing: Bone marrow sample from a female marmoset.: Sample Marmoset_BoneMarrow_250
+37	SRX843207-	ena	768	0.3	sum_sqrt	36	RNA:Illumina HiSeq 2000 sequencing: Bone marrow sample from a female marmoset.: Sample Marmoset_BoneMarrow_250
+38	SRX843208+	ena	768	0.3	sum_sqrt	39	RNA:Illumina HiSeq 2000 sequencing: Brain left hemisphere sample from a female marmoset.: Sample Marmoset_BrainLeftHemisphere_253
+39	SRX843208-	ena	768	0.3	sum_sqrt	38	RNA:Illumina HiSeq 2000 sequencing: Brain left hemisphere sample from a female marmoset.: Sample Marmoset_BrainLeftHemisphere_253
+40	SRX843209+	ena	768	0.3	sum_sqrt	41	RNA:Illumina HiSeq 2000 sequencing: Brain pituitary sample from a female marmoset.: Sample Marmoset_BrainPituitary_247
+41	SRX843209-	ena	768	0.3	sum_sqrt	40	RNA:Illumina HiSeq 2000 sequencing: Brain pituitary sample from a female marmoset.: Sample Marmoset_BrainPituitary_247
+42	SRX843210+	ena	768	0.3	sum_sqrt	43	RNA:Illumina HiSeq 2000 sequencing: Brian right hemisphere sample from a female marmoset.: Sample Marmoset_BrainRightHemisphere_252
+43	SRX843210-	ena	768	0.3	sum_sqrt	42	RNA:Illumina HiSeq 2000 sequencing: Brian right hemisphere sample from a female marmoset.: Sample Marmoset_BrainRightHemisphere_252
+44	SRX843211+	ena	768	0.3	sum_sqrt	45	RNA:Illumina HiSeq 2000 sequencing: Colon sample from a female marmoset.: Sample Marmoset_Colon_249
+45	SRX843211-	ena	768	0.3	sum_sqrt	44	RNA:Illumina HiSeq 2000 sequencing: Colon sample from a female marmoset.: Sample Marmoset_Colon_249
+46	SRX843212+	ena	768	0.3	sum_sqrt	47	RNA:Illumina HiSeq 2000 sequencing: Heart sample from a female marmoset.: Sample Marmoset_Heart_241
+47	SRX843212-	ena	768	0.3	sum_sqrt	46	RNA:Illumina HiSeq 2000 sequencing: Heart sample from a female marmoset.: Sample Marmoset_Heart_241
+48	SRX843213+	ena	768	0.3	sum_sqrt	49	RNA:Illumina HiSeq 2000 sequencing: Heart sample from a female marmoset.: Sample Marmoset_Heart_241
+49	SRX843213-	ena	768	0.3	sum_sqrt	48	RNA:Illumina HiSeq 2000 sequencing: Heart sample from a female marmoset.: Sample Marmoset_Heart_241
+50	SRX843214+	ena	768	0.3	sum_sqrt	51	RNA:Illumina HiSeq 2000 sequencing: Kidney sample from a female marmoset.: Sample Marmoset_Kidney_240
+51	SRX843214-	ena	768	0.3	sum_sqrt	50	RNA:Illumina HiSeq 2000 sequencing: Kidney sample from a female marmoset.: Sample Marmoset_Kidney_240
+52	SRX843215+	ena	768	0.3	sum_sqrt	53	RNA:Illumina HiSeq 2000 sequencing: Liver sample from a female marmoset.: Sample Marmoset_Liver_237
+53	SRX843215-	ena	768	0.3	sum_sqrt	52	RNA:Illumina HiSeq 2000 sequencing: Liver sample from a female marmoset.: Sample Marmoset_Liver_237
+54	SRX843216+	ena	768	0.3	sum_sqrt	55	RNA:Illumina HiSeq 2000 sequencing: Lung sample from a female marmoset.: Sample Marmoset_Lung_238
+55	SRX843216-	ena	768	0.3	sum_sqrt	54	RNA:Illumina HiSeq 2000 sequencing: Lung sample from a female marmoset.: Sample Marmoset_Lung_238
+56	SRX843217+	ena	768	0.3	sum_sqrt	57	RNA:Illumina HiSeq 2000 sequencing: Lymph node sample from a female marmoset.: Sample Marmoset_Lymphnode_248
+57	SRX843217-	ena	768	0.3	sum_sqrt	56	RNA:Illumina HiSeq 2000 sequencing: Lymph node sample from a female marmoset.: Sample Marmoset_Lymphnode_248
+58	SRX843218+	ena	768	0.3	sum_sqrt	59	RNA:Illumina HiSeq 2000 sequencing: Skeletal muscle sample from a female marmoset.: Sample Marmoset_SkeletalMuscle_242
+59	SRX843218-	ena	768	0.3	sum_sqrt	58	RNA:Illumina HiSeq 2000 sequencing: Skeletal muscle sample from a female marmoset.: Sample Marmoset_SkeletalMuscle_242
+60	SRX843219+	ena	768	0.3	sum_sqrt	61	RNA:Illumina HiSeq 2000 sequencing: Spleen sample from a female marmoset.: Sample Marmoset_Spleen_246
+61	SRX843219-	ena	768	0.3	sum_sqrt	60	RNA:Illumina HiSeq 2000 sequencing: Spleen sample from a female marmoset.: Sample Marmoset_Spleen_246
+62	ERX530929	ena	128	5.0	mean	62	CHIP:H3K4me3_rep 1
+63	ERX531012	ena	128	5.0	mean	63	CHIP:H3K4me3_rep 3
+64	ERX531034	ena	128	5.0	mean	64	CHIP:H3K4me3_rep 2
+65	ERX530951	ena	128	5.0	mean	65	CHIP:H3K27Ac_rep 2
+66	ERX531003	ena	128	5.0	mean	66	CHIP:H3K27Ac_rep 3
+67	ERX531058	ena	128	5.0	mean	67	CHIP:H3K27Ac_rep 1
+68	GABA_DN_defined__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	68	ATAC:GABA_DN_defined__02_GD73__sm019
+69	GABA_DN_defined__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	69	ATAC:GABA_DN_defined__02_GD73__sm028
+70	GABA_DN_defined__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	70	ATAC:GABA_DN_defined__03_GD76__sm011
+71	GABA_DN_defined__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	71	ATAC:GABA_DN_defined__03_GD76__sm015
+72	GABA_DN_defined__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	72	ATAC:GABA_DN_defined__04_GD82__sm039
+73	GABA_DN_defined__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	73	ATAC:GABA_DN_defined__04_GD82__sm067
+74	GCP__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	74	ATAC:GCP__03_GD76__sm011
+75	GCP__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	75	ATAC:GCP__03_GD76__sm015
+76	GCP__05_P0__sm010	kaessmann_2025_2	768	0.5	sum_sqrt	76	ATAC:GCP__05_P0__sm010
+77	GCP__05_P0__sm012	kaessmann_2025_2	768	0.5	sum_sqrt	77	ATAC:GCP__05_P0__sm012
+78	GC_defined__05_P0__sm010	kaessmann_2025_2	768	0.5	sum_sqrt	78	ATAC:GC_defined__05_P0__sm010
+79	GC_defined__05_P0__sm012	kaessmann_2025_2	768	0.5	sum_sqrt	79	ATAC:GC_defined__05_P0__sm012
+80	GC_defined__06_P60__sm029	kaessmann_2025_2	768	0.5	sum_sqrt	80	ATAC:GC_defined__06_P60__sm029
+81	GC_defined__06_P60__sm040	kaessmann_2025_2	768	0.5	sum_sqrt	81	ATAC:GC_defined__06_P60__sm040
+82	GC_defined__07_adult__sm030	kaessmann_2025_2	768	0.5	sum_sqrt	82	ATAC:GC_defined__07_adult__sm030
+83	GC_defined__07_adult__sm041	kaessmann_2025_2	768	0.5	sum_sqrt	83	ATAC:GC_defined__07_adult__sm041
+84	GC_defined__08_adult_WMenr__sm062	kaessmann_2025_2	768	0.5	sum_sqrt	84	ATAC:GC_defined__08_adult_WMenr__sm062
+85	GC_defined__08_adult_WMenr__sm063	kaessmann_2025_2	768	0.5	sum_sqrt	85	ATAC:GC_defined__08_adult_WMenr__sm063
+86	GC_diff_1__05_P0__sm010	kaessmann_2025_2	768	0.5	sum_sqrt	86	ATAC:GC_diff_1__05_P0__sm010
+87	GC_diff_1__05_P0__sm012	kaessmann_2025_2	768	0.5	sum_sqrt	87	ATAC:GC_diff_1__05_P0__sm012
+88	GC_diff_2__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	88	ATAC:GC_diff_2__04_GD82__sm039
+89	GC_diff_2__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	89	ATAC:GC_diff_2__04_GD82__sm067
+90	GC_diff_2__05_P0__sm010	kaessmann_2025_2	768	0.5	sum_sqrt	90	ATAC:GC_diff_2__05_P0__sm010
+91	GC_diff_2__05_P0__sm012	kaessmann_2025_2	768	0.5	sum_sqrt	91	ATAC:GC_diff_2__05_P0__sm012
+92	NTZ_neuroblast__01_GD70-72__sm042	kaessmann_2025_2	768	0.5	sum_sqrt	92	ATAC:NTZ_neuroblast__01_GD70-72__sm042
+93	NTZ_neuroblast__01_GD70-72__sm066	kaessmann_2025_2	768	0.5	sum_sqrt	93	ATAC:NTZ_neuroblast__01_GD70-72__sm066
+94	NTZ_neuroblast__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	94	ATAC:NTZ_neuroblast__02_GD73__sm019
+95	NTZ_neuroblast__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	95	ATAC:NTZ_neuroblast__02_GD73__sm028
+96	Purkinje_defined__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	96	ATAC:Purkinje_defined__02_GD73__sm019
+97	Purkinje_defined__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	97	ATAC:Purkinje_defined__02_GD73__sm028
+98	Purkinje_defined__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	98	ATAC:Purkinje_defined__03_GD76__sm011
+99	Purkinje_defined__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	99	ATAC:Purkinje_defined__03_GD76__sm015
+100	Purkinje_defined__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	100	ATAC:Purkinje_defined__04_GD82__sm039
+101	Purkinje_defined__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	101	ATAC:Purkinje_defined__04_GD82__sm067
+102	Purkinje_diff__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	102	ATAC:Purkinje_diff__02_GD73__sm019
+103	Purkinje_diff__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	103	ATAC:Purkinje_diff__02_GD73__sm028
+104	Purkinje_diff__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	104	ATAC:Purkinje_diff__03_GD76__sm011
+105	Purkinje_diff__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	105	ATAC:Purkinje_diff__03_GD76__sm015
+106	Purkinje_mature__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	106	ATAC:Purkinje_mature__04_GD82__sm039
+107	Purkinje_mature__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	107	ATAC:Purkinje_mature__04_GD82__sm067
+108	VZ_neuroblast__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	108	ATAC:VZ_neuroblast__02_GD73__sm019
+109	VZ_neuroblast__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	109	ATAC:VZ_neuroblast__02_GD73__sm028
+110	VZ_neuroblast__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	110	ATAC:VZ_neuroblast__03_GD76__sm011
+111	VZ_neuroblast__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	111	ATAC:VZ_neuroblast__03_GD76__sm015
+112	VZ_neuroblast__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	112	ATAC:VZ_neuroblast__04_GD82__sm039
+113	VZ_neuroblast__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	113	ATAC:VZ_neuroblast__04_GD82__sm067
+114	astrocyte__07_adult__sm030	kaessmann_2025_2	768	0.5	sum_sqrt	114	ATAC:astrocyte__07_adult__sm030
+115	astrocyte__07_adult__sm041	kaessmann_2025_2	768	0.5	sum_sqrt	115	ATAC:astrocyte__07_adult__sm041
+116	astrocyte__08_adult_WMenr__sm062	kaessmann_2025_2	768	0.5	sum_sqrt	116	ATAC:astrocyte__08_adult_WMenr__sm062
+117	astrocyte__08_adult_WMenr__sm063	kaessmann_2025_2	768	0.5	sum_sqrt	117	ATAC:astrocyte__08_adult_WMenr__sm063
+118	glut_DN_defined__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	118	ATAC:glut_DN_defined__02_GD73__sm019
+119	glut_DN_defined__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	119	ATAC:glut_DN_defined__02_GD73__sm028
+120	glut_DN_defined__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	120	ATAC:glut_DN_defined__03_GD76__sm011
+121	glut_DN_defined__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	121	ATAC:glut_DN_defined__03_GD76__sm015
+122	glut_DN_defined__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	122	ATAC:glut_DN_defined__04_GD82__sm039
+123	glut_DN_defined__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	123	ATAC:glut_DN_defined__04_GD82__sm067
+124	immune__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	124	ATAC:immune__04_GD82__sm039
+125	immune__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	125	ATAC:immune__04_GD82__sm067
+126	immune__07_adult__sm041	kaessmann_2025_2	768	0.5	sum_sqrt	126	ATAC:immune__07_adult__sm041
+127	immune__08_adult_WMenr__sm062	kaessmann_2025_2	768	0.5	sum_sqrt	127	ATAC:immune__08_adult_WMenr__sm062
+128	immune__08_adult_WMenr__sm063	kaessmann_2025_2	768	0.5	sum_sqrt	128	ATAC:immune__08_adult_WMenr__sm063
+129	interneuron_defined__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	129	ATAC:interneuron_defined__04_GD82__sm039
+130	interneuron_defined__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	130	ATAC:interneuron_defined__04_GD82__sm067
+131	interneuron_defined__05_P0__sm010	kaessmann_2025_2	768	0.5	sum_sqrt	131	ATAC:interneuron_defined__05_P0__sm010
+132	interneuron_defined__05_P0__sm012	kaessmann_2025_2	768	0.5	sum_sqrt	132	ATAC:interneuron_defined__05_P0__sm012
+133	interneuron_defined__06_P60__sm029	kaessmann_2025_2	768	0.5	sum_sqrt	133	ATAC:interneuron_defined__06_P60__sm029
+134	interneuron_defined__06_P60__sm040	kaessmann_2025_2	768	0.5	sum_sqrt	134	ATAC:interneuron_defined__06_P60__sm040
+135	interneuron_defined__07_adult__sm030	kaessmann_2025_2	768	0.5	sum_sqrt	135	ATAC:interneuron_defined__07_adult__sm030
+136	interneuron_defined__07_adult__sm041	kaessmann_2025_2	768	0.5	sum_sqrt	136	ATAC:interneuron_defined__07_adult__sm041
+137	interneuron_defined__08_adult_WMenr__sm062	kaessmann_2025_2	768	0.5	sum_sqrt	137	ATAC:interneuron_defined__08_adult_WMenr__sm062
+138	interneuron_defined__08_adult_WMenr__sm063	kaessmann_2025_2	768	0.5	sum_sqrt	138	ATAC:interneuron_defined__08_adult_WMenr__sm063
+139	interneuron_diff__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	139	ATAC:interneuron_diff__03_GD76__sm011
+140	interneuron_diff__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	140	ATAC:interneuron_diff__03_GD76__sm015
+141	interneuron_diff__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	141	ATAC:interneuron_diff__04_GD82__sm039
+142	interneuron_diff__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	142	ATAC:interneuron_diff__04_GD82__sm067
+143	interneuron_diff__05_P0__sm010	kaessmann_2025_2	768	0.5	sum_sqrt	143	ATAC:interneuron_diff__05_P0__sm010
+144	interneuron_diff__05_P0__sm012	kaessmann_2025_2	768	0.5	sum_sqrt	144	ATAC:interneuron_diff__05_P0__sm012
+145	isth_N_diff__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	145	ATAC:isth_N_diff__02_GD73__sm019
+146	isth_N_diff__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	146	ATAC:isth_N_diff__02_GD73__sm028
+147	isth_N_diff__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	147	ATAC:isth_N_diff__03_GD76__sm011
+148	isth_N_diff__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	148	ATAC:isth_N_diff__03_GD76__sm015
+149	oligo_progenitor__07_adult__sm041	kaessmann_2025_2	768	0.5	sum_sqrt	149	ATAC:oligo_progenitor__07_adult__sm041
+150	oligo_progenitor__08_adult_WMenr__sm062	kaessmann_2025_2	768	0.5	sum_sqrt	150	ATAC:oligo_progenitor__08_adult_WMenr__sm062
+151	oligo_progenitor__08_adult_WMenr__sm063	kaessmann_2025_2	768	0.5	sum_sqrt	151	ATAC:oligo_progenitor__08_adult_WMenr__sm063
+152	oligodendrocyte__05_P0__sm010	kaessmann_2025_2	768	0.5	sum_sqrt	152	ATAC:oligodendrocyte__05_P0__sm010
+153	oligodendrocyte__05_P0__sm012	kaessmann_2025_2	768	0.5	sum_sqrt	153	ATAC:oligodendrocyte__05_P0__sm012
+154	oligodendrocyte__06_P60__sm029	kaessmann_2025_2	768	0.5	sum_sqrt	154	ATAC:oligodendrocyte__06_P60__sm029
+155	oligodendrocyte__06_P60__sm040	kaessmann_2025_2	768	0.5	sum_sqrt	155	ATAC:oligodendrocyte__06_P60__sm040
+156	oligodendrocyte__07_adult__sm030	kaessmann_2025_2	768	0.5	sum_sqrt	156	ATAC:oligodendrocyte__07_adult__sm030
+157	oligodendrocyte__07_adult__sm041	kaessmann_2025_2	768	0.5	sum_sqrt	157	ATAC:oligodendrocyte__07_adult__sm041
+158	oligodendrocyte__08_adult_WMenr__sm062	kaessmann_2025_2	768	0.5	sum_sqrt	158	ATAC:oligodendrocyte__08_adult_WMenr__sm062
+159	oligodendrocyte__08_adult_WMenr__sm063	kaessmann_2025_2	768	0.5	sum_sqrt	159	ATAC:oligodendrocyte__08_adult_WMenr__sm063
+160	progenitor_bipotent__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	160	ATAC:progenitor_bipotent__02_GD73__sm019
+161	progenitor_bipotent__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	161	ATAC:progenitor_bipotent__02_GD73__sm028
+162	progenitor_bipotent__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	162	ATAC:progenitor_bipotent__03_GD76__sm011
+163	progenitor_bipotent__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	163	ATAC:progenitor_bipotent__03_GD76__sm015
+164	progenitor_bipotent__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	164	ATAC:progenitor_bipotent__04_GD82__sm039
+165	progenitor_bipotent__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	165	ATAC:progenitor_bipotent__04_GD82__sm067
+166	progenitor_early__01_GD70-72__sm042	kaessmann_2025_2	768	0.5	sum_sqrt	166	ATAC:progenitor_early__01_GD70-72__sm042
+167	progenitor_early__01_GD70-72__sm066	kaessmann_2025_2	768	0.5	sum_sqrt	167	ATAC:progenitor_early__01_GD70-72__sm066
+168	progenitor_early__02_GD73__sm019	kaessmann_2025_2	768	0.5	sum_sqrt	168	ATAC:progenitor_early__02_GD73__sm019
+169	progenitor_early__02_GD73__sm028	kaessmann_2025_2	768	0.5	sum_sqrt	169	ATAC:progenitor_early__02_GD73__sm028
+170	progenitor_early__03_GD76__sm011	kaessmann_2025_2	768	0.5	sum_sqrt	170	ATAC:progenitor_early__03_GD76__sm011
+171	progenitor_early__03_GD76__sm015	kaessmann_2025_2	768	0.5	sum_sqrt	171	ATAC:progenitor_early__03_GD76__sm015
+172	progenitor_gliogenic__04_GD82__sm039	kaessmann_2025_2	768	0.5	sum_sqrt	172	ATAC:progenitor_gliogenic__04_GD82__sm039
+173	progenitor_gliogenic__04_GD82__sm067	kaessmann_2025_2	768	0.5	sum_sqrt	173	ATAC:progenitor_gliogenic__04_GD82__sm067

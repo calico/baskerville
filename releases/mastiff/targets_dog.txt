@@ -1,0 +1,445 @@
+	identifier	source	clip	scale	sum_stat	strand_pair	description
+0	SRX3055138+	ena	768	0.3	sum_sqrt	1	RNA:CodRou_346627_stomach
+1	SRX3055138-	ena	768	0.3	sum_sqrt	0	RNA:CodRou_346627_stomach
+2	SRX3055139+	ena	768	0.3	sum_sqrt	3	RNA:CodRou_346627_thyroid
+3	SRX3055139-	ena	768	0.3	sum_sqrt	2	RNA:CodRou_346627_thyroid
+4	SRX3055140+	ena	768	0.3	sum_sqrt	5	RNA:CodRou_346627_small_intenstine
+5	SRX3055140-	ena	768	0.3	sum_sqrt	4	RNA:CodRou_346627_small_intenstine
+6	SRX3055141+	ena	768	0.3	sum_sqrt	7	RNA:CodRou_346627_spleen
+7	SRX3055141-	ena	768	0.3	sum_sqrt	6	RNA:CodRou_346627_spleen
+8	SRX3055142+	ena	768	0.3	sum_sqrt	9	RNA:CodRou_346627_skeletal_muscle
+9	SRX3055142-	ena	768	0.3	sum_sqrt	8	RNA:CodRou_346627_skeletal_muscle
+10	SRX3055143+	ena	768	0.3	sum_sqrt	11	RNA:CodRou_346627_skin
+11	SRX3055143-	ena	768	0.3	sum_sqrt	10	RNA:CodRou_346627_skin
+12	SRX3055144+	ena	768	0.3	sum_sqrt	13	RNA:CodRou_346627_salivary_gland
+13	SRX3055144-	ena	768	0.3	sum_sqrt	12	RNA:CodRou_346627_salivary_gland
+14	SRX3055145+	ena	768	0.3	sum_sqrt	15	RNA:CodRou_346627_right_ventricle
+15	SRX3055145-	ena	768	0.3	sum_sqrt	14	RNA:CodRou_346627_right_ventricle
+16	SRX3055146+	ena	768	0.3	sum_sqrt	17	RNA:CodRou_346627_right_atrium
+17	SRX3055146-	ena	768	0.3	sum_sqrt	16	RNA:CodRou_346627_right_atrium
+18	SRX3055147+	ena	768	0.3	sum_sqrt	19	RNA:CodRou_346627_pituitary_gland
+19	SRX3055147-	ena	768	0.3	sum_sqrt	18	RNA:CodRou_346627_pituitary_gland
+20	SRX3055148+	ena	768	0.3	sum_sqrt	21	RNA:CodRou_346627_pancreas
+21	SRX3055148-	ena	768	0.3	sum_sqrt	20	RNA:CodRou_346627_pancreas
+22	SRX3055149+	ena	768	0.3	sum_sqrt	23	RNA:CodRou_346627_lymph_node
+23	SRX3055149-	ena	768	0.3	sum_sqrt	22	RNA:CodRou_346627_lymph_node
+24	SRX3055150+	ena	768	0.3	sum_sqrt	25	RNA:CodRou_346627_lung
+25	SRX3055150-	ena	768	0.3	sum_sqrt	24	RNA:CodRou_346627_lung
+26	SRX3055151+	ena	768	0.3	sum_sqrt	27	RNA:CodRou_346627_liver
+27	SRX3055151-	ena	768	0.3	sum_sqrt	26	RNA:CodRou_346627_liver
+28	SRX3055152+	ena	768	0.3	sum_sqrt	29	RNA:CodRou_346627_left_ventricle
+29	SRX3055152-	ena	768	0.3	sum_sqrt	28	RNA:CodRou_346627_left_ventricle
+30	SRX3055153+	ena	768	0.3	sum_sqrt	31	RNA:CodRou_346627_left_atrium
+31	SRX3055153-	ena	768	0.3	sum_sqrt	30	RNA:CodRou_346627_left_atrium
+32	SRX3055154+	ena	768	0.3	sum_sqrt	33	RNA:C3662_liver
+33	SRX3055154-	ena	768	0.3	sum_sqrt	32	RNA:C3662_liver
+34	SRX3055155+	ena	768	0.3	sum_sqrt	35	RNA:C3662_lung
+35	SRX3055155-	ena	768	0.3	sum_sqrt	34	RNA:C3662_lung
+36	SRX3055156+	ena	768	0.3	sum_sqrt	37	RNA:C3662_heart
+37	SRX3055156-	ena	768	0.3	sum_sqrt	36	RNA:C3662_heart
+38	SRX3055157+	ena	768	0.3	sum_sqrt	39	RNA:C3662_kidney
+39	SRX3055157-	ena	768	0.3	sum_sqrt	38	RNA:C3662_kidney
+40	SRX3055158+	ena	768	0.3	sum_sqrt	41	RNA:A1113_liver
+41	SRX3055158-	ena	768	0.3	sum_sqrt	40	RNA:A1113_liver
+42	SRX3055160+	ena	768	0.3	sum_sqrt	43	RNA:A1113_kidney
+43	SRX3055160-	ena	768	0.3	sum_sqrt	42	RNA:A1113_kidney
+44	SRX3055161+	ena	768	0.3	sum_sqrt	45	RNA:A1113_lung
+45	SRX3055161-	ena	768	0.3	sum_sqrt	44	RNA:A1113_lung
+46	SRX3055162+	ena	768	0.3	sum_sqrt	47	RNA:CodRou_346627_adipose
+47	SRX3055162-	ena	768	0.3	sum_sqrt	46	RNA:CodRou_346627_adipose
+48	SRX3055163+	ena	768	0.3	sum_sqrt	49	RNA:A1113_heart
+49	SRX3055163-	ena	768	0.3	sum_sqrt	48	RNA:A1113_heart
+50	SRX3055164+	ena	768	0.3	sum_sqrt	51	RNA:C3614_head
+51	SRX3055164-	ena	768	0.3	sum_sqrt	50	RNA:C3614_head
+52	SRX3055165+	ena	768	0.3	sum_sqrt	53	RNA:C3614_lung
+53	SRX3055165-	ena	768	0.3	sum_sqrt	52	RNA:C3614_lung
+54	SRX3055166+	ena	768	0.3	sum_sqrt	55	RNA:C3594_liver
+55	SRX3055166-	ena	768	0.3	sum_sqrt	54	RNA:C3594_liver
+56	SRX3055167+	ena	768	0.3	sum_sqrt	57	RNA:C3659-63_heads
+57	SRX3055167-	ena	768	0.3	sum_sqrt	56	RNA:C3659-63_heads
+58	SRX3055168+	ena	768	0.3	sum_sqrt	59	RNA:C3594_kidney
+59	SRX3055168-	ena	768	0.3	sum_sqrt	58	RNA:C3594_kidney
+60	SRX3055169+	ena	768	0.3	sum_sqrt	61	RNA:C3594_heart
+61	SRX3055169-	ena	768	0.3	sum_sqrt	60	RNA:C3594_heart
+62	SRX3055170+	ena	768	0.3	sum_sqrt	63	RNA:C3594_lung
+63	SRX3055170-	ena	768	0.3	sum_sqrt	62	RNA:C3594_lung
+64	SRX3055171+	ena	768	0.3	sum_sqrt	65	RNA:C3594_heaed
+65	SRX3055171-	ena	768	0.3	sum_sqrt	64	RNA:C3594_heaed
+66	SRX3055172+	ena	768	0.3	sum_sqrt	67	RNA:C3614_heart
+67	SRX3055172-	ena	768	0.3	sum_sqrt	66	RNA:C3614_heart
+68	SRX3055173+	ena	768	0.3	sum_sqrt	69	RNA:C3614_liver
+69	SRX3055173-	ena	768	0.3	sum_sqrt	68	RNA:C3614_liver
+70	SRX3055174+	ena	768	0.3	sum_sqrt	71	RNA:CodRou_346627_kidney_cortex
+71	SRX3055174-	ena	768	0.3	sum_sqrt	70	RNA:CodRou_346627_kidney_cortex
+72	SRX3055175+	ena	768	0.3	sum_sqrt	73	RNA:CodRou_346627_kidney_medulla
+73	SRX3055175-	ena	768	0.3	sum_sqrt	72	RNA:CodRou_346627_kidney_medulla
+74	SRX3055176+	ena	768	0.3	sum_sqrt	75	RNA:CodRou_346627_adrenal_gland
+75	SRX3055176-	ena	768	0.3	sum_sqrt	74	RNA:CodRou_346627_adrenal_gland
+76	SRX3055177+	ena	768	0.3	sum_sqrt	77	RNA:CodRou_346627_bladder
+77	SRX3055177-	ena	768	0.3	sum_sqrt	76	RNA:CodRou_346627_bladder
+78	SRX3055178+	ena	768	0.3	sum_sqrt	79	RNA:CodRou_346627_bone_marrow
+79	SRX3055178-	ena	768	0.3	sum_sqrt	78	RNA:CodRou_346627_bone_marrow
+80	SRX3055179+	ena	768	0.3	sum_sqrt	81	RNA:CodRou_346627_cartilage
+81	SRX3055179-	ena	768	0.3	sum_sqrt	80	RNA:CodRou_346627_cartilage
+82	SRX3055180+	ena	768	0.3	sum_sqrt	83	RNA:CodRou_346627_cerebellum
+83	SRX3055180-	ena	768	0.3	sum_sqrt	82	RNA:CodRou_346627_cerebellum
+84	SRX3055181+	ena	768	0.3	sum_sqrt	85	RNA:CodRou_346627_colon
+85	SRX3055181-	ena	768	0.3	sum_sqrt	84	RNA:CodRou_346627_colon
+86	SRX3055182+	ena	768	0.3	sum_sqrt	87	RNA:CodRou_346627_cortex_occipital
+87	SRX3055182-	ena	768	0.3	sum_sqrt	86	RNA:CodRou_346627_cortex_occipital
+88	SRX3055183+	ena	768	0.3	sum_sqrt	89	RNA:CodRou_346627_frontal_cortex
+89	SRX3055183-	ena	768	0.3	sum_sqrt	88	RNA:CodRou_346627_frontal_cortex
+90	SRX5775754+	ena	768	0.3	sum_sqrt	91	RNA:Ace_396226_small_intestine
+91	SRX5775754-	ena	768	0.3	sum_sqrt	90	RNA:Ace_396226_small_intestine
+92	SRX5775755+	ena	768	0.3	sum_sqrt	93	RNA:Ace_396226_skin
+93	SRX5775755-	ena	768	0.3	sum_sqrt	92	RNA:Ace_396226_skin
+94	SRX5775756+	ena	768	0.3	sum_sqrt	95	RNA:Ace_396226_skeletal_muscle
+95	SRX5775756-	ena	768	0.3	sum_sqrt	94	RNA:Ace_396226_skeletal_muscle
+96	SRX5775757+	ena	768	0.3	sum_sqrt	97	RNA:Ace_396226_salivary_gland
+97	SRX5775757-	ena	768	0.3	sum_sqrt	96	RNA:Ace_396226_salivary_gland
+98	SRX5775758+	ena	768	0.3	sum_sqrt	99	RNA:Crak_358336_Adipose_Tissue
+99	SRX5775758-	ena	768	0.3	sum_sqrt	98	RNA:Crak_358336_Adipose_Tissue
+100	SRX5775759+	ena	768	0.3	sum_sqrt	101	RNA:Ace_396226_thyroid_gland
+101	SRX5775759-	ena	768	0.3	sum_sqrt	100	RNA:Ace_396226_thyroid_gland
+102	SRX5775760+	ena	768	0.3	sum_sqrt	103	RNA:Ace_396226_stomach
+103	SRX5775760-	ena	768	0.3	sum_sqrt	102	RNA:Ace_396226_stomach
+104	SRX5775761+	ena	768	0.3	sum_sqrt	105	RNA:Ace_396226_spleen
+105	SRX5775761-	ena	768	0.3	sum_sqrt	104	RNA:Ace_396226_spleen
+106	SRX5775762+	ena	768	0.3	sum_sqrt	107	RNA:Crak_358336_Bladder
+107	SRX5775762-	ena	768	0.3	sum_sqrt	106	RNA:Crak_358336_Bladder
+108	SRX5775763+	ena	768	0.3	sum_sqrt	109	RNA:Crak_358336_Adrenal_Gland
+109	SRX5775763-	ena	768	0.3	sum_sqrt	108	RNA:Crak_358336_Adrenal_Gland
+110	SRX5775764+	ena	768	0.3	sum_sqrt	111	RNA:SanMcg_349891_thyroid_gland
+111	SRX5775764-	ena	768	0.3	sum_sqrt	110	RNA:SanMcg_349891_thyroid_gland
+112	SRX5775765+	ena	768	0.3	sum_sqrt	113	RNA:SanMcg_349891_stomach
+113	SRX5775765-	ena	768	0.3	sum_sqrt	112	RNA:SanMcg_349891_stomach
+114	SRX5775766+	ena	768	0.3	sum_sqrt	115	RNA:SanMcg_349891_spleen
+115	SRX5775766-	ena	768	0.3	sum_sqrt	114	RNA:SanMcg_349891_spleen
+116	SRX5775767+	ena	768	0.3	sum_sqrt	117	RNA:SanMcg_349891_skin
+117	SRX5775767-	ena	768	0.3	sum_sqrt	116	RNA:SanMcg_349891_skin
+118	SRX5775768+	ena	768	0.3	sum_sqrt	119	RNA:Crak_358336_Liver
+119	SRX5775768-	ena	768	0.3	sum_sqrt	118	RNA:Crak_358336_Liver
+120	SRX5775769+	ena	768	0.3	sum_sqrt	121	RNA:Crak_358336_Lung
+121	SRX5775769-	ena	768	0.3	sum_sqrt	120	RNA:Crak_358336_Lung
+122	SRX5775770+	ena	768	0.3	sum_sqrt	123	RNA:Crak_358336_Kidney_Cortex
+123	SRX5775770-	ena	768	0.3	sum_sqrt	122	RNA:Crak_358336_Kidney_Cortex
+124	SRX5775771+	ena	768	0.3	sum_sqrt	125	RNA:Crak_358336_Kidney_Medulla
+125	SRX5775771-	ena	768	0.3	sum_sqrt	124	RNA:Crak_358336_Kidney_Medulla
+126	SRX5775772+	ena	768	0.3	sum_sqrt	127	RNA:Crak_358336_Left_Atrium
+127	SRX5775772-	ena	768	0.3	sum_sqrt	126	RNA:Crak_358336_Left_Atrium
+128	SRX5775773+	ena	768	0.3	sum_sqrt	129	RNA:Crak_358336_Left_Ventricle
+129	SRX5775773-	ena	768	0.3	sum_sqrt	128	RNA:Crak_358336_Left_Ventricle
+130	SRX5775774+	ena	768	0.3	sum_sqrt	131	RNA:Crak_358336_Bone_Marrow
+131	SRX5775774-	ena	768	0.3	sum_sqrt	130	RNA:Crak_358336_Bone_Marrow
+132	SRX5775775+	ena	768	0.3	sum_sqrt	133	RNA:Crak_358336_Cerebellum
+133	SRX5775775-	ena	768	0.3	sum_sqrt	132	RNA:Crak_358336_Cerebellum
+134	SRX5775776+	ena	768	0.3	sum_sqrt	135	RNA:Crak_358336_Colon
+135	SRX5775776-	ena	768	0.3	sum_sqrt	134	RNA:Crak_358336_Colon
+136	SRX5775777+	ena	768	0.3	sum_sqrt	137	RNA:Crak_358336_Frontal_Cortex
+137	SRX5775777-	ena	768	0.3	sum_sqrt	136	RNA:Crak_358336_Frontal_Cortex
+138	SRX5775778+	ena	768	0.3	sum_sqrt	139	RNA:Crak_358336_Spleen
+139	SRX5775778-	ena	768	0.3	sum_sqrt	138	RNA:Crak_358336_Spleen
+140	SRX5775779+	ena	768	0.3	sum_sqrt	141	RNA:Crak_358336_Small_Intestine
+141	SRX5775779-	ena	768	0.3	sum_sqrt	140	RNA:Crak_358336_Small_Intestine
+142	SRX5775780+	ena	768	0.3	sum_sqrt	143	RNA:Crak_358336_Occipital_Lobe
+143	SRX5775780-	ena	768	0.3	sum_sqrt	142	RNA:Crak_358336_Occipital_Lobe
+144	SRX5775781+	ena	768	0.3	sum_sqrt	145	RNA:Crak_358336_Lymph_node
+145	SRX5775781-	ena	768	0.3	sum_sqrt	144	RNA:Crak_358336_Lymph_node
+146	SRX5775782+	ena	768	0.3	sum_sqrt	147	RNA:Crak_358336_Right_Atrium
+147	SRX5775782-	ena	768	0.3	sum_sqrt	146	RNA:Crak_358336_Right_Atrium
+148	SRX5775783+	ena	768	0.3	sum_sqrt	149	RNA:Crak_358336_Pancreas
+149	SRX5775783-	ena	768	0.3	sum_sqrt	148	RNA:Crak_358336_Pancreas
+150	SRX5775784+	ena	768	0.3	sum_sqrt	151	RNA:Crak_358336_Salivary_Gland
+151	SRX5775784-	ena	768	0.3	sum_sqrt	150	RNA:Crak_358336_Salivary_Gland
+152	SRX5775785+	ena	768	0.3	sum_sqrt	153	RNA:Crak_358336_Right_Ventricle
+153	SRX5775785-	ena	768	0.3	sum_sqrt	152	RNA:Crak_358336_Right_Ventricle
+154	SRX5775786+	ena	768	0.3	sum_sqrt	155	RNA:Crak_358336_Skin
+155	SRX5775786-	ena	768	0.3	sum_sqrt	154	RNA:Crak_358336_Skin
+156	SRX5775787+	ena	768	0.3	sum_sqrt	157	RNA:Crak_358336_Skeletal_Muscle
+157	SRX5775787-	ena	768	0.3	sum_sqrt	156	RNA:Crak_358336_Skeletal_Muscle
+158	SRX5775788+	ena	768	0.3	sum_sqrt	159	RNA:Dozer_386519_colon
+159	SRX5775788-	ena	768	0.3	sum_sqrt	158	RNA:Dozer_386519_colon
+160	SRX5775789+	ena	768	0.3	sum_sqrt	161	RNA:Dozer_386519_frontal_cortex
+161	SRX5775789-	ena	768	0.3	sum_sqrt	160	RNA:Dozer_386519_frontal_cortex
+162	SRX5775790+	ena	768	0.3	sum_sqrt	163	RNA:Dozer_386519_adipose
+163	SRX5775790-	ena	768	0.3	sum_sqrt	162	RNA:Dozer_386519_adipose
+164	SRX5775791+	ena	768	0.3	sum_sqrt	165	RNA:Dozer_386519_adrenal_gland
+165	SRX5775791-	ena	768	0.3	sum_sqrt	164	RNA:Dozer_386519_adrenal_gland
+166	SRX5775792+	ena	768	0.3	sum_sqrt	167	RNA:Crak_358336_Stomach
+167	SRX5775792-	ena	768	0.3	sum_sqrt	166	RNA:Crak_358336_Stomach
+168	SRX5775793+	ena	768	0.3	sum_sqrt	169	RNA:Crak_358336_Thyroid
+169	SRX5775793-	ena	768	0.3	sum_sqrt	168	RNA:Crak_358336_Thyroid
+170	SRX5775794+	ena	768	0.3	sum_sqrt	171	RNA:Dozer_386519_cartilage
+171	SRX5775794-	ena	768	0.3	sum_sqrt	170	RNA:Dozer_386519_cartilage
+172	SRX5775795+	ena	768	0.3	sum_sqrt	173	RNA:Dozer_386519_cerebellum
+173	SRX5775795-	ena	768	0.3	sum_sqrt	172	RNA:Dozer_386519_cerebellum
+174	SRX5775796+	ena	768	0.3	sum_sqrt	175	RNA:Dozer_386519_bladder
+175	SRX5775796-	ena	768	0.3	sum_sqrt	174	RNA:Dozer_386519_bladder
+176	SRX5775797+	ena	768	0.3	sum_sqrt	177	RNA:Dozer_386519_bone_marrow
+177	SRX5775797-	ena	768	0.3	sum_sqrt	176	RNA:Dozer_386519_bone_marrow
+178	SRX5775798+	ena	768	0.3	sum_sqrt	179	RNA:Dozer_386519_occipital_cortex
+179	SRX5775798-	ena	768	0.3	sum_sqrt	178	RNA:Dozer_386519_occipital_cortex
+180	SRX5775799+	ena	768	0.3	sum_sqrt	181	RNA:Dozer_386519_lymph_node
+181	SRX5775799-	ena	768	0.3	sum_sqrt	180	RNA:Dozer_386519_lymph_node
+182	SRX5775800+	ena	768	0.3	sum_sqrt	183	RNA:Dozer_386519_lung
+183	SRX5775800-	ena	768	0.3	sum_sqrt	182	RNA:Dozer_386519_lung
+184	SRX5775801+	ena	768	0.3	sum_sqrt	185	RNA:Dozer_386519_liver
+185	SRX5775801-	ena	768	0.3	sum_sqrt	184	RNA:Dozer_386519_liver
+186	SRX5775802+	ena	768	0.3	sum_sqrt	187	RNA:Dozer_386519_left_ventricle
+187	SRX5775802-	ena	768	0.3	sum_sqrt	186	RNA:Dozer_386519_left_ventricle
+188	SRX5775803+	ena	768	0.3	sum_sqrt	189	RNA:Dozer_386519_left_atrium
+189	SRX5775803-	ena	768	0.3	sum_sqrt	188	RNA:Dozer_386519_left_atrium
+190	SRX5775804+	ena	768	0.3	sum_sqrt	191	RNA:Dozer_386519_kidney_medulla
+191	SRX5775804-	ena	768	0.3	sum_sqrt	190	RNA:Dozer_386519_kidney_medulla
+192	SRX5775805+	ena	768	0.3	sum_sqrt	193	RNA:Dozer_386519_kidney_cortex
+193	SRX5775805-	ena	768	0.3	sum_sqrt	192	RNA:Dozer_386519_kidney_cortex
+194	SRX5775806+	ena	768	0.3	sum_sqrt	195	RNA:Dozer_386519_pituitary_gland
+195	SRX5775806-	ena	768	0.3	sum_sqrt	194	RNA:Dozer_386519_pituitary_gland
+196	SRX5775807+	ena	768	0.3	sum_sqrt	197	RNA:Dozer_386519_pancreas
+197	SRX5775807-	ena	768	0.3	sum_sqrt	196	RNA:Dozer_386519_pancreas
+198	SRX5775808+	ena	768	0.3	sum_sqrt	199	RNA:SanMcg_349891_kidney_medulla
+199	SRX5775808-	ena	768	0.3	sum_sqrt	198	RNA:SanMcg_349891_kidney_medulla
+200	SRX5775809+	ena	768	0.3	sum_sqrt	201	RNA:SanMcg_349891_kidney_cortex
+201	SRX5775809-	ena	768	0.3	sum_sqrt	200	RNA:SanMcg_349891_kidney_cortex
+202	SRX5775810+	ena	768	0.3	sum_sqrt	203	RNA:SanMcg_349891_colon
+203	SRX5775810-	ena	768	0.3	sum_sqrt	202	RNA:SanMcg_349891_colon
+204	SRX5775811+	ena	768	0.3	sum_sqrt	205	RNA:SanMcg_349891_cerebellum
+205	SRX5775811-	ena	768	0.3	sum_sqrt	204	RNA:SanMcg_349891_cerebellum
+206	SRX5775812+	ena	768	0.3	sum_sqrt	207	RNA:SanMcg_349891_cortex_occipital
+207	SRX5775812-	ena	768	0.3	sum_sqrt	206	RNA:SanMcg_349891_cortex_occipital
+208	SRX5775813+	ena	768	0.3	sum_sqrt	209	RNA:SanMcg_349891_cortex_frontal
+209	SRX5775813-	ena	768	0.3	sum_sqrt	208	RNA:SanMcg_349891_cortex_frontal
+210	SRX5775814+	ena	768	0.3	sum_sqrt	211	RNA:SanMcg_349891_bladder
+211	SRX5775814-	ena	768	0.3	sum_sqrt	210	RNA:SanMcg_349891_bladder
+212	SRX5775815+	ena	768	0.3	sum_sqrt	213	RNA:SanMcg_349891_adrenal_gland
+213	SRX5775815-	ena	768	0.3	sum_sqrt	212	RNA:SanMcg_349891_adrenal_gland
+214	SRX5775816+	ena	768	0.3	sum_sqrt	215	RNA:SanMcg_349891_cartilage
+215	SRX5775816-	ena	768	0.3	sum_sqrt	214	RNA:SanMcg_349891_cartilage
+216	SRX5775817+	ena	768	0.3	sum_sqrt	217	RNA:SanMcg_349891_bone_marrow
+217	SRX5775817-	ena	768	0.3	sum_sqrt	216	RNA:SanMcg_349891_bone_marrow
+218	SRX5775818+	ena	768	0.3	sum_sqrt	219	RNA:Dozer_386519_right_atrium
+219	SRX5775818-	ena	768	0.3	sum_sqrt	218	RNA:Dozer_386519_right_atrium
+220	SRX5775819+	ena	768	0.3	sum_sqrt	221	RNA:Dozer_386519_right_ventricle
+221	SRX5775819-	ena	768	0.3	sum_sqrt	220	RNA:Dozer_386519_right_ventricle
+222	SRX5775820+	ena	768	0.3	sum_sqrt	223	RNA:Dozer_386519_salivary_gland
+223	SRX5775820-	ena	768	0.3	sum_sqrt	222	RNA:Dozer_386519_salivary_gland
+224	SRX5775821+	ena	768	0.3	sum_sqrt	225	RNA:Dozer_386519_skeletal_muscle
+225	SRX5775821-	ena	768	0.3	sum_sqrt	224	RNA:Dozer_386519_skeletal_muscle
+226	SRX5775822+	ena	768	0.3	sum_sqrt	227	RNA:Dozer_386519_skin
+227	SRX5775822-	ena	768	0.3	sum_sqrt	226	RNA:Dozer_386519_skin
+228	SRX5775823+	ena	768	0.3	sum_sqrt	229	RNA:Dozer_386519_small_intestine
+229	SRX5775823-	ena	768	0.3	sum_sqrt	228	RNA:Dozer_386519_small_intestine
+230	SRX5775824+	ena	768	0.3	sum_sqrt	231	RNA:Dozer_386519_spleen
+231	SRX5775824-	ena	768	0.3	sum_sqrt	230	RNA:Dozer_386519_spleen
+232	SRX5775825+	ena	768	0.3	sum_sqrt	233	RNA:Dozer_386519_stomach
+233	SRX5775825-	ena	768	0.3	sum_sqrt	232	RNA:Dozer_386519_stomach
+234	SRX5775826+	ena	768	0.3	sum_sqrt	235	RNA:Dozer_386519_thyroid_gland
+235	SRX5775826-	ena	768	0.3	sum_sqrt	234	RNA:Dozer_386519_thyroid_gland
+236	SRX5775827+	ena	768	0.3	sum_sqrt	237	RNA:SanMcg_349891_adipose
+237	SRX5775827-	ena	768	0.3	sum_sqrt	236	RNA:SanMcg_349891_adipose
+238	SRX5775828+	ena	768	0.3	sum_sqrt	239	RNA:Ace_396226_pancreas
+239	SRX5775828-	ena	768	0.3	sum_sqrt	238	RNA:Ace_396226_pancreas
+240	SRX5775829+	ena	768	0.3	sum_sqrt	241	RNA:Ace_396226_pituitary_gland
+241	SRX5775829-	ena	768	0.3	sum_sqrt	240	RNA:Ace_396226_pituitary_gland
+242	SRX5775830+	ena	768	0.3	sum_sqrt	243	RNA:Ace_396226_lung
+243	SRX5775830-	ena	768	0.3	sum_sqrt	242	RNA:Ace_396226_lung
+244	SRX5775831+	ena	768	0.3	sum_sqrt	245	RNA:Ace_396226_lymph_node
+245	SRX5775831-	ena	768	0.3	sum_sqrt	244	RNA:Ace_396226_lymph_node
+246	SRX5775832+	ena	768	0.3	sum_sqrt	247	RNA:Ace_396226_left_ventricle
+247	SRX5775832-	ena	768	0.3	sum_sqrt	246	RNA:Ace_396226_left_ventricle
+248	SRX5775833+	ena	768	0.3	sum_sqrt	249	RNA:Ace_396226_liver
+249	SRX5775833-	ena	768	0.3	sum_sqrt	248	RNA:Ace_396226_liver
+250	SRX5775834+	ena	768	0.3	sum_sqrt	251	RNA:Ace_396226_kidney_medulla
+251	SRX5775834-	ena	768	0.3	sum_sqrt	250	RNA:Ace_396226_kidney_medulla
+252	SRX5775835+	ena	768	0.3	sum_sqrt	253	RNA:Ace_396226_left_atrium
+253	SRX5775835-	ena	768	0.3	sum_sqrt	252	RNA:Ace_396226_left_atrium
+254	SRX5775836+	ena	768	0.3	sum_sqrt	255	RNA:Ace_396226_right_atrium
+255	SRX5775836-	ena	768	0.3	sum_sqrt	254	RNA:Ace_396226_right_atrium
+256	SRX5775837+	ena	768	0.3	sum_sqrt	257	RNA:Ace_396226_right_ventricle
+257	SRX5775837-	ena	768	0.3	sum_sqrt	256	RNA:Ace_396226_right_ventricle
+258	SRX5775838+	ena	768	0.3	sum_sqrt	259	RNA:SanMcg_349891_salivary_gland
+259	SRX5775838-	ena	768	0.3	sum_sqrt	258	RNA:SanMcg_349891_salivary_gland
+260	SRX5775839+	ena	768	0.3	sum_sqrt	261	RNA:SanMcg_349891_skeletal_muscle
+261	SRX5775839-	ena	768	0.3	sum_sqrt	260	RNA:SanMcg_349891_skeletal_muscle
+262	SRX5775840+	ena	768	0.3	sum_sqrt	263	RNA:SanMcg_349891_pituitary_gland
+263	SRX5775840-	ena	768	0.3	sum_sqrt	262	RNA:SanMcg_349891_pituitary_gland
+264	SRX5775841+	ena	768	0.3	sum_sqrt	265	RNA:SanMcg_349891_right_ventricle
+265	SRX5775841-	ena	768	0.3	sum_sqrt	264	RNA:SanMcg_349891_right_ventricle
+266	SRX5775842+	ena	768	0.3	sum_sqrt	267	RNA:SanMcg_349891_lymph_node
+267	SRX5775842-	ena	768	0.3	sum_sqrt	266	RNA:SanMcg_349891_lymph_node
+268	SRX5775843+	ena	768	0.3	sum_sqrt	269	RNA:SanMcg_349891_pancreas
+269	SRX5775843-	ena	768	0.3	sum_sqrt	268	RNA:SanMcg_349891_pancreas
+270	SRX5775844+	ena	768	0.3	sum_sqrt	271	RNA:SanMcg_349891_liver
+271	SRX5775844-	ena	768	0.3	sum_sqrt	270	RNA:SanMcg_349891_liver
+272	SRX5775845+	ena	768	0.3	sum_sqrt	273	RNA:SanMcg_349891_lung
+273	SRX5775845-	ena	768	0.3	sum_sqrt	272	RNA:SanMcg_349891_lung
+274	SRX5775846+	ena	768	0.3	sum_sqrt	275	RNA:SanMcg_349891_left_atrium
+275	SRX5775846-	ena	768	0.3	sum_sqrt	274	RNA:SanMcg_349891_left_atrium
+276	SRX5775847+	ena	768	0.3	sum_sqrt	277	RNA:SanMcg_349891_left_ventricle
+277	SRX5775847-	ena	768	0.3	sum_sqrt	276	RNA:SanMcg_349891_left_ventricle
+278	SRX5775848+	ena	768	0.3	sum_sqrt	279	RNA:Ace_396226_cartilage
+279	SRX5775848-	ena	768	0.3	sum_sqrt	278	RNA:Ace_396226_cartilage
+280	SRX5775849+	ena	768	0.3	sum_sqrt	281	RNA:Ace_396226_cerebellum
+281	SRX5775849-	ena	768	0.3	sum_sqrt	280	RNA:Ace_396226_cerebellum
+282	SRX5775850+	ena	768	0.3	sum_sqrt	283	RNA:Ace_396226_colon
+283	SRX5775850-	ena	768	0.3	sum_sqrt	282	RNA:Ace_396226_colon
+284	SRX5775851+	ena	768	0.3	sum_sqrt	285	RNA:Ace_396226_cortex_frontal
+285	SRX5775851-	ena	768	0.3	sum_sqrt	284	RNA:Ace_396226_cortex_frontal
+286	SRX5775852+	ena	768	0.3	sum_sqrt	287	RNA:Ace_396226_adipose
+287	SRX5775852-	ena	768	0.3	sum_sqrt	286	RNA:Ace_396226_adipose
+288	SRX5775853+	ena	768	0.3	sum_sqrt	289	RNA:Ace_396226_adrenal_gland
+289	SRX5775853-	ena	768	0.3	sum_sqrt	288	RNA:Ace_396226_adrenal_gland
+290	SRX5775854+	ena	768	0.3	sum_sqrt	291	RNA:Ace_396226_bladder
+291	SRX5775854-	ena	768	0.3	sum_sqrt	290	RNA:Ace_396226_bladder
+292	SRX5775855+	ena	768	0.3	sum_sqrt	293	RNA:Ace_396226_bone_marrow
+293	SRX5775855-	ena	768	0.3	sum_sqrt	292	RNA:Ace_396226_bone_marrow
+294	SRX5775856+	ena	768	0.3	sum_sqrt	295	RNA:Ace_396226_cortex_occipital
+295	SRX5775856-	ena	768	0.3	sum_sqrt	294	RNA:Ace_396226_cortex_occipital
+296	SRX5775857+	ena	768	0.3	sum_sqrt	297	RNA:Ace_396226_kidney_cortex
+297	SRX5775857-	ena	768	0.3	sum_sqrt	296	RNA:Ace_396226_kidney_cortex
+298	GSM6156896+	geo	768	0.3	sum_sqrt	299	RNA:RNA_CL_679 / Cerebellum
+299	GSM6156896-	geo	768	0.3	sum_sqrt	298	RNA:RNA_CL_679 / Cerebellum
+300	GSM6156896+	geo	768	0.3	sum_sqrt	301	RNA:RNA_CL_679 / Cerebellum
+301	GSM6156896-	geo	768	0.3	sum_sqrt	300	RNA:RNA_CL_679 / Cerebellum
+302	GSM6156897+	geo	768	0.3	sum_sqrt	303	RNA:RNA_CL_jj8 / Cerebellum
+303	GSM6156897-	geo	768	0.3	sum_sqrt	302	RNA:RNA_CL_jj8 / Cerebellum
+304	GSM6156898+	geo	768	0.3	sum_sqrt	305	RNA:RNA_CR_679 / Cerebrum
+305	GSM6156898-	geo	768	0.3	sum_sqrt	304	RNA:RNA_CR_679 / Cerebrum
+306	GSM6156899+	geo	768	0.3	sum_sqrt	307	RNA:RNA_CR_jj8 / Cerebrum
+307	GSM6156899-	geo	768	0.3	sum_sqrt	306	RNA:RNA_CR_jj8 / Cerebrum
+308	GSM6156900+	geo	768	0.3	sum_sqrt	309	RNA:RNA_CO_244 / Colon
+309	GSM6156900-	geo	768	0.3	sum_sqrt	308	RNA:RNA_CO_244 / Colon
+310	GSM6156901+	geo	768	0.3	sum_sqrt	311	RNA:RNA_CO_679 / Colon
+311	GSM6156901-	geo	768	0.3	sum_sqrt	310	RNA:RNA_CO_679 / Colon
+312	GSM6156902+	geo	768	0.3	sum_sqrt	313	RNA:RNA_KI_244 / Kidney
+313	GSM6156902-	geo	768	0.3	sum_sqrt	312	RNA:RNA_KI_244 / Kidney
+314	GSM6156903+	geo	768	0.3	sum_sqrt	315	RNA:RNA_KI_679 / Kidney
+315	GSM6156903-	geo	768	0.3	sum_sqrt	314	RNA:RNA_KI_679 / Kidney
+316	GSM6156904+	geo	768	0.3	sum_sqrt	317	RNA:RNA_LI_679 / Liver
+317	GSM6156904-	geo	768	0.3	sum_sqrt	316	RNA:RNA_LI_679 / Liver
+318	GSM6156905+	geo	768	0.3	sum_sqrt	319	RNA:RNA_LI_jj8 / Liver
+319	GSM6156905-	geo	768	0.3	sum_sqrt	318	RNA:RNA_LI_jj8 / Liver
+320	GSM6156906+	geo	768	0.3	sum_sqrt	321	RNA:RNA_LU_679 / Lung
+321	GSM6156906-	geo	768	0.3	sum_sqrt	320	RNA:RNA_LU_679 / Lung
+322	GSM6156907+	geo	768	0.3	sum_sqrt	323	RNA:RNA_LU_jj8 / Lung
+323	GSM6156907-	geo	768	0.3	sum_sqrt	322	RNA:RNA_LU_jj8 / Lung
+324	GSM6156908+	geo	768	0.3	sum_sqrt	325	RNA:RNA_MG_244 / Mammary gland
+325	GSM6156908-	geo	768	0.3	sum_sqrt	324	RNA:RNA_MG_244 / Mammary gland
+326	GSM6156909+	geo	768	0.3	sum_sqrt	327	RNA:RNA_MG_679 / Mammary gland
+327	GSM6156909-	geo	768	0.3	sum_sqrt	326	RNA:RNA_MG_679 / Mammary gland
+328	GSM6156910+	geo	768	0.3	sum_sqrt	329	RNA:RNA_OV_244 / Ovary
+329	GSM6156910-	geo	768	0.3	sum_sqrt	328	RNA:RNA_OV_244 / Ovary
+330	GSM6156911+	geo	768	0.3	sum_sqrt	331	RNA:RNA_OV_679 / Ovary
+331	GSM6156911-	geo	768	0.3	sum_sqrt	330	RNA:RNA_OV_679 / Ovary
+332	GSM6156912+	geo	768	0.3	sum_sqrt	333	RNA:RNA_PA_244 / Pancreas
+333	GSM6156912-	geo	768	0.3	sum_sqrt	332	RNA:RNA_PA_244 / Pancreas
+334	GSM6156913+	geo	768	0.3	sum_sqrt	335	RNA:RNA_PA_679 / Pancreas
+335	GSM6156913-	geo	768	0.3	sum_sqrt	334	RNA:RNA_PA_679 / Pancreas
+336	GSM6156914+	geo	768	0.3	sum_sqrt	337	RNA:RNA_SP_679 / Spleen
+337	GSM6156914-	geo	768	0.3	sum_sqrt	336	RNA:RNA_SP_679 / Spleen
+338	GSM6156915+	geo	768	0.3	sum_sqrt	339	RNA:RNA_SP_jj8 / Spleen
+339	GSM6156915-	geo	768	0.3	sum_sqrt	338	RNA:RNA_SP_jj8 / Spleen
+340	GSM6156916+	geo	768	0.3	sum_sqrt	341	RNA:RNA_ST_244 / Stomach
+341	GSM6156916-	geo	768	0.3	sum_sqrt	340	RNA:RNA_ST_244 / Stomach
+342	GSM6156917+	geo	768	0.3	sum_sqrt	343	RNA:RNA_ST_679 / Stomach
+343	GSM6156917-	geo	768	0.3	sum_sqrt	342	RNA:RNA_ST_679 / Stomach
+344	SRX5812479	ena	768	0.5	sum_sqrt	344	ATAC:cf.Adult6.pancreas.FF
+345	SRX5812480	ena	768	0.5	sum_sqrt	345	ATAC:cf.Adult6.pituitary.FF
+346	SRX5812481	ena	768	0.5	sum_sqrt	346	ATAC:cf.Adult6.spleen.FF
+347	SRX5812482	ena	768	0.5	sum_sqrt	347	ATAC:cf.Adult5.stomach.FF
+348	SRX5812483	ena	768	0.5	sum_sqrt	348	ATAC:cf.Adult6.bone_marrow.FF
+349	SRX5812484	ena	768	0.5	sum_sqrt	349	ATAC:cf.Adult4.small_intestine.FF
+350	SRX5812485	ena	768	0.5	sum_sqrt	350	ATAC:cf.Adult4.spleen.FF
+351	SRX5812486	ena	768	0.5	sum_sqrt	351	ATAC:cf.Adult4.pituitary.FF
+352	SRX5812487	ena	768	0.5	sum_sqrt	352	ATAC:cf.Adult4.salivary.FF
+353	SRX5812488	ena	768	0.5	sum_sqrt	353	ATAC:cf.Adult4.lymph_node.FF
+354	SRX5812489	ena	768	0.5	sum_sqrt	354	ATAC:cf.Adult4.pancreas.FF
+355	SRX5812490	ena	768	0.5	sum_sqrt	355	ATAC:cf.Adult4.left_atrium.FF
+356	SRX5812491	ena	768	0.5	sum_sqrt	356	ATAC:cf.Adult4.liver.FF
+357	SRX5812492	ena	768	0.5	sum_sqrt	357	ATAC:cf.Adult3.pancreas.FF
+358	SRX5812493	ena	768	0.5	sum_sqrt	358	ATAC:cf.Adult3.salivary.FF
+359	SRX5812494	ena	768	0.5	sum_sqrt	359	ATAC:cf.Adult6.liver.FF
+360	SRX5812495	ena	768	0.5	sum_sqrt	360	ATAC:cf.Adult6.lymph_node.FF
+361	SRX5812496	ena	768	0.5	sum_sqrt	361	ATAC:cf.Adult5.skeletal_muscle.FF
+362	SRX5812497	ena	768	0.5	sum_sqrt	362	ATAC:cf.Adult5.salivary.FF
+363	SRX5812498	ena	768	0.5	sum_sqrt	363	ATAC:cf.Adult5.lymph_node.FF
+364	SRX5812499	ena	768	0.5	sum_sqrt	364	ATAC:cf.Adult5.left_atrium.FF
+365	SRX5812500	ena	768	0.5	sum_sqrt	365	ATAC:cf.Adult4.thyroid.FF
+366	SRX5812501	ena	768	0.5	sum_sqrt	366	ATAC:cf.Adult4.stomach.FF
+367	SRX5812502	ena	768	0.5	sum_sqrt	367	ATAC:cf.Adult5.right_ventricle.FF
+368	SRX5812503	ena	768	0.5	sum_sqrt	368	ATAC:cf.Adult5.pituitary.FF
+369	SRX5812504	ena	768	0.5	sum_sqrt	369	ATAC:cf.Adult5.pancreas.FF
+370	SRX5812505	ena	768	0.5	sum_sqrt	370	ATAC:cf.Adult5.occipital_cortex.FF
+371	SRX5812506	ena	768	0.5	sum_sqrt	371	ATAC:cf.Adult3.liver.FF
+372	SRX5812507	ena	768	0.5	sum_sqrt	372	ATAC:cf.Adult3.lymph_node.FF
+373	SRX5812508	ena	768	0.5	sum_sqrt	373	ATAC:cf.Adult1.right_ventricle.FF
+374	SRX5812509	ena	768	0.5	sum_sqrt	374	ATAC:cf.Adult1.salivary.FF
+375	SRX5812510	ena	768	0.5	sum_sqrt	375	ATAC:cf.Adult1.spleen.FF
+376	SRX5812511	ena	768	0.5	sum_sqrt	376	ATAC:cf.Adult3.bladder.FF
+377	SRX5812512	ena	768	0.5	sum_sqrt	377	ATAC:cf.Adult1.bone_marrow.FF
+378	SRX5812513	ena	768	0.5	sum_sqrt	378	ATAC:cf.Adult1.liver.FF
+379	SRX5812514	ena	768	0.5	sum_sqrt	379	ATAC:cf.Adult1.lymph_node.FF
+380	SRX5812515	ena	768	0.5	sum_sqrt	380	ATAC:cf.Adult1.pancreas.FF
+381	GSM6156731	geo	128	5.0	mean	381	CHIP:ChIP_k4me3_CL_679 / Cerebellum
+382	GSM6156732	geo	128	5.0	mean	382	CHIP:ChIP_k4me3_CL_jj8 / Cerebellum
+383	GSM6156733	geo	128	5.0	mean	383	CHIP:ChIP_k4me3_CR_679 / Cerebrum
+384	GSM6156734	geo	128	5.0	mean	384	CHIP:ChIP_k4me3_CR_jj8 / Cerebrum
+385	GSM6156735	geo	128	5.0	mean	385	CHIP:ChIP_k4me3_CO_679 / Colon
+386	GSM6156736	geo	128	5.0	mean	386	CHIP:ChIP_k4me3_CO_jj8 / Colon
+387	GSM6156737	geo	128	5.0	mean	387	CHIP:ChIP_k4me3_KI_679 / Kidney
+388	GSM6156738	geo	128	5.0	mean	388	CHIP:ChIP_k4me3_KI_jj8 / Kidney
+389	GSM6156739	geo	128	5.0	mean	389	CHIP:ChIP_k4me3_LI_679 / Liver
+390	GSM6156740	geo	128	5.0	mean	390	CHIP:ChIP_k4me3_LI_jj8 / Liver
+391	GSM6156741	geo	128	5.0	mean	391	CHIP:ChIP_k4me3_LU_679 / Lung
+392	GSM6156742	geo	128	5.0	mean	392	CHIP:ChIP_k4me3_LU_jj8 / Lung
+393	GSM6156743	geo	128	5.0	mean	393	CHIP:ChIP_k4me3_MG_244 / Mammary gland
+394	GSM6156744	geo	128	5.0	mean	394	CHIP:ChIP_k4me3_MG_679 / Mammary gland
+395	GSM6156745	geo	128	5.0	mean	395	CHIP:ChIP_k4me3_OV_244 / Ovary
+396	GSM6156746	geo	128	5.0	mean	396	CHIP:ChIP_k4me3_OV_679 / Ovary
+397	GSM6156747	geo	128	5.0	mean	397	CHIP:ChIP_k4me3_PA_244 / Pancreas
+398	GSM6156748	geo	128	5.0	mean	398	CHIP:ChIP_k4me3_PA_679 / Pancreas
+399	GSM6156750	geo	128	5.0	mean	399	CHIP:ChIP_k4me3_SP_jj8 / Spleen
+400	GSM6156751	geo	128	5.0	mean	400	CHIP:ChIP_k4me3_ST_679 / Stomach
+401	GSM6156752	geo	128	5.0	mean	401	CHIP:ChIP_k4me3_ST_jj8 / Stomach
+402	GSM6156753	geo	128	5.0	mean	402	CHIP:ChIP_k4me1_CL_679 / Cerebellum
+403	GSM6156754	geo	128	5.0	mean	403	CHIP:ChIP_k4me1_CL_jj8 / Cerebellum
+404	GSM6156755	geo	128	5.0	mean	404	CHIP:ChIP_k4me1_CR_679 / Cerebrum
+405	GSM6156756	geo	128	5.0	mean	405	CHIP:ChIP_k4me1_CR_jj8 / Cerebrum
+406	GSM6156757	geo	128	5.0	mean	406	CHIP:ChIP_k4me1_CO_679 / Colon
+407	GSM6156758	geo	128	5.0	mean	407	CHIP:ChIP_k4me1_CO_jj8 / Colon
+408	GSM6156759	geo	128	5.0	mean	408	CHIP:ChIP_k4me1_KI_679 / Kidney
+409	GSM6156760	geo	128	5.0	mean	409	CHIP:ChIP_k4me1_KI_jj8 / Kidney
+410	GSM6156761	geo	128	5.0	mean	410	CHIP:ChIP_k4me1_LI_679 / Liver
+411	GSM6156762	geo	128	5.0	mean	411	CHIP:ChIP_k4me1_LI_jj8 / Liver
+412	GSM6156763	geo	128	5.0	mean	412	CHIP:ChIP_k4me1_LU_679 / Lung
+413	GSM6156764	geo	128	5.0	mean	413	CHIP:ChIP_k4me1_LU_jj8 / Lung
+414	GSM6156765	geo	128	5.0	mean	414	CHIP:ChIP_k4me1_MG_244 / Mammary gland
+415	GSM6156766	geo	128	5.0	mean	415	CHIP:ChIP_k4me1_MG_679 / Mammary gland
+416	GSM6156767	geo	128	5.0	mean	416	CHIP:ChIP_k4me1_OV_244 / Ovary
+417	GSM6156768	geo	128	5.0	mean	417	CHIP:ChIP_k4me1_OV_679 / Ovary
+418	GSM6156769	geo	128	5.0	mean	418	CHIP:ChIP_k4me1_PA_244 / Pancreas
+419	GSM6156770	geo	128	5.0	mean	419	CHIP:ChIP_k4me1_PA_679 / Pancreas
+420	GSM6156772	geo	128	5.0	mean	420	CHIP:ChIP_k4me1_SP_jj8 / Spleen
+421	GSM6156773	geo	128	5.0	mean	421	CHIP:ChIP_k4me1_ST_679 / Stomach
+422	GSM6156774	geo	128	5.0	mean	422	CHIP:ChIP_k4me1_ST_jj8 / Stomach
+423	GSM6156775	geo	128	5.0	mean	423	CHIP:ChIP_k27ac_CL_679 / Cerebellum
+424	GSM6156776	geo	128	5.0	mean	424	CHIP:ChIP_k27ac_CL_jj8 / Cerebellum
+425	GSM6156777	geo	128	5.0	mean	425	CHIP:ChIP_k27ac_CR_679 / Cerebrum
+426	GSM6156778	geo	128	5.0	mean	426	CHIP:ChIP_k27ac_CR_jj8 / Cerebrum
+427	GSM6156779	geo	128	5.0	mean	427	CHIP:ChIP_k27ac_CO_679 / Colon
+428	GSM6156780	geo	128	5.0	mean	428	CHIP:ChIP_k27ac_CO_jj8 / Colon
+429	GSM6156781	geo	128	5.0	mean	429	CHIP:ChIP_k27ac_KI_679 / Kidney
+430	GSM6156782	geo	128	5.0	mean	430	CHIP:ChIP_k27ac_KI_jj8 / Kidney
+431	GSM6156783	geo	128	5.0	mean	431	CHIP:ChIP_k27ac_LI_679 / Liver
+432	GSM6156784	geo	128	5.0	mean	432	CHIP:ChIP_k27ac_LI_jj8 / Liver
+433	GSM6156785	geo	128	5.0	mean	433	CHIP:ChIP_k27ac_LU_679 / Lung
+434	GSM6156786	geo	128	5.0	mean	434	CHIP:ChIP_k27ac_LU_jj8 / Lung
+435	GSM6156787	geo	128	5.0	mean	435	CHIP:ChIP_k27ac_MG_244 / Mammary gland
+436	GSM6156788	geo	128	5.0	mean	436	CHIP:ChIP_k27ac_MG_679 / Mammary gland
+437	GSM6156789	geo	128	5.0	mean	437	CHIP:ChIP_k27ac_OV_244 / Ovary
+438	GSM6156790	geo	128	5.0	mean	438	CHIP:ChIP_k27ac_OV_679 / Ovary
+439	GSM6156791	geo	128	5.0	mean	439	CHIP:ChIP_k27ac_PA_244 / Pancreas
+440	GSM6156792	geo	128	5.0	mean	440	CHIP:ChIP_k27ac_PA_679 / Pancreas
+441	GSM6156794	geo	128	5.0	mean	441	CHIP:ChIP_k27ac_SP_jj8 / Spleen
+442	GSM6156795	geo	128	5.0	mean	442	CHIP:ChIP_k27ac_ST_679 / Stomach
+443	GSM6156796	geo	128	5.0	mean	443	CHIP:ChIP_k27ac_ST_jj8 / Stomach

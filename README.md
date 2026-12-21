@@ -161,8 +161,9 @@ verification instructions.
 | **[Cerberus](releases/cerberus/)**     |          8 | one model, human+mouse heads | 786 kb |  32 bp |          8,361 / 3,102 |
 | [Borzoi](releases/borzoi/)             |          4 | separate human, mouse models | 524 kb |  32 bp |          7,611 / 2,608 |
 | [Borzoi Prime](releases/borzoi_prime/) |          4 | separate human, mouse models | 524 kb |  16 bp |          5,431 / 1,774 |
+| [Mastiff](releases/mastiff/)           |          6 | one model, 15 mammal heads   | 786 kb |  16 bp |          9,440 / 4,001 |
 
-Cerberus needs a GPU for training and fast inference, and runs slowly on CPU;
+Cerberus and Mastiff need a GPU for training and fast inference, and run slowly on CPU;
 Borzoi and Borzoi Prime also run on CPU.
 
 ## Citation
