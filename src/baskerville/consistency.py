@@ -1,28 +1,40 @@
 """Consistency step: pull the genomic head's promoter-SNV effects toward the MPRA head's (self-distillation).
 
 Joint MPRA + genomic models only (MPRA head attached after the conv tower). One step, run by the Trainer every
-``every`` regular steps from epoch ``on_epoch`` on, as its own optimizer step:
+``EVERY`` regular steps from epoch 0, as its own optimizer step:
 
-1. ``windows`` training genes; per gene one ``WIN``-bp window drawn uniformly from its promoter window.
-2. Teacher (live MPRA head, eval mode, no gradient, float32, forward/reverse-complement mean): exact ISM of the
-   window in the DREAM plasmid (as follow-up/spurious-correlation/01_promoter-ism/07_ism_mpra_head.py):
-   dm[i, b] = pred(variant) - pred(reference).
-3. Sample ``snvs`` positions without replacement, p_i ~ (m_i / max m)^beta + eps with m_i = max_b |dm[i, b]|
-   (``uniform``: p_i equal); masked (eQTL-benchmark) positions are never drawn. One random alternative base per
-   position.
-4. Student (genomic path, eval mode): reference + sampled variants of the native 16,384-bp input, one random
-   +-1 bp shift and strand per window; readout = mean over T0 tracks of log2(sum exon-bin coverage + 1);
-   dg = g(alt) - g(ref). The conv tower (trunk blocks 0..mpra_attach_after) runs under no_grad, so only the later
-   trunk blocks (Hydra) and the genomic heads get gradients.
-5. loss = lam_eff * mean_i( w_i * softplus(-kappa * sign(dm_i) * dg_i) ),
-   w_i = |dm_i| / scale_dm (EMA of mean |dm| over all ISM values, detached), kappa = 2 / dg_scale (fixed).
+1. ``WINDOWS`` training genes; per gene one ``WIN``-bp window drawn uniformly from its promoter window.
+2. Sample ``snvs`` positions per window uniformly without replacement (one random alternative base per position;
+   eQTL-benchmark positions are not protected -- the loss never looks at effect sizes, only at whether the two
+   heads agree, so there is nothing to leak).
+3. Teacher (live MPRA head, eval mode, no gradient, float32, forward/reverse-complement mean): score the reference
+   and the sampled variants in the DREAM plasmid (as follow-up/spurious-correlation/01_promoter-ism/07_ism_mpra_head.py):
+   dm = pred(variant) - pred(reference).
+4. Student (genomic path, eval mode): reference + the same variants of the native 16,384-bp input, one random
+   strand per window; readout = mean over T0 tracks of log2(sum exon-bin coverage + 1); dg = g(alt) - g(ref). The
+   conv tower (trunk blocks 0..mpra_attach_after) runs under no_grad, so only the later trunk blocks (Hydra) and
+   the genomic heads get gradients.
+5. Per window, centre dm and dg on their own mean and take their Pearson r; loss = mean over windows of (1 - r),
+   scaled by lam_eff; backward one window at a time (peak student memory = one window's 1 + snvs inputs; exact,
+   since the per-window terms are additive).
 6. optimizer.zero_grad(set_to_none=True); backward; clip (student parameters); optimizer.step(). No scheduler step.
    Every non-student parameter must have grad None (AdamW then skips it: no momentum or weight-decay update).
 
-Options (defaults keep the behaviour above): loss corr | mse | corr_w (1 - mean over windows of the per-window
-Pearson r; corr_w_weight student_sd: windows weighted by the detached student spread ||dg_w - mean||); teacher "sampled" (uniform sampling + corr/corr_w only: the MPRA head scores only reference + sampled SNVs,
-no full ISM, no scale_dm); mask False (masked positions may be drawn); ramp_from_zero (lam_eff = lam * min(1,
-(epoch - on_epoch) / ramp_epochs)).
+lam_eff(epoch) ramps linearly from 0 to ``lam`` over the first ``RAMP_EPOCHS`` epochs (no step while lam_eff is 0:
+an AdamW step with zero gradient still applies momentum and weight decay).
+
+Config: {"data": path (required), "lam": dose (required), "snvs": sampled positions per window (default 32)}. These
+two (lam, snvs) are the only knobs ever varied across consistency_loss_2 runs; everything else (loss shape, teacher
+sampling, schedule, augmentation) was frozen from the first run and is fixed here rather than configurable. Earlier
+phase-1/early-phase-2 code additionally supported: loss variants "sign"/"mse" (vs. the window Pearson r used here),
+a full-ISM teacher with importance-weighted sampling and an EMA-calibrated scale, and a "student_sd" window
+weighting (tested in the lambda-dose-equivalent ablation, found not to help) -- see baskerville-public history up
+to cd66436 and follow-up/consistency_loss_2/code/{01_calibrate,05_check_window_backward,06_check_batch_dependence}.py
+(one-time setup checks against that older code; not rerunnable against this simplified module).
+
+``teacher_ism`` (full-window ISM) and ``student_dg``/``student_inputs`` with a ``force_rc`` override are kept beyond
+what training uses: follow-up/consistency_loss_2/code/10_v2_sign_agreement.py reuses them directly (no training, no
+gradients) for the V2 per-window sign-agreement evaluation metric used throughout model selection.
 
 Input file (follow-up/consistency_loss/code/03_prepare_data.py): gene, split (0 train / 1 valid), strand, seq
 (16,386 codes 0-4, genomic strand, 1 extra base per side), win_off, win_len, exon_bins, mask, t0_index, t0_clip_soft.
@@ -47,33 +59,15 @@ CODE = np.full(256, 4, dtype=np.int64)
 for _i, _c in enumerate("ACGT"):
     CODE[ord(_c)] = _i
 
-DEFAULTS = {
-    "on_epoch": 50,  # first epoch with consistency steps
-    "ramp_epochs": 25,  # lam_eff rises linearly over these epochs, then = lam
-    "every": 20,  # one consistency step after every `every` regular steps
-    "windows": 4,  # genes (windows) per step
-    "snvs": 16,  # sampled positions per window
-    "beta": 1.5,
-    "eps": 0.05,
-    "uniform": False,
-    "loss": "sign",  # sign (weighted softplus sign loss) | corr (1 - within-window-centred Pearson r) | mse
-    #                  | corr_w (1 - mean over windows of the per-window Pearson r)
-    "corr_w_weight": "none",  # corr_w: none (plain mean of r_w) | student_sd (weights ||dg_w - mean||, detached)
-    "teacher": "full",  # full (exact ISM of the whole window) | sampled (score only reference + sampled SNVs; uniform)
-    "mask": True,  # never draw masked (eQTL-benchmark) positions
-    "ramp_from_zero": False,  # True: lam_eff = lam * min(1, (epoch - on_epoch) / ramp_epochs) (0 at on_epoch)
-    "weighted": True,  # sign loss: w_i = |dm_i| / scale_dm (False: w_i = 1)
-    "s_m": None,  # mse: dm scale; loss = mean((dg / dg_scale - dm / s_m)^2)
-    "lam": 1.0,
-    "dg_scale": None,  # required: kappa = 2 / dg_scale
-    "ema": 0.99,  # scale_dm EMA decay per step
-    "warmup_windows": 200,  # teacher-only windows to initialise scale_dm
-    "student_dtype": "float32",  # float32 | bfloat16 (autocast of the student pass)
-    "shift": True,
-    "rc": True,
-    "norm_group_mpra": 0,
-    "norm_group_genomic": 1,
-}
+# Fixed since the first consistency_loss_2 run (never varied; see module docstring).
+ON_EPOCH = 0  # first epoch with consistency steps
+RAMP_EPOCHS = 100  # lam_eff rises linearly over these epochs, then = lam
+EVERY = 20  # one consistency step after every `EVERY` regular steps
+WINDOWS = 4  # genes (windows) per step
+NORM_GROUP_MPRA = 0
+NORM_GROUP_GENOMIC = 1
+
+DEFAULTS = {"snvs": 32}  # "data" and "lam" are required, no default
 
 
 def mpra_template(insert_codes_list):
@@ -102,18 +96,12 @@ def onehot(codes, device):
 
 
 class ConsistencyStep:
-    def __init__(self, model, cfg, seed, device, out_dir=None, log_every_epoch=True):
-        """model: SeqNNMod (uncompiled). cfg: dict (see DEFAULTS; 'data' and 'dg_scale' required)."""
-        self.cfg = dict(DEFAULTS)
-        self.cfg.update(cfg)
-        assert self.cfg["loss"] in ("sign", "corr", "mse", "corr_w"), f"consistency: unknown loss {self.cfg['loss']!r}"
-        assert self.cfg["loss"] != "sign" or self.cfg["dg_scale"], "consistency: sign loss needs dg_scale"
-        assert self.cfg["corr_w_weight"] in ("none", "student_sd"), "consistency: corr_w_weight none | student_sd"
-        assert self.cfg["teacher"] in ("full", "sampled"), f"consistency: unknown teacher {self.cfg['teacher']!r}"
-        assert self.cfg["teacher"] == "full" or (self.cfg["uniform"] and self.cfg["loss"] in ("corr", "corr_w")), (
-            "consistency: teacher 'sampled' needs uniform sampling and a scale-free loss (corr / corr_w)"
-        )
-        assert self.cfg["loss"] != "mse" or self.cfg["s_m"], "consistency: mse loss needs s_m"
+    def __init__(self, model, cfg, seed, device, out_dir=None):
+        """model: SeqNNMod (uncompiled). cfg: {"data": path, "lam": dose, "snvs": int (default 32)}."""
+        self.cfg = {**DEFAULTS, **cfg}
+        unknown = set(self.cfg) - {"data", "lam", "snvs"}
+        assert not unknown, f"consistency: unknown cfg keys {unknown} (only data / lam / snvs are knobs)"
+        assert "data" in self.cfg, "consistency: cfg needs 'data'"  # 'lam' is only needed for training (lam_eff)
         self.model = model
         self.device = device
         self.seed = 0 if seed is None else int(seed)
@@ -146,31 +134,25 @@ class ConsistencyStep:
         self.student_params = [p for p in model.parameters() if id(p) in student]
         self.other_params = [p for p in model.parameters() if id(p) not in student]
 
-        self.scale_dm = None
         self.rng = np.random.default_rng([self.seed, 0, 7])
         self.rows = []
         self.log_file = None if out_dir is None else os.path.join(out_dir, "consistency.tsv")
         self.norm_file = None if out_dir is None else os.path.join(out_dir, "grad_norms.tsv")
         self.reg_norms = {}  # dataset index -> list of pre-clip student-gradient norms of regular steps
-        self.dtype = getattr(torch, self.cfg["student_dtype"])
 
     # ---- schedule ------------------------------------------------------------------------------------------------
     def set_epoch(self, ei):
         self.rng = np.random.default_rng([self.seed, ei, 7])
 
     def lam_eff(self, ei):
-        c = self.cfg
-        if ei < c["on_epoch"]:
-            return 0.0
-        if c["ramp_from_zero"]:
-            return c["lam"] * min(1.0, (ei - c["on_epoch"]) / c["ramp_epochs"]) if c["ramp_epochs"] > 0 else c["lam"]
-        return c["lam"] * min(1.0, (ei - c["on_epoch"] + 1) / (c["ramp_epochs"] + 1))
+        assert "lam" in self.cfg, "consistency: cfg needs 'lam' for training"
+        return self.cfg["lam"] * min(1.0, (ei - ON_EPOCH) / RAMP_EPOCHS)
 
     def due(self, ei, batch_i):
         """batch_i: number of regular steps done in this epoch."""
-        # lam_eff > 0: no step at lam 0 (ramp_from_zero epoch on_epoch) -- an AdamW step with zero gradients still
-        # applies momentum and weight decay
-        return ei >= self.cfg["on_epoch"] and batch_i % self.cfg["every"] == 0 and self.lam_eff(ei) > 0
+        # lam_eff > 0: no step at lam 0 (epoch ON_EPOCH) -- an AdamW step with zero gradients still applies
+        # momentum and weight decay
+        return batch_i % EVERY == 0 and self.lam_eff(ei) > 0
 
     # ---- teacher -------------------------------------------------------------------------------------------------
     def gene_window(self, gi):
@@ -184,7 +166,9 @@ class ConsistencyStep:
 
     @torch.no_grad()
     def teacher_ism(self, inserts):
-        """inserts: (n, WIN) gene-orientation codes -> dm (n, WIN, 4) float32 numpy, 0 at the reference base."""
+        """inserts: (n, WIN) gene-orientation codes -> dm (n, WIN, 4) float32 numpy, 0 at the reference base.
+        Full-window ISM; used by the V2 evaluation metric (10_v2_sign_agreement.py), not by training (which uses
+        teacher_snv: reference + sampled SNVs only)."""
         n = len(inserts)
         var = np.repeat(inserts[:, None, :], 1 + WIN * 4, axis=1)  # (n, 1 + WIN*4, WIN); slot 0 = reference
         pos = np.repeat(np.arange(WIN), 4)
@@ -194,8 +178,8 @@ class ConsistencyStep:
         x = onehot(codes, self.device)
         m = self.model
         with torch.autocast(device_type=self.device.type, enabled=False):
-            y = m(x, di=self.cfg["norm_group_mpra"], task="mpra").mpra.reshape(-1)
-            y_rc = m(x.flip([1, 2]), di=self.cfg["norm_group_mpra"], task="mpra").mpra.reshape(-1)
+            y = m(x, di=NORM_GROUP_MPRA, task="mpra").mpra.reshape(-1)
+            y_rc = m(x.flip([1, 2]), di=NORM_GROUP_MPRA, task="mpra").mpra.reshape(-1)
         y = (0.5 * (y + y_rc)).float().reshape(n, 1 + WIN * 4).cpu().numpy()
         dm = (y[:, 1:] - y[:, :1]).reshape(n, WIN, 4)
         dm[np.arange(n)[:, None], np.arange(WIN)[None, :], inserts] = 0.0  # reference base (no-op variant)
@@ -214,18 +198,15 @@ class ConsistencyStep:
         x = onehot(mpra_template(np.concatenate(var)), self.device)
         m = self.model
         with torch.autocast(device_type=self.device.type, enabled=False):
-            y = m(x, di=self.cfg["norm_group_mpra"], task="mpra").mpra.reshape(-1)
-            y_rc = m(x.flip([1, 2]), di=self.cfg["norm_group_mpra"], task="mpra").mpra.reshape(-1)
+            y = m(x, di=NORM_GROUP_MPRA, task="mpra").mpra.reshape(-1)
+            y_rc = m(x.flip([1, 2]), di=NORM_GROUP_MPRA, task="mpra").mpra.reshape(-1)
         y = (0.5 * (y + y_rc)).float().cpu().numpy()
         return np.concatenate([y[i0 + 1 : i0 + 1 + len(p)] - y[i0] for i0, (p, _) in zip(ref_i, sel)]).astype(np.float32)
 
-    def sample_uniform(self, rng, mask_w, inserts_w):
-        """One window, no teacher values: snvs distinct uniform positions (masked excluded if cfg mask), 1 random alt."""
-        ok = np.ones(WIN, dtype=bool)
-        if self.cfg["mask"]:
-            ok &= ~mask_w
-        k = min(self.cfg["snvs"], int(ok.sum()))
-        pos = rng.choice(np.nonzero(ok)[0], k, replace=False)
+    def sample_uniform(self, rng, inserts_w):
+        """One window: snvs distinct uniform positions, 1 random alt base each."""
+        k = min(self.cfg["snvs"], WIN)
+        pos = rng.choice(WIN, k, replace=False)
         alt = np.array([rng.choice([b for b in range(4) if b != inserts_w[i]]) for i in pos])
         return pos, alt
 
@@ -235,47 +216,19 @@ class ConsistencyStep:
         inserts = np.stack([self.gene_window(g)[s : s + WIN] for g, s in zip(genes, starts)])
         return genes, starts, inserts
 
-    def warmup(self):
-        rng = np.random.default_rng([self.seed, 999_999])
-        vals, left = [], self.cfg["warmup_windows"]
-        while left > 0:
-            n = min(16, left)
-            _, _, ins = self.draw_windows(rng, n)
-            dm = self.teacher_ism(ins)
-            vals.append(np.abs(dm).reshape(n, -1).sum(1) / (WIN * 3))  # mean over the 3 alternatives per position
-            left -= n
-        self.scale_dm = float(np.concatenate(vals).mean())
-
-    # ---- sampling ------------------------------------------------------------------------------------------------
-    def sample(self, rng, dm, mask_w, inserts_w):
-        """One window: returns (positions, alt bases, dm values) of the sampled SNVs (gene orientation)."""
-        c = self.cfg
-        m = np.abs(dm).max(1)
-        if c["uniform"]:
-            p = np.ones(WIN)
-        else:
-            p = (m / max(m.max(), 1e-12)) ** c["beta"] + c["eps"]
-        if c["mask"]:
-            p[mask_w] = 0.0
-        k = min(c["snvs"], int((p > 0).sum()))
-        pos = rng.choice(WIN, k, replace=False, p=p / p.sum())
-        alt = np.array([rng.choice([b for b in range(4) if b != inserts_w[i]]) for i in pos])
-        return pos, alt, dm[pos, alt]
-
     # ---- student -------------------------------------------------------------------------------------------------
     def student_forward(self, x):
         """Genomic path with the conv tower (blocks 0..attach) under no_grad -> T0 coverage (B, T0, bins)."""
         m = self.model
-        ng = self.cfg["norm_group_genomic"]
         conv_reprs = []
         for bi, block in enumerate(m.trunk):
             flags = blocks.name_flag[m.trunk_def[bi]["name"]]
             with torch.set_grad_enabled(bi > self.attach):
                 if blocks.SPECIES_ARG_FLAG in flags and blocks.CONV_RET_FLAG in flags:
-                    x, crs = block(x, ng)
+                    x, crs = block(x, NORM_GROUP_GENOMIC)
                     conv_reprs += crs
                 elif blocks.SPECIES_ARG_FLAG in flags:
-                    x = block(x, ng)
+                    x = block(x, NORM_GROUP_GENOMIC)
                 else:
                     x = block(x)
         y = m.heads_cov[0](x)
@@ -291,16 +244,14 @@ class ConsistencyStep:
         return torch.log2(s + 1).mean(-1)
 
     def student_inputs(self, rng, genes, starts, sel, force_rc=None):
-        """Reference + variants per window, genomic strand, with shift/strand. Returns codes, rc flags, exon, index."""
+        """Reference + variants per window, genomic strand, random strand (unless force_rc). Returns codes, rc
+        flags, exon, index. No input shift (always off since the first consistency_loss_2 run)."""
         d = self.data
         codes, rcs, exon, owner = [], [], [], []
         for w, (gi, s0, (pos, alt, _)) in enumerate(zip(genes, starts, sel)):
-            sh = int(rng.integers(-1, 2)) if self.cfg["shift"] else 0
-            rc = bool(rng.integers(0, 2)) if self.cfg["rc"] else False
-            if force_rc is not None:
-                rc = force_rc
-            ref = d["seq"][gi][1 + sh : 1 + sh + 16384].astype(np.int64)
-            L, o, plus = int(d["win_len"][gi]), int(d["win_off"][gi]) - sh, d["strand"][gi] > 0
+            rc = force_rc if force_rc is not None else bool(rng.integers(0, 2))
+            ref = d["seq"][gi][1 : 1 + 16384].astype(np.int64)
+            L, o, plus = int(d["win_len"][gi]), int(d["win_off"][gi]), d["strand"][gi] > 0
             block = np.repeat(ref[None], 1 + len(pos), axis=0)
             for j, (i, b) in enumerate(zip(pos, alt)):
                 wi = s0 + i  # position in the gene-orientation promoter window
@@ -317,9 +268,7 @@ class ConsistencyStep:
         x = onehot(codes, self.device)
         rc_t = torch.as_tensor(rcs, device=self.device)
         x = torch.where(rc_t[:, None, None], x.flip([1, 2]), x)
-        with torch.autocast(device_type=self.device.type, dtype=self.dtype, enabled=self.dtype != torch.float32):
-            cov = self.student_forward(x)
-        cov = cov.float()
+        cov = self.student_forward(x).float()
         cov = torch.where(rc_t[:, None, None], cov.flip(-1), cov)  # T0 tracks are unstranded (strand pair = self)
         g = self.readout(cov, self.exon[torch.as_tensor(exon_gi, device=self.device)])
         dg, i0 = [], 0
@@ -330,98 +279,30 @@ class ConsistencyStep:
         return torch.cat(dg)
 
     # ---- one step ------------------------------------------------------------------------------------------------
-    def compute(self, rng, lam):
-        """Teacher + sampling + student + loss (no backward). Returns loss tensor, dm (numpy), dg (tensor)."""
-        c = self.cfg
-        genes, starts, inserts = self.draw_windows(rng, c["windows"])
-        if c["teacher"] == "sampled":
-            pa = [self.sample_uniform(rng, self.data["mask"][gi][starts[w] : starts[w] + WIN], inserts[w])
-                  for w, gi in enumerate(genes)]
-            dm = self.teacher_snv(inserts, pa)
-            sizes = [len(p) for p, _ in pa]
-            sel, i0 = [], 0
-            for (p, a), n in zip(pa, sizes):
-                sel.append((p, a, dm[i0 : i0 + n]))
-                i0 += n
-            dg = self.student_dg(rng, genes, starts, sel)
-            loss_raw = self.loss_fn(torch.as_tensor(dm, device=self.device), dg, sizes)
-            return lam * loss_raw, loss_raw, dm, dg, float("nan")
-        dm_all = self.teacher_ism(inserts)
-        sel = []
-        for w, gi in enumerate(genes):
-            mask_w = self.data["mask"][gi][starts[w] : starts[w] + WIN]
-            sel.append(self.sample(rng, dm_all[w], mask_w, inserts[w]))
-        # scale_dm EMA from all ISM values of this step (not only the sampled ones)
-        step_mean = float(np.abs(dm_all).sum() / (len(genes) * WIN * 3))
-        if self.scale_dm is None:
-            self.warmup()
-        self.scale_dm = c["ema"] * self.scale_dm + (1 - c["ema"]) * step_mean
-        dm = np.concatenate([s[2] for s in sel]).astype(np.float32)
-        dg = self.student_dg(rng, genes, starts, sel)
-        dm_t = torch.as_tensor(dm, device=self.device)
-        loss_raw = self.loss_fn(dm_t, dg, [len(s[0]) for s in sel])
-        return lam * loss_raw, loss_raw, dm, dg, step_mean
-
     def compute_backward(self, rng, lam):
-        """corr_w, sampled teacher: compute() + backward, one window at a time (peak student memory = 1 window of
-        1 + snvs inputs). Exact: the per-window terms are additive and the student_sd weights are detached, so the
-        gradient of sum_w v_w (1 - r_w) / sum_w v_w is accumulated per window and divided by sum_w v_w at the end
-        (v_w = 1 for plain). Same rng draws in the same order as compute(). Returns loss_raw (float), dm, dg."""
-        c = self.cfg
-        assert c["loss"] == "corr_w" and c["teacher"] == "sampled"
-        genes, starts, inserts = self.draw_windows(rng, c["windows"])
-        pa = [self.sample_uniform(rng, self.data["mask"][gi][starts[w] : starts[w] + WIN], inserts[w])
-              for w, gi in enumerate(genes)]
+        """Sampled teacher, per-window Pearson r, backward one window at a time (peak student memory = 1 window of
+        1 + snvs inputs). Exact: the per-window terms are additive, so the gradient of mean_w (1 - r_w) is
+        accumulated per window and divided by WINDOWS at the end. Returns loss_raw (float, unscaled by lam), dm, dg."""
+        genes, starts, inserts = self.draw_windows(rng, WINDOWS)
+        pa = [self.sample_uniform(rng, inserts[w]) for w in range(WINDOWS)]
         dm = self.teacher_snv(inserts, pa)
         sel, i0 = [], 0
         for p, a in pa:
             sel.append((p, a, dm[i0 : i0 + len(p)]))
             i0 += len(p)
-        num, den, dgs = 0.0, 0.0, []
-        for w in range(len(genes)):
+        loss_sum, dgs = 0.0, []
+        for w in range(WINDOWS):
             dg_w = self.student_dg(rng, genes[w : w + 1], starts[w : w + 1], sel[w : w + 1])
             x = torch.as_tensor(sel[w][2], device=self.device)
             x, y = x - x.mean(), dg_w - dg_w.mean()
             r = (x * y).sum() / (x.norm() * y.norm() + 1e-12)
-            v = float(y.norm()) if c["corr_w_weight"] == "student_sd" else 1.0
-            (lam * v * (1.0 - r)).backward()
-            num += v * (1.0 - float(r))
-            den += v
+            (lam * (1.0 - r)).backward()
+            loss_sum += 1.0 - float(r)
             dgs.append(dg_w.detach())
         for q in self.student_params:
             if q.grad is not None:
-                q.grad.div_(den + 1e-12)
-        return num / (den + 1e-12), dm, torch.cat(dgs)
-
-    def loss_fn(self, dm_t, dg, sizes):
-        """Unscaled consistency loss. sizes = sampled SNVs per window (dm_t, dg concatenated in window order)."""
-        c = self.cfg
-        if c["loss"] == "sign":
-            w = dm_t.abs() / self.scale_dm if c["weighted"] else torch.ones_like(dm_t)
-            kappa = 2.0 / c["dg_scale"]
-            return (w * F.softplus(-kappa * torch.sign(dm_t) * dg)).mean()
-        if c["loss"] == "mse":
-            return ((dg / c["dg_scale"] - dm_t / c["s_m"]) ** 2).mean()
-        if c["loss"] == "corr":
-            # 1 - Pearson r over the step's SNVs, each window centred on its own mean (between-window offsets ignored)
-            a = torch.cat([x - x.mean() for x in dm_t.split(sizes)])
-            b = torch.cat([x - x.mean() for x in dg.split(sizes)])
-            return 1.0 - (a * b).sum() / (a.norm() * b.norm() + 1e-12)
-        if c["loss"] == "corr_w":
-            # 1 - mean over windows of the per-window Pearson r (each window's scale and offset are free).
-            # student_sd: window weights s_w = ||dg_w - mean|| (detached), sum_w s_w (1 - r_w) / sum_w s_w; this cancels
-            # the 1/||dg_w - mean|| factor of the r gradient, so every window gets the same push size.
-            rs, ws = [], []
-            for x, y in zip(dm_t.split(sizes), dg.split(sizes)):
-                x, y = x - x.mean(), y - y.mean()
-                rs.append((x * y).sum() / (x.norm() * y.norm() + 1e-12))
-                ws.append(y.norm().detach())
-            rs = torch.stack(rs)
-            if c["corr_w_weight"] == "student_sd":
-                w = torch.stack(ws)
-                return ((w * (1.0 - rs)).sum() / (w.sum() + 1e-12))
-            return 1.0 - rs.mean()
-        raise ValueError(f"unknown consistency loss {c['loss']!r}")
+                q.grad.div_(WINDOWS)
+        return loss_sum / WINDOWS, dm, torch.cat(dgs)
 
     def step(self, ei, batch_i, optimizer, clipnorm):
         t0 = time.time()
@@ -429,12 +310,8 @@ class ConsistencyStep:
         was_training = self.model.training
         self.model.eval()
         optimizer.zero_grad(set_to_none=True)
-        if self.cfg["loss"] == "corr_w" and self.cfg["teacher"] == "sampled":
-            loss_raw, dm, dg = self.compute_backward(self.rng, lam)  # backward done, per window
-            loss, step_mean = lam * loss_raw, float("nan")
-        else:
-            loss, loss_raw, dm, dg, step_mean = self.compute(self.rng, lam)
-            loss.backward()
+        loss_raw, dm, dg = self.compute_backward(self.rng, lam)
+        loss = lam * loss_raw
         bad = [p for p in self.other_params if p.grad is not None]
         assert not bad, f"consistency step: {len(bad)} non-student parameters got gradients"
         gnorm = torch.nn.utils.clip_grad_norm_(self.student_params, max_norm=clipnorm)
@@ -442,12 +319,12 @@ class ConsistencyStep:
         optimizer.zero_grad(set_to_none=True)
         self.model.train(was_training)
         dgn = dg.detach().float().cpu().numpy()
-        w = np.abs(dm)  # |dm|-weighted sign agreement (scale_dm cancels in the ratio)
+        w = np.abs(dm)  # |dm|-weighted sign agreement
         agree = float((w * (np.sign(dgn) == np.sign(dm))).sum() / max(w.sum(), 1e-12))
         self.rows.append(
             dict(epoch=ei, batch=batch_i, lam=lam, loss_raw=float(loss_raw), loss=float(loss), wagree=agree,
-                 grad_norm=float(gnorm), scale_dm=float("nan") if self.scale_dm is None else self.scale_dm, step_dm_mean=step_mean,
-                 dg_sd=float(dgn.std()), dg_absmean=float(np.abs(dgn).mean()), seconds=time.time() - t0)
+                 grad_norm=float(gnorm), dg_sd=float(dgn.std()), dg_absmean=float(np.abs(dgn).mean()),
+                 seconds=time.time() - t0)
         )
 
     @torch.no_grad()
