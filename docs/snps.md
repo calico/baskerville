@@ -69,7 +69,7 @@ Gene-specific scoring (`covgene/`, `gene/`) is unaffected — gene scores always
   - `logSUM`: Log-transformed sum difference
   - `D1`: L1 norm of difference vector
   - `D2`: L2 norm of difference vector
-  - `logD1/logD2`: Log-transformed norms
+  - `logD1/logD2/logDinf`: Log-transformed norms (logDinf: the largest per-bin log difference)
   - `REF/ALT`: Raw reference and alternative predictions. (Unreasonably large for any more than a few variants!)
 
 ### Score Normalization

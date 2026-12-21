@@ -67,9 +67,9 @@ When using `-u` and `-d`, the total mutation length becomes `mut_up + mut_down`.
   - `logSUM`: Log-transformed sum difference
   - `D1`: L1 norm of difference vector
   - `D2`: L2 norm of difference vector
-  - `logD1/logD2`: Log-transformed norms
+  - `logD1/logD2/logDinf`: Log-transformed norms
 
-`covgene/`-prefixed stats (e.g. `covgene/logD2`) slice predictions to the gene's exon bins (respecting strand) and to gene tracks (targets `gene` column, or `assay` in RNA/RNA3/CAGE) before computing the score; requires `-g/--genes_gtf`.
+`covgene/`-prefixed stats (e.g. `covgene/logD2`) slice predictions to the gene's exon bins (respecting strand) and to gene tracks (targets `gene` column, `assay` in RNA/RNA3/CAGE/JUNCTION, or `ASSAY:...` description prefix) before computing the score; requires `-g/--genes_gtf`.
 
 #### Examples
 

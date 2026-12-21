@@ -1048,6 +1048,24 @@ def compute_scores_cov(
         strand_clip_save("logD2", score_d2, d2=True)
         del altref_log_diff, score_d2
 
+    # max log difference, un-normalized (junction sQTL statistic; lDinf is the legacy
+    # alias). With strand pairs the two strands' values are summed, as for nDinf.
+    if "logDinf" in bare_stats or "lDinf" in bare_stats:
+        altref_log_diff = torch.log2(alt_preds + 1) - torch.log2(ref_preds + 1)
+        score = torch.linalg.vector_norm(altref_log_diff, ord=float("inf"), dim=2).mean(
+            dim=0
+        )
+        if lm is not None:
+            win_log_diff = torch.log2(alt_win + 1) - torch.log2(ref_win + 1)
+            score[lm] = torch.linalg.vector_norm(
+                win_log_diff, ord=float("inf"), dim=2
+            ).mean(dim=0)
+        if "logDinf" in bare_stats:
+            strand_clip_save("logDinf", score)
+        if "lDinf" in bare_stats:
+            strand_clip_save("lDinf", score)
+        del altref_log_diff, score
+
     # normalized distribution scores (for splicing QTL detection)
     nD_stats = {"nD1", "nD2", "nDinf", "JSD", "lnD1", "lnD2", "lnDinf", "lJSD"}
     if nD_stats & set(bare_stats):
@@ -1494,7 +1512,13 @@ def predict_variant(
         ref_cov, alt_cov, ref_gene, alt_gene = alt_cov, ref_cov, alt_gene, ref_gene
     rp_gene = torch.stack(ref_gene) if ref_gene else None
     ap_gene = torch.stack(alt_gene) if alt_gene else None
-    return torch.stack(ref_cov), torch.stack(alt_cov), rp_gene, ap_gene, score_gom
+    return stack_shifts(ref_cov), stack_shifts(alt_cov), rp_gene, ap_gene, score_gom
+
+
+def stack_shifts(preds):
+    """Stack per-shift predictions into SxTxL. One shift is returned as a view, not a copy: a
+    full-size head's coverage is gigabytes, and scoring only reads it."""
+    return preds[0].unsqueeze(0) if len(preds) == 1 else torch.stack(preds)
 
 
 def frame_gene_masks(
