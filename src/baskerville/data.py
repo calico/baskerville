@@ -43,15 +43,15 @@ def annotate_unmap(mseqs, unmap_bed, seq_length, pool_width):
       seqs_unmap: NxL binary NA indicators
     """
 
-    # print sequence segments to file
-    seqs_temp = tempfile.NamedTemporaryFile()
+    # print sequence segments to file (clamp negative padded starts for bedtools;
+    # keep the row index in column 4 so clamped starts cannot collide)
+    seqs_temp = tempfile.NamedTemporaryFile(mode="w")
     seqs_bed_file = seqs_temp.name
-    write_seqs_bed(seqs_bed_file, mseqs)
-
-    # hash segments to indexes
-    chr_start_indexes = {}
-    for i in range(len(mseqs)):
-        chr_start_indexes[(mseqs[i].chr, mseqs[i].start)] = i
+    for i, ms in enumerate(mseqs):
+        bed_start = max(0, ms.start)
+        if ms.end > bed_start:
+            seqs_temp.write(f"{ms.chr}\t{bed_start}\t{ms.end}\t{i}\n")
+    seqs_temp.flush()
 
     # initialize unmappable array
     pool_seq_length = seq_length // pool_width
@@ -67,13 +67,12 @@ def annotate_unmap(mseqs, unmap_bed, seq_length, pool_width):
         line = line.decode("utf-8")
         a = line.split()
 
-        seq_chrom = a[0]
-        seq_start = int(a[1])
-        seq_end = int(a[2])
-        seq_key = (seq_chrom, seq_start)
+        seq_i = int(a[3])
+        seq_start = mseqs[seq_i].start
+        seq_end = mseqs[seq_i].end
 
-        unmap_start = int(a[4])
-        unmap_end = int(a[5])
+        unmap_start = int(a[5])
+        unmap_end = int(a[6])
 
         overlap_start = max(seq_start, unmap_start)
         overlap_end = min(seq_end, unmap_end)
@@ -94,16 +93,13 @@ def annotate_unmap(mseqs, unmap_bed, seq_length, pool_width):
         if last_overlap < 0.1 * pool_width:
             pool_seq_unmap_end -= 1
 
-        seqs_unmap[
-            chr_start_indexes[seq_key], pool_seq_unmap_start:pool_seq_unmap_end
-        ] = True
-        assert (
-            seqs_unmap[
-                chr_start_indexes[seq_key], pool_seq_unmap_start:pool_seq_unmap_end
-            ].sum()
-            == pool_seq_unmap_end - pool_seq_unmap_start
-        )
+        pool_seq_unmap_start = max(0, pool_seq_unmap_start)
+        pool_seq_unmap_end = min(pool_seq_length, pool_seq_unmap_end)
+        if pool_seq_unmap_start < pool_seq_unmap_end:
+            seqs_unmap[seq_i, pool_seq_unmap_start:pool_seq_unmap_end] = True
 
+    p.wait()
+    seqs_temp.close()
     return seqs_unmap
 
 

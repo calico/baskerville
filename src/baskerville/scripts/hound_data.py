@@ -138,6 +138,13 @@ def main():
         help="Sequence length [Default: %(default)s]",
     )
     parser.add_argument(
+        "--pad",
+        dest="pad_bp",
+        default=0,
+        type=int,
+        help="Pad sequence and targets with extra bp on each end [Default: %(default)s]",
+    )
+    parser.add_argument(
         "--limit",
         dest="limit_bed",
         help="Limit to segments that overlap regions in a BED file",
@@ -280,6 +287,13 @@ def main():
 
     random.seed(args.seed)
     np.random.seed(args.seed)
+
+    if args.pad_bp < 0:
+        raise ValueError(f"pad_bp ({args.pad_bp}) must be non-negative.")
+    if args.pad_bp % args.pool_width != 0:
+        raise ValueError(
+            f"pad_bp ({args.pad_bp}) must be divisible by pool_width ({args.pool_width})."
+        )
 
     if args.break_t is not None and args.break_t < args.seq_length:
         print(
@@ -476,13 +490,31 @@ def main():
                 print("Install Bedtools to annotate unmappable sites", file=sys.stderr)
                 exit(1)
 
-            # annotate unmappable positions
+            # annotate unmappable positions over the stored (padded) window;
+            # filter sequences on the core unpadded window so selection matches --pad 0
+            unmap_mseqs = (
+                [
+                    ms._replace(start=ms.start - args.pad_bp, end=ms.end + args.pad_bp)
+                    for ms in mseqs
+                ]
+                if args.pad_bp > 0
+                else mseqs
+            )
             mseqs_unmap = data.annotate_unmap(
-                mseqs, args.umap_bed, seq_tlength, args.pool_width
+                unmap_mseqs,
+                args.umap_bed,
+                seq_tlength + 2 * args.pad_bp,
+                args.pool_width,
             )
 
             # filter unmappable
-            mseqs_map_mask = mseqs_unmap.mean(axis=1, dtype="float64") < args.umap_t
+            pad_bins = args.pad_bp // args.pool_width
+            core_unmap = (
+                mseqs_unmap[:, pad_bins : mseqs_unmap.shape[1] - pad_bins]
+                if pad_bins > 0
+                else mseqs_unmap
+            )
+            mseqs_map_mask = core_unmap.mean(axis=1, dtype="float64") < args.umap_t
             mseqs = [mseqs[i] for i in range(len(mseqs)) if mseqs_map_mask[i]]
             mseqs_unmap = mseqs_unmap[mseqs_map_mask, :]
 
@@ -563,6 +595,8 @@ def main():
                     cmd += " -i"
                 cmd += f" -t {ti}"
                 cmd += f" -w {args.pool_width}"
+                if args.pad_bp:
+                    cmd += f" --pad {args.pad_bp}"
 
                 if args.run_local:
                     # breaks on some OS
@@ -605,6 +639,15 @@ def main():
         os.makedirs(gene_data_dir, exist_ok=True)
 
         # Create gene mapping (with restart protection)
+        gene_mseqs = (
+            [
+                ms._replace(start=ms.start - args.pad_bp, end=ms.end + args.pad_bp)
+                for ms in mseqs
+            ]
+            if args.pad_bp > 0
+            else mseqs
+        )
+        gene_seq_length = args.seq_length + 2 * args.pad_bp
         gene_mapping_zarr = f"{gene_data_dir}/gene_mapping.zarr"
         if args.restart and os.path.isdir(gene_mapping_zarr):
             try:
@@ -614,10 +657,10 @@ def main():
             except Exception:
                 print(f"Re-starting corrupted {gene_mapping_zarr}", file=sys.stderr)
                 max_genes = map_genes_to_sequences(
-                    mseqs,
+                    gene_mseqs,
                     transcriptome,
                     gene_data_dir,
-                    args.seq_length,
+                    gene_seq_length,
                     args.pool_width,
                     args.gene_coverage_threshold,
                     args.max_genes,
@@ -625,10 +668,10 @@ def main():
                 )
         else:
             max_genes = map_genes_to_sequences(
-                mseqs,
+                gene_mseqs,
                 transcriptome,
                 gene_data_dir,
-                args.seq_length,
+                gene_seq_length,
                 args.pool_width,
                 args.gene_coverage_threshold,
                 args.max_genes,
@@ -766,8 +809,10 @@ def main():
 
     # zarr prep
     compressors = zarr.codecs.BloscCodec(cname="zstd", clevel=5, shuffle="shuffle")
-    target_length = args.seq_length - 2 * args.crop_bp
-    target_length = target_length // args.pool_width
+    padded_seq_length = args.seq_length + 2 * args.pad_bp
+    target_length = (
+        args.seq_length - 2 * args.crop_bp + 2 * args.pad_bp
+    ) // args.pool_width
 
     write_jobs = []
 
@@ -801,7 +846,7 @@ def main():
                     compressors=compressors,
                 )
 
-        create("sequence", (fold_seqs, args.seq_length), "uint8")
+        create("sequence", (fold_seqs, padded_seq_length), "uint8")
         if num_targets > 0:
             create(
                 "target",
@@ -841,6 +886,8 @@ def main():
                 if args.umap_bed is not None:
                     cmd += f" -u {unmap_npy}"
                 cmd += f" -x {args.crop_bp}"
+                if args.pad_bp:
+                    cmd += f" --pad {args.pad_bp}"
                 if args.gtf_file is not None and args.targets_gene_file is not None:
                     cmd += f" --gene_dir {gene_data_dir}"
                 if num_targets > 0:
@@ -890,10 +937,11 @@ def main():
     ################################################################
     stats_dict = {}
     stats_dict["num_targets"] = num_targets
-    stats_dict["seq_length"] = args.seq_length
+    stats_dict["seq_length"] = padded_seq_length
     stats_dict["seq_1hot"] = True
     stats_dict["pool_width"] = args.pool_width
     stats_dict["crop_bp"] = args.crop_bp
+    stats_dict["pad_bp"] = args.pad_bp
     stats_dict["target_length"] = target_length
 
     for fi in range(num_folds):

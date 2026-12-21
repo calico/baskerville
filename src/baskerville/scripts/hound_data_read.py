@@ -69,6 +69,13 @@ def main():
         help="Crop bp off each end [Default: %(default)s]",
     )
     parser.add_argument(
+        "--pad",
+        dest="pad_bp",
+        default=0,
+        type=int,
+        help="Pad sequence and targets with extra bp on each end [Default: %(default)s]",
+    )
+    parser.add_argument(
         "-d",
         dest="data_dir",
         required=True,
@@ -99,6 +106,8 @@ def main():
 
     if args.crop_bp < 0:
         raise ValueError(f"Crop bp {args.crop_bp} must be non-negative.")
+    if args.pad_bp < 0:
+        raise ValueError(f"Pad bp {args.pad_bp} must be non-negative.")
 
     # read dataset files
     seqs_bed_file = f"{args.data_dir}/sequences.bed"
@@ -121,6 +130,7 @@ def main():
     # compute dimensions
     num_seqs = len(model_seqs)
     seq_len_nt = model_seqs[0].end - model_seqs[0].start
+    seq_len_nt += 2 * args.pad_bp
     seq_len_nt -= 2 * args.crop_bp
     target_length = seq_len_nt // args.pool_width
     if target_length <= 0:
@@ -139,7 +149,9 @@ def main():
         mseq = model_seqs[si]
 
         # read coverage
-        seq_cov_nt = genome_cov_open.read(mseq.chr, mseq.start, mseq.end)
+        read_start = mseq.start - args.pad_bp
+        read_end = mseq.end + args.pad_bp
+        seq_cov_nt = genome_cov_open.read(mseq.chr, read_start, read_end)
         seq_cov_nt = seq_cov_nt.astype("float32")
 
         # interpolate NaN
@@ -155,10 +167,10 @@ def main():
 
         # set blacklist to baseline
         if mseq.chr in black_chr_trees:
-            for black_interval in black_chr_trees[mseq.chr][mseq.start : mseq.end]:
+            for black_interval in black_chr_trees[mseq.chr][read_start:read_end]:
                 # adjust for sequence indexes
-                black_seq_start = black_interval.begin - mseq.start
-                black_seq_end = black_interval.end - mseq.start
+                black_seq_start = max(0, black_interval.begin - read_start)
+                black_seq_end = min(len(seq_cov_nt), black_interval.end - read_start)
                 black_seq_values = seq_cov_nt[black_seq_start:black_seq_end]
                 seq_cov_nt[black_seq_start:black_seq_end] = np.clip(
                     black_seq_values, -baseline_cov, baseline_cov
@@ -370,20 +382,30 @@ class CovFace:
 
     def read(self, chrm, start, end):
         if chrm in self.chr_cov:
+            left_pad = max(0, -start)
+            read_start = max(0, start)
+            if end <= 0:
+                return np.zeros(end - start, dtype="float16")
+
             # read coverage
             if self.track is None:
-                cov = self.chr_cov[chrm][start:end]
+                cov = self.chr_cov[chrm][read_start:end]
             else:
-                cov = self.track.read(chrm, start, end)
+                cov = self.track.read(chrm, read_start, end)
                 # handle mysterious inf's; clip passes NaN through untouched
                 info = np.finfo(cov.dtype)
                 cov = np.clip(cov, info.min, info.max)
 
-            # pad
-            pad_zeros = end - start - len(cov)
-            if pad_zeros > 0:
-                cov_pad = np.zeros(pad_zeros, dtype="bool")
-                cov = np.concatenate([cov, cov_pad])
+            # pad left/right overhangs beyond chromosome ends with zeros
+            parts = []
+            if left_pad > 0:
+                parts.append(np.zeros(left_pad, dtype=cov.dtype))
+            parts.append(cov)
+            right_pad = end - read_start - len(cov)
+            if right_pad > 0:
+                parts.append(np.zeros(right_pad, dtype=cov.dtype))
+            if len(parts) > 1:
+                cov = np.concatenate(parts)
 
         else:
             print(
