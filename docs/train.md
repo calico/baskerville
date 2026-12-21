@@ -186,6 +186,8 @@ hound_eval -o eval_out --rc params.json train_out/model_best.pth data_me
 
 `eval_out/acc.txt` contains the coverage accuracy metrics for each track.
 
+Three options transform predictions and targets alike before the coverage metrics, in this order: `--avg_pool N` mean-pools N adjacent bins in squashed space, `--untransform` undoes the `clip_soft`, `sqrt` and `exp75` squashing without unscaling, and `--log1p` takes log2(x + 1) of squashed tracks. Mastiff's original held-out evaluation used `--rc --avg_pool 2 --untransform --log1p`. Specificity is skipped when any of them is set, and GTF scoring always uses the raw predictions, before any of these options.
+
 Add `--genes_gtf genes.gtf` to score gene expression from the same coverage predictions. The targets table selects tracks with its binary `gene` column, or by `assay` (RNA, RNA3, CAGE). Include both members of each strand pair. GTF scoring uses full-resolution exon bins. Use `--span` for whole genes and `--seq_step N` to score genes on every Nth window.
 
 GTF scoring writes `covgene_*` outputs, following the `covgene/` variant scores: per-track `acc_covgene.txt`, per-gene `covgene_metrics.tsv`, and `covgene_*.tsv.gz` matrices. A native gene head writes `gene_*` outputs: `acc_gene.txt`, and with `--save`, `gene_preds.tsv.gz` and `gene_targets.tsv.gz`.
