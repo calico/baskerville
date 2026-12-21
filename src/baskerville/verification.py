@@ -39,6 +39,7 @@ import datetime
 import io
 import json
 import math
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -63,6 +64,10 @@ RMSE_THRESHOLD = 1e-3
 
 FAMILIES = ("borzoi", "borzoi_prime", "cerberus")
 SPECIES = ("human", "mouse")
+
+# Families whose published checkpoints store coverage heads under the old
+# "heads.<i>" keys rather than "heads_cov.<i>".
+LEGACY_FAMILIES: frozenset[str] = frozenset()
 
 # src/baskerville/verification.py -> repo root
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -203,15 +208,35 @@ def needs_cuda(params_json) -> bool:
 
 
 def head_index(params_json, species: str) -> int:
+    """Head position for a species: "head_<species>", or the one head named
+    "head_<i>_<species>" in multi-species models such as Mastiff."""
     with open(params_json) as f:
         heads = natsorted(k for k in json.load(f)["model"] if k.startswith("head"))
-    return heads.index(f"head_{species}")
+    if f"head_{species}" in heads:
+        return heads.index(f"head_{species}")
+    matches = [i for i, h in enumerate(heads) if h.endswith(f"_{species}")]
+    if len(matches) != 1:
+        raise ValueError(f"expected exactly one {species} head in {heads}")
+    return matches[0]
 
 
-def run_forward(params_json, weights_path, species: str) -> np.ndarray:
+def remap_legacy_heads(state_dict: dict) -> dict:
+    """Rename legacy "heads.<i>" keys to "heads_cov.<i>" (as SeqNN.restore does)."""
+    if any(k.startswith(("heads_cov.", "heads_gene.")) for k in state_dict):
+        return state_dict
+    return {
+        (k.replace("heads.", "heads_cov.", 1) if k.startswith("heads.") else k): v
+        for k, v in state_dict.items()
+    }
+
+
+def run_forward(
+    params_json, weights_path, species: str, allow_legacy: bool = False
+) -> np.ndarray:
     """Run a deterministic fp32 forward, returning the (C, T) coverage array.
 
     weights_path is None -> Layer A (synthetic weights); otherwise Layer B.
+    allow_legacy renames legacy "heads." keys before the strict load.
     """
     from baskerville.seqnn import SeqNN
 
@@ -220,6 +245,10 @@ def run_forward(params_json, weights_path, species: str) -> np.ndarray:
     device = "cuda" if needs_cuda(params_json) else "cpu"
     if device == "cuda":
         torch.backends.cudnn.allow_tf32 = False
+        # Triton kernels (Hydra, Mamba) default to TF32 dots, which drift ~1e-3 across GPUs; the
+        # references were generated with fp32 dots. Process-wide, and read when a kernel is
+        # compiled: kernels compiled earlier in the process keep TF32, so verify in a fresh one.
+        os.environ["TRITON_F32_DEFAULT"] = "ieee"
     # SeqNN.__init__ prints the full module; keep CLI/test output clean.
     with contextlib.redirect_stdout(io.StringIO()):
         snn = SeqNN(params["model"])
@@ -232,9 +261,12 @@ def run_forward(params_json, weights_path, species: str) -> np.ndarray:
         # drift and defeat this guard, which requires an exact strict
         # match against the pinned architecture. Only the safe
         # torch.compile _orig_mod. prefix strip is applied, so an
-        # end-user's compiled checkpoint still verifies.
+        # end-user's compiled checkpoint still verifies. Legacy head renaming
+        # is opt-in and keeps the load strict.
         if any("_orig_mod." in k for k in sd):
             sd = {k.replace("_orig_mod.", ""): v for k, v in sd.items()}
+        if allow_legacy:
+            sd = remap_legacy_heads(sd)
         snn.model.load_state_dict(sd, strict=True)
     else:
         fill_synthetic_weights(snn.model)
@@ -367,7 +399,8 @@ def verify(family: str, species: str, r_threshold: float = R_THRESHOLD):
     folds = discover_real_folds(family, species)
     if folds:
         fold = folds[0]
-        out = run_forward(pp, convention_weights(family, species, fold), species)
+        weights = convention_weights(family, species, fold)
+        out = run_forward(pp, weights, species, family in LEGACY_FAMILIES)
         ref = load_fingerprint(real_ref_path(family, species, fold))
     else:
         fold = None
