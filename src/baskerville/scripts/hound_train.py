@@ -86,9 +86,12 @@ def main(argv=None):
     with open(args.params_file) as params_open:
         params = json.load(params_open)
 
-    # optional data cropping
+    # optional data cropping and training augmentations
     extra_crop_bp = params["train"].get("extra_crop_bp", None)
     extra_crop_bins = params["train"].get("extra_crop_bins", None)
+    augment_rc = params["model"].get("augment_rc", True)
+    augment_shift = params["model"].get("augment_shift", 1)
+    augment_crop = params["model"].get("augment_crop", True)
 
     # log fold assignment when in folds mode
     if args.fold is not None:
@@ -120,6 +123,9 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    augment_rc=augment_rc,
+                    augment_shift=augment_shift,
+                    augment_crop=augment_crop,
                 )
             )
         else:
@@ -133,6 +139,9 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    augment_rc=augment_rc,
+                    augment_shift=augment_shift,
+                    augment_crop=augment_crop,
                 )
             )
 

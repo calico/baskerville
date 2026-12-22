@@ -136,6 +136,9 @@ class SeqDataset(Dataset):
       targets_file (str): Targets table.
       extra_crop_bp (int): Optional input cropping in basepairs.
       extra_crop_bins (int): Optional output cropping in bins.
+      augment_rc (bool): Stochastic reverse complement in train mode.
+      augment_shift (int): Max stochastic nucleotide shift in train mode.
+      augment_crop (bool): Stochastic crop jitter over stored pad_bp in train mode.
     """
 
     def __init__(
@@ -149,8 +152,13 @@ class SeqDataset(Dataset):
         skip_genes: bool = False,
         fold: int | None = None,
         cross: int = 0,
+        augment_rc: bool = True,
+        augment_shift: int = 1,
+        augment_crop: bool = True,
     ):
         super().__init__()
+        if augment_shift < 0:
+            raise ValueError(f"augment_shift ({augment_shift}) must be non-negative.")
         self.data_dir = data_dir
         self.split_label = split_label
         self.mode = mode
@@ -159,6 +167,9 @@ class SeqDataset(Dataset):
         self.skip_genes = skip_genes
         self.fold = fold
         self.cross = cross
+        self.augment_rc = augment_rc
+        self.augment_shift = augment_shift
+        self.augment_crop = augment_crop
 
         # read data parameters
         data_stats_file = f"{self.data_dir}/statistics.json"
@@ -170,7 +181,20 @@ class SeqDataset(Dataset):
         self.pool_width = data_stats.get("pool_width", 1)
         self.seq_depth = data_stats.get("seq_depth", 4)
         self.data_crop_bp = data_stats.get("crop_bp", 0)
+        self.data_pad_bp = data_stats.get("pad_bp", 0)
+        if self.data_pad_bp < 0 or self.data_pad_bp % self.pool_width != 0:
+            raise ValueError(
+                f"pad_bp ({self.data_pad_bp}) must be a non-negative multiple of "
+                f"pool_width ({self.pool_width})."
+            )
+        self.pad_bins = self.data_pad_bp // self.pool_width
         self.has_coverage = self.num_targets > 0
+
+        # remove stored jitter padding (randomly shifted in train, centered in eval)
+        if self.data_pad_bp > 0:
+            self.seq_length -= 2 * self.data_pad_bp
+            if self.target_length > 0:
+                self.target_length -= 2 * self.pad_bins
 
         # update sequence statistics based on optional cropping
         if self.extra_crop_bp is not None:
@@ -293,6 +317,27 @@ class SeqDataset(Dataset):
                     "be filtered during data construction with hound_data."
                 )
 
+        # crop stored jitter padding (random bin shift in train if augment_crop, else center)
+        if self.data_pad_bp > 0:
+            shift_bin = (
+                int(np.random.randint(-self.pad_bins, self.pad_bins + 1))
+                if self.mode == "train" and self.augment_crop
+                else 0
+            )
+            shift_bp = shift_bin * self.pool_width
+            seq_start = self.data_pad_bp - shift_bp
+            uncropped_seq = self.seq_length + 2 * (self.extra_crop_bp or 0)
+            seq_indexes = seq_indexes[..., seq_start : seq_start + uncropped_seq]
+
+            bin_start = self.pad_bins - shift_bin
+            uncropped_bins = self.target_length + 2 * (self.extra_crop_bins or 0)
+            bins = slice(bin_start, bin_start + uncropped_bins)
+            if self.has_coverage:
+                targets = targets[..., bins]
+            if self.has_genes:
+                gene_out_mask = gene_out_mask[..., bins]
+                gene_presence = gene_presence & gene_out_mask.any(axis=-1)
+
         # optionally crop (only if crop amount > 0)
         if self.extra_crop_bp is not None and self.extra_crop_bp > 0:
             seq_indexes = seq_indexes[..., self.extra_crop_bp : -self.extra_crop_bp]
@@ -317,12 +362,14 @@ class SeqDataset(Dataset):
         # stochastic augmentations
         if self.mode == "train":
             # shift
-            shift = np.random.choice(np.arange(-1, 2))
-            seq_indexes = dna.seqi_shift(seq_indexes, shift, self.seq_depth)
+            if self.augment_shift > 0:
+                shift = int(
+                    np.random.randint(-self.augment_shift, self.augment_shift + 1)
+                )
+                seq_indexes = dna.seqi_shift(seq_indexes, shift, self.seq_depth)
 
             # reverse complement
-            ex_rc = np.random.choice([True, False])
-            if ex_rc:
+            if self.augment_rc and np.random.choice([True, False]):
                 seq_indexes = dna.seqi_rc(seq_indexes)
                 if self.has_coverage:
                     targets = torch.flip(targets[self.strand_pair], [1])

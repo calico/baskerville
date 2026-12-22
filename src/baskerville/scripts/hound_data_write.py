@@ -111,10 +111,19 @@ def main():
         type=int,
         help="Extend sequences on each side [Default: %(default)s]",
     )
+    parser.add_argument(
+        "--pad",
+        dest="pad_bp",
+        default=0,
+        type=int,
+        help="Pad sequence and targets with extra bp on each end [Default: %(default)s]",
+    )
     parser.add_argument("fasta_file", help="FASTA file")
     parser.add_argument("seqs_bed_file", help="BED file with sequences")
     parser.add_argument("zarr_file", help="Output Zarr file")
     args = parser.parse_args()
+    if args.pad_bp < 0:
+        raise ValueError(f"Pad bp {args.pad_bp} must be non-negative.")
 
     ################################################################
     # read model sequences
@@ -176,6 +185,11 @@ def main():
 
         # modify unmappable
         if unmap_mask is not None and args.umap_clip < 1:
+            if unmap_mask.shape[1] != seq_pool_len:
+                raise ValueError(
+                    f"Unmappable mask length ({unmap_mask.shape[1]}) != "
+                    f"target length ({seq_pool_len})"
+                )
             for si in range(num_seqs):
                 msi = args.start_i + si
 
@@ -241,8 +255,8 @@ def main():
     for si in tqdm(range(num_seqs)):
         msi = args.start_i + si
         mseq = model_seqs[msi]
-        mseq_start = mseq.start - args.extend_bp
-        mseq_end = mseq.end + args.extend_bp
+        mseq_start = mseq.start - args.extend_bp - args.pad_bp
+        mseq_end = mseq.end + args.extend_bp + args.pad_bp
 
         # read FASTA
         seq_dna = fetch_dna(fasta_open, mseq.chr, mseq_start, mseq_end)
