@@ -14,6 +14,8 @@
 # limitations under the License.
 # =========================================================================
 import argparse
+import contextlib
+import inspect
 import json
 import os
 import shutil
@@ -22,6 +24,7 @@ from tqdm import tqdm
 
 from baskerville import dataset
 from baskerville import seqnn
+from baskerville import trainer
 
 """
 hound_updatenorm
@@ -92,35 +95,6 @@ def main():
     with open(args.params_file) as params_open:
         params = json.load(params_open)
 
-    # Get batch size and num_workers from params
-    batch_size = params["train"]["batch_size"]
-    num_workers = params["train"].get("num_workers", 0)
-
-    # Read datasets
-    train_data = []
-    for data_dir in args.data_dirs:
-        if args.whole:
-            train_data.append(
-                dataset.SeqDataset(
-                    data_dir,
-                    split_label="*",
-                    mode="train",
-                    fold=args.fold,
-                    cross=args.cross,
-                )
-            )
-        else:
-            # Load train data only
-            train_data.append(
-                dataset.SeqDataset(
-                    data_dir,
-                    split_label="train",
-                    mode="train",
-                    fold=args.fold,
-                    cross=args.cross,
-                )
-            )
-
     ################################################################
     # Initialize model and restore weights
 
@@ -143,21 +117,12 @@ def main():
     ################################################################
     # Create data loader
 
-    # Combine training datasets
-    train_multidata = dataset.MultiDataset(train_data)
-
-    # Create sampler
-    train_sampler = dataset.MultiSampler(
-        train_multidata,
-        batch_size=batch_size,
-        mode="train",
-    )
-
-    # Create data loader
-    train_dataload = torch.utils.data.DataLoader(
-        train_multidata,
-        batch_sampler=train_sampler,
-        num_workers=num_workers,
+    train_dataload = build_bn_loader(
+        params,
+        args.data_dirs,
+        fold=args.fold,
+        cross=args.cross,
+        whole=args.whole,
     )
 
     ################################################################
@@ -189,6 +154,51 @@ def main():
     print(f"Updated model saved to {args.model_file}")
 
 
+def build_bn_loader(params, data_dirs, fold=None, cross=0, whole=False):
+    """Build a multi-dataset training DataLoader for BatchNorm stat refresh."""
+    params_train = params.get("train", {})
+    params_model = params.get("model", {})
+    batch_size = params_train["batch_size"]
+    num_workers = params_train.get("num_workers", 0)
+    extra_crop_bp = params_train.get("extra_crop_bp", None)
+    extra_crop_bins = params_train.get("extra_crop_bins", None)
+
+    aug_kwargs = {}
+    if "augment_crop" in inspect.signature(dataset.SeqDataset).parameters:
+        aug_kwargs = {
+            "augment_rc": params_model.get("augment_rc", True),
+            "augment_shift": params_model.get("augment_shift", 1),
+            "augment_crop": params_model.get("augment_crop", True),
+        }
+
+    split_label = "*" if whole else "train"
+    train_data = [
+        dataset.SeqDataset(
+            data_dir,
+            split_label=split_label,
+            mode="train",
+            extra_crop_bp=extra_crop_bp,
+            extra_crop_bins=extra_crop_bins,
+            fold=fold,
+            cross=cross,
+            **aug_kwargs,
+        )
+        for data_dir in data_dirs
+    ]
+    train_multidata = dataset.MultiDataset(train_data)
+    train_sampler = dataset.MultiSampler(
+        train_multidata,
+        batch_size=batch_size,
+        mode="train",
+    )
+    return torch.utils.data.DataLoader(
+        train_multidata,
+        batch_sampler=train_sampler,
+        num_workers=num_workers,
+        collate_fn=trainer.Trainer._collate_multi,
+    )
+
+
 def update_bn_stats(seqnn_model, data_loader, model_heads=None, num_batches=None):
     """Update batch normalization statistics.
 
@@ -196,35 +206,57 @@ def update_bn_stats(seqnn_model, data_loader, model_heads=None, num_batches=None
         seqnn_model: SeqNN model object
         data_loader: DataLoader with training data
         model_heads: Model head index to use (None = use dataset index)
-        num_batches: Number of batches to use (None = use all)
+        num_batches: Number of batches to use (None = one full pass over data_loader)
     """
+    if num_batches == 0 or len(data_loader) == 0:
+        return
+
     # Set model to train mode to update BN running stats
     seqnn_model.model.train()
 
-    # Disable gradient computation
-    with torch.no_grad():
+    total = num_batches if num_batches is not None else len(data_loader)
+    use_autocast = seqnn_model.mix_dtype != torch.float32
+
+    with torch.no_grad(), tqdm(total=total, desc="Updating BN statistics") as pbar:
         batch_count = 0
-        total = num_batches if num_batches is not None else len(data_loader)
-        for batch in tqdm(data_loader, total=total, desc="Updating BN statistics"):
-            di, example = batch
-            di = di[0]
-            x, y = example
-            x = x.to(seqnn_model.device)
+        while True:
+            for di, example in data_loader:
+                di_val = int(di[0].item()) if torch.is_tensor(di) else int(di)
+                hi = di_val if model_heads is None else model_heads
 
-            # Define model head
-            if model_heads is None:
-                hi = di
-            else:
-                hi = model_heads
+                if hasattr(example, "sequence"):
+                    x = example.sequence.to(seqnn_model.device)
+                    extra_kwargs = {}
+                    if example.has_gene:
+                        extra_kwargs["gene_out_mask"] = example.gene_out_mask.to(
+                            seqnn_model.device
+                        )
+                        extra_kwargs["gene_presence"] = example.gene_presence.to(
+                            seqnn_model.device
+                        )
+                else:
+                    x, _ = example
+                    x = x.to(seqnn_model.device)
+                    extra_kwargs = {}
 
-            # Forward pass to update BN statistics
-            with torch.autocast(
-                device_type=seqnn_model.device, dtype=seqnn_model.mix_dtype
-            ):
-                seqnn_model.model(x, hi)
+                if not use_autocast:
+                    x = x.float()
 
-            batch_count += 1
-            if num_batches is not None and batch_count >= num_batches:
+                ctx = (
+                    torch.autocast(
+                        device_type=seqnn_model.device, dtype=seqnn_model.mix_dtype
+                    )
+                    if use_autocast
+                    else contextlib.nullcontext()
+                )
+                with ctx:
+                    seqnn_model.model(x, hi, **extra_kwargs)
+
+                batch_count += 1
+                pbar.update(1)
+                if batch_count >= total:
+                    break
+            if batch_count >= total:
                 break
 
     # Set model back to eval mode

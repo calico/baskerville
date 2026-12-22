@@ -180,15 +180,8 @@ class _CondBatchNorm(_CondNormBase):
         else:
             exponential_average_factor = self.momentum
 
-        # get species index as singleton tensor on target device
-        di_t = None
-        if not isinstance(di, Tensor):
-            di_t = torch.tensor(di)
-        else:
-            di_t = di
-
-        if di_t.device != input.device:
-            di_t = di_t.to(device=input.device)
+        # species index as a 1-element vector: a 0-d index breaks index_add_ under torch.compile
+        di_t = torch.as_tensor(di, device=input.device).reshape(1)
 
         # update batch counter
         if self.training and self.track_running_stats:
@@ -266,10 +259,8 @@ class _CondBatchNorm(_CondNormBase):
         # optionally apply affine transforms (adapted from https://github.com/pytorch/pytorch/issues/8985)
         if self.weight is not None and self.bias is not None:
             # get affine parameters for target species index
-            di_t_1hot = (
-                F.one_hot(di_t, num_classes=self.num_classes)
-                .unsqueeze(0)
-                .to(dtype=input.dtype)
+            di_t_1hot = F.one_hot(di_t, num_classes=self.num_classes).to(
+                dtype=input.dtype
             )
             _weight = (di_t_1hot @ self.weight).unsqueeze(-1)
             _bias = (di_t_1hot @ self.bias).unsqueeze(-1)

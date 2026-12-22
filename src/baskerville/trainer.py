@@ -188,9 +188,14 @@ class Trainer:
         self.train_epochs_max = self.params.get("train_epochs_max", 10000)
 
         self.train_batches_max = self.params.get("train_batches_max", None)
+        self.eval_batches_max = self.params.get("eval_batches_max", None)
         self.save_best_max = self.params.get("save_best_max", 5)
+        self.save_best_after_epoch = self.params.get("save_best_after_epoch", 0)
 
-        self.save_check_after_epoch = self.params.get("save_check_after_epoch", 20)
+        self.save_check_after_epoch = self.params.get(
+            "save_check_after_epoch",
+            self.params.get("save_best_after_epoch", 20),
+        )
         self.save_check_epoch_rate = self.params.get("save_check_epoch_rate", None)
 
         self.save_check_after_epoch2 = self.params.get("save_check_after_epoch2", None)
@@ -1107,13 +1112,16 @@ class Trainer:
             unimproved = 0
             valid_best = early_stop_stat
             torch.save(self.model.state_dict(), model_best_file)
-            torch.save(self.model.state_dict(), f"{self.out_dir}/model_best{ei}.pth")
-            self.saved_best_files.append(f"model_best{ei}.pth")
-            while len(self.saved_best_files) > self.save_best_max:
-                pruned = self.saved_best_files.pop(0)
-                os.remove(os.path.join(self.out_dir, pruned))
-                if self.prune_callback is not None:
-                    self.prune_callback(pruned)
+            if ei >= self.save_best_after_epoch:
+                torch.save(
+                    self.model.state_dict(), f"{self.out_dir}/model_best{ei}.pth"
+                )
+                self.saved_best_files.append(f"model_best{ei}.pth")
+                while len(self.saved_best_files) > self.save_best_max:
+                    pruned = self.saved_best_files.pop(0)
+                    os.remove(os.path.join(self.out_dir, pruned))
+                    if self.prune_callback is not None:
+                        self.prune_callback(pruned)
         else:
             unimproved += 1
         log_out.write("\n")
@@ -1192,6 +1200,12 @@ class Trainer:
         torch.backends.cudnn.benchmark = True
 
         if self.params.get("compile", False):
+            # Multi-species models specialize norms, heads, and loss shapes across
+            # train/eval and full/tail batches; raise Dynamo's default limit (8).
+            if self.num_datasets > 1:
+                torch._dynamo.config.recompile_limit = max(
+                    torch._dynamo.config.recompile_limit, 4 * self.num_datasets + 4
+                )
             self.model = torch.compile(self.model)
             # Compiled, the elementwise loss over B x T x L is ~9x faster with ~1/5 the
             # transient memory. Static shapes: one specialization per dataset/batch shape.
@@ -1334,9 +1348,16 @@ class Trainer:
             val_t0 = time.time()
             last_progress = val_t0
             val_batch_i = 0
-            val_total = len(self.eval_dataload[di])
+            val_total = (
+                min(len(self.eval_dataload[di]), self.eval_batches_max)
+                if self.eval_batches_max is not None
+                else len(self.eval_dataload[di])
+            )
             for batch_data in tqdm(
-                self.eval_dataload[di], desc="Validation", disable=self.log_progress
+                self.eval_dataload[di],
+                total=val_total,
+                desc="Validation",
+                disable=self.log_progress,
             ):
                 x, y, yg, gene_presence, gene_out_mask = self._unpack_batch(batch_data)
                 sw = torch.tensor(self.species_weights[di]).to(
@@ -1365,13 +1386,26 @@ class Trainer:
                         val_t0,
                         last_progress,
                     )
+                if (
+                    self.eval_batches_max is not None
+                    and val_batch_i >= self.eval_batches_max
+                ):
+                    break
             torch.cuda.empty_cache()
         return n_eval_datasets
 
     def _validate_mlm(self):
         """MLM validation over all eval datasets, averaging ``repeat_eval`` masks."""
         for dataset_i in range(len(self.eval_dataload)):
-            for batch in tqdm(self.eval_dataload[dataset_i], desc="Validation"):
+            val_batch_i = 0
+            val_total = (
+                min(len(self.eval_dataload[dataset_i]), self.eval_batches_max)
+                if self.eval_batches_max is not None
+                else len(self.eval_dataload[dataset_i])
+            )
+            for batch in tqdm(
+                self.eval_dataload[dataset_i], total=val_total, desc="Validation"
+            ):
                 x, label, exon_mask, repeat_mask = self._mlm_unpack(batch)
                 species_id = self._mlm_species_id(label, "a validation batch")
 
@@ -1400,6 +1434,12 @@ class Trainer:
                 self.valid_loss.update(
                     avg_per_sample.sum().item(), avg_per_sample.shape[0]
                 )
+                val_batch_i += 1
+                if (
+                    self.eval_batches_max is not None
+                    and val_batch_i >= self.eval_batches_max
+                ):
+                    break
             torch.cuda.empty_cache()
 
 
