@@ -63,9 +63,14 @@ def _seq_length(params_json: Path) -> int:
         return int(json.load(f)["model"]["seq_length"])
 
 
+def _legacy(args, family: str) -> bool:
+    return args.allow_legacy or family in V.LEGACY_FAMILIES
+
+
 def run_generate(args):
     family = args.family
     root = Path(args.models_root)
+    legacy = _legacy(args, family)
 
     # plan all forwards up front so the progress bar has a total
     plan = []  # (species, fold|None)  fold None == synthetic
@@ -100,7 +105,7 @@ def run_generate(args):
                 V.make_meta(family, species, None, "synthetic", out),
             )
         else:
-            out = V.run_forward(pinned, src_weights[species][fold], species)
+            out = V.run_forward(pinned, src_weights[species][fold], species, legacy)
             V.save_fingerprint(
                 V.real_ref_path(family, species, fold),
                 V.fingerprint(out),
@@ -137,6 +142,7 @@ def run_verify(args):
                     V.params_path(family, species),
                     V.convention_weights(family, species, fold),
                     species,
+                    _legacy(args, family),
                 )
                 ref = V.load_fingerprint(V.real_ref_path(family, species, fold))
             else:
@@ -195,6 +201,12 @@ def main():
     p.add_argument(
         "--models-root",
         help="for --generate: known-good model tree (layout per family, see above)",
+    )
+    p.add_argument(
+        "--allow_legacy",
+        action="store_true",
+        help="rename legacy 'heads.' checkpoint keys before the strict load "
+        "(always on for the families in verification.LEGACY_FAMILIES)",
     )
     args = p.parse_args()
 

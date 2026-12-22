@@ -5,7 +5,10 @@ runs a full deterministic forward and compares a compact fingerprint against the
 committed reference. It auto-detects downloaded weights (using them when
 present, otherwise a deterministic synthetic-weights forward), so the published
 architecture is exercised without the multi-hundred-MB checkpoints. It skips
-only Hydra architectures, which it verifies on CUDA, on hosts without a GPU.
+only Hydra architectures, which it verifies on CUDA, on hosts without a GPU. On
+a GPU, run it in its own session (pytest -m slow src/tests/test_verify.py): the
+forward sets TRITON_F32_DEFAULT=ieee, which only reaches Triton kernels compiled
+after it.
 """
 
 import numpy as np
@@ -81,3 +84,34 @@ def test_compare_catches_regressions_r_alone_would_miss(tmp_path):
 
     mismatched = V.compare(ref, out[:, :-1])
     assert not mismatched.passed and not mismatched.shape_ok
+
+
+def test_head_index_exact_and_species_suffix(tmp_path):
+    import json
+
+    joint = tmp_path / "params.json"
+    heads = {f"head_{i}_{sp}": {} for i, sp in enumerate(["human", "mouse", "rat"])}
+    joint.write_text(json.dumps({"model": heads}))
+    assert V.head_index(joint, "human") == 0
+    assert V.head_index(joint, "mouse") == 1
+    single = tmp_path / "params_single.json"
+    single.write_text(json.dumps({"model": {"head_human": {}}}))
+    assert V.head_index(single, "human") == 0
+    with pytest.raises(ValueError):
+        V.head_index(joint, "dog")
+    ambiguous = tmp_path / "params_ambiguous.json"
+    ambiguous.write_text(
+        json.dumps({"model": {"head_0_human": {}, "head_1_human": {}}})
+    )
+    with pytest.raises(ValueError):
+        V.head_index(ambiguous, "human")
+
+
+def test_remap_legacy_heads():
+    sd = {"trunk.0.w": 1, "heads.0.0.weight": 2, "heads.1.0.bias": 3}
+    out = V.remap_legacy_heads(sd)
+    assert set(out) == {"trunk.0.w", "heads_cov.0.0.weight", "heads_cov.1.0.bias"}
+    already_cov = {"heads_cov.0.0.weight": 2}
+    assert V.remap_legacy_heads(already_cov) is already_cov
+    already_gene = {"heads_gene.0.0.weight": 2, "heads.0.0.weight": 3}
+    assert V.remap_legacy_heads(already_gene) is already_gene
