@@ -1,0 +1,15 @@
+	identifier	source	clip	scale	sum_stat	strand_pair	description
+0	SRX1423033	ena	768	0.3	sum_sqrt	0	RNA:Elephant WBC RNAseq
+1	SRX15554236+	ena	768	0.3	sum_sqrt	2	RNA:Illumina NovaSeq 6000 sequencing: Lung RNA-seq of Elephas maximus
+2	SRX15554236-	ena	768	0.3	sum_sqrt	1	RNA:Illumina NovaSeq 6000 sequencing: Lung RNA-seq of Elephas maximus
+3	SRX15554237+	ena	768	0.3	sum_sqrt	4	RNA:Illumina NovaSeq 6000 sequencing: Thyroid RNA-seq of Elephas maximus
+4	SRX15554237-	ena	768	0.3	sum_sqrt	3	RNA:Illumina NovaSeq 6000 sequencing: Thyroid RNA-seq of Elephas maximus
+5	SRX15554238+	ena	768	0.3	sum_sqrt	6	RNA:Illumina NovaSeq 6000 sequencing: Lymph node RNA-seq of Elephas maximus
+6	SRX15554238-	ena	768	0.3	sum_sqrt	5	RNA:Illumina NovaSeq 6000 sequencing: Lymph node RNA-seq of Elephas maximus
+7	SRX15554239+	ena	768	0.3	sum_sqrt	8	RNA:Illumina NovaSeq 6000 sequencing: Salivary Gland RNA-seq of Elephas maximus
+8	SRX15554239-	ena	768	0.3	sum_sqrt	7	RNA:Illumina NovaSeq 6000 sequencing: Salivary Gland RNA-seq of Elephas maximus
+9	SRX15554240+	ena	768	0.3	sum_sqrt	10	RNA:Illumina NovaSeq 6000 sequencing: Ovary RNA-seq of Elephas maximus
+10	SRX15554240-	ena	768	0.3	sum_sqrt	9	RNA:Illumina NovaSeq 6000 sequencing: Ovary RNA-seq of Elephas maximus
+11	SRX25685982	ena	768	0.3	sum_sqrt	11	RNA:NT-R1
+12	SRX25685983	ena	768	0.3	sum_sqrt	12	RNA:NT-R2
+13	SRX25685984	ena	768	0.3	sum_sqrt	13	RNA:NT-R3

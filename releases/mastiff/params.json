@@ -1,0 +1,180 @@
+{
+  "train": {
+    "batch_size": 2,
+    "optimizer": "adamw",
+    "beta1": 0.9,
+    "beta2": 0.999,
+    "learning_rate": 0.00008,
+    "warmup_steps": 30000,
+    "train_epochs_max": 250,
+    "weight_decay": 1.5e-2,
+    "global_clipnorm": 0.15,
+    "loss": "poisson_mn",
+    "total_weight": 0.25,
+    "weight_exp": 8,
+    "weight_range": 10,
+    "mix_dtype": "bfloat16",
+    "num_workers": 6,
+    "num_eval_workers": 2,
+    "pin_mem": true,
+    "persistent_workers": false,
+    "early_stop_datasets": 2,
+    "full_validation_epoch_rate": 5,
+    "save_check_epoch_rate": 4,
+    "compile": true,
+    "train_batches_max": 20000,
+    "eval_batches_max": 400,
+    "weight_decay_rules": [
+      {
+        "regex": "bias",
+        "weight_decay": 0.0
+      },
+      {
+        "regex": "norm.*weight",
+        "weight_decay": 1.0e-4
+      },
+      {
+        "regex": "heads.*weight",
+        "weight_decay": 1.0e-4
+      }
+    ]
+  },
+  "model": {
+    "seq_length": 786432,
+    "augment_rc": true,
+    "augment_shift": 1,
+    "augment_crop": true,
+    "trunk": [
+      {
+        "name": "ConvDNA",
+        "in_channels": 4,
+        "out_channels": 768,
+        "kernel_size": 13,
+        "pool_size": 2
+      },
+      {
+        "name": "ConvTower",
+        "in_channels": 768,
+        "out_channels": 1536,
+        "kernel_size": 5,
+        "divisible_by": 64,
+        "act_func": "silu",
+        "norm_type": "batch_sp_v2",
+        "pool_size": 2,
+        "repeat": 6,
+        "num_species": 15,
+        "residual_pad": true,
+        "conv_bias": true
+      },
+      {
+        "name": "HydraTower",
+        "channels": 1536,
+        "expand": 1.6667,
+        "d_state": 4,
+        "headdim": 256,
+        "dropout": 0.15,
+        "grad_checkpoint": true,
+        "repeat": 10
+      },
+      {
+        "name": "UnetTower",
+        "channels": 1536,
+        "unet_channels": [1536, 1344, 1216],
+        "act_func": "silu",
+        "norm_type": "batch_sp_v2",
+        "repeat": 3,
+        "num_species": 15
+      }
+    ],
+    "head_0_human": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 9440,
+      "act_func": "silu"
+    },
+    "head_1_mouse": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 4001,
+      "act_func": "silu"
+    },
+    "head_2_goat": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 43,
+      "act_func": "silu"
+    },
+    "head_3_cattle": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 174,
+      "act_func": "silu"
+    },
+    "head_4_marmoset": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 174,
+      "act_func": "silu"
+    },
+    "head_5_dog": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 444,
+      "act_func": "silu"
+    },
+    "head_6_rat": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 838,
+      "act_func": "silu"
+    },
+    "head_7_elephant": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 14,
+      "act_func": "silu"
+    },
+    "head_8_opossum": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 556,
+      "act_func": "silu"
+    },
+    "head_9_rhesus": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 450,
+      "act_func": "silu"
+    },
+    "head_10_rabbit": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 682,
+      "act_func": "silu"
+    },
+    "head_11_chimp": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 65,
+      "act_func": "silu"
+    },
+    "head_12_fruitbat": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 44,
+      "act_func": "silu"
+    },
+    "head_13_pig": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 813,
+      "act_func": "silu"
+    },
+    "head_14_horse": {
+      "name": "Final",
+      "in_channels": 1536,
+      "num_targets": 317,
+      "act_func": "silu"
+    }
+  }
+}

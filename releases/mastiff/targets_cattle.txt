@@ -1,0 +1,175 @@
+	identifier	source	clip	scale	sum_stat	strand_pair	description
+0	ERX2679986+	ena	768	0.3	sum_sqrt	1	RNA:rnaseq.bos_taurus.cd4.cattle_rep 1
+1	ERX2679986-	ena	768	0.3	sum_sqrt	0	RNA:rnaseq.bos_taurus.cd4.cattle_rep 1
+2	ERX2679987+	ena	768	0.3	sum_sqrt	3	RNA:rnaseq.bos_taurus.cd4.cattle_rep 2
+3	ERX2679987-	ena	768	0.3	sum_sqrt	2	RNA:rnaseq.bos_taurus.cd4.cattle_rep 2
+4	ERX2679988+	ena	768	0.3	sum_sqrt	5	RNA:rnaseq.bos_taurus.cd4.cattle_rep 3
+5	ERX2679988-	ena	768	0.3	sum_sqrt	4	RNA:rnaseq.bos_taurus.cd4.cattle_rep 3
+6	ERX2679989+	ena	768	0.3	sum_sqrt	7	RNA:rnaseq.bos_taurus.cd4.cattle_rep 4
+7	ERX2679989-	ena	768	0.3	sum_sqrt	6	RNA:rnaseq.bos_taurus.cd4.cattle_rep 4
+8	ERX2679990+	ena	768	0.3	sum_sqrt	9	RNA:rnaseq.bos_taurus.cd8.cattle_rep 2
+9	ERX2679990-	ena	768	0.3	sum_sqrt	8	RNA:rnaseq.bos_taurus.cd8.cattle_rep 2
+10	ERX2679991+	ena	768	0.3	sum_sqrt	11	RNA:rnaseq.bos_taurus.cd8.cattle_rep 3
+11	ERX2679991-	ena	768	0.3	sum_sqrt	10	RNA:rnaseq.bos_taurus.cd8.cattle_rep 3
+12	ERX2679992+	ena	768	0.3	sum_sqrt	13	RNA:rnaseq.bos_taurus.cd8.cattle_rep 4
+13	ERX2679992-	ena	768	0.3	sum_sqrt	12	RNA:rnaseq.bos_taurus.cd8.cattle_rep 4
+14	ERX2679993+	ena	768	0.3	sum_sqrt	15	RNA:rnaseq.bos_taurus.liver.cattle_rep 1
+15	ERX2679993-	ena	768	0.3	sum_sqrt	14	RNA:rnaseq.bos_taurus.liver.cattle_rep 1
+16	ERX2679994+	ena	768	0.3	sum_sqrt	17	RNA:rnaseq.bos_taurus.liver.cattle_rep 2
+17	ERX2679994-	ena	768	0.3	sum_sqrt	16	RNA:rnaseq.bos_taurus.liver.cattle_rep 2
+18	ERX2679995+	ena	768	0.3	sum_sqrt	19	RNA:rnaseq.bos_taurus.liver.cattle_rep 3
+19	ERX2679995-	ena	768	0.3	sum_sqrt	18	RNA:rnaseq.bos_taurus.liver.cattle_rep 3
+20	ERX2679996+	ena	768	0.3	sum_sqrt	21	RNA:rnaseq.bos_taurus.liver.cattle_rep 4
+21	ERX2679996-	ena	768	0.3	sum_sqrt	20	RNA:rnaseq.bos_taurus.liver.cattle_rep 4
+22	SRX2506195	ena	768	0.3	sum_sqrt	22	RNA:L-cow_muscle1
+23	SRX2506196	ena	768	0.3	sum_sqrt	23	RNA:L-cow_lung1
+24	SRX2506197	ena	768	0.3	sum_sqrt	24	RNA:L-cow_muscle2
+25	SRX2506198	ena	768	0.3	sum_sqrt	25	RNA:L-cow_lung2
+26	SRX2506199	ena	768	0.3	sum_sqrt	26	RNA:L-cow_muscle3
+27	SRX2506200	ena	768	0.3	sum_sqrt	27	RNA:L-cow_lung3
+28	SRX2506270	ena	768	0.3	sum_sqrt	28	RNA:L-cow_spleen1
+29	SRX2506271	ena	768	0.3	sum_sqrt	29	RNA:L-cow_spleen2
+30	SRX2506272	ena	768	0.3	sum_sqrt	30	RNA:L-cow_spleen3
+31	GSM4799542+	geo	768	0.3	sum_sqrt	32	RNA:RNA-seq from UC Davis FAANG cattle adipose rep M08 / Adipose
+32	GSM4799542-	geo	768	0.3	sum_sqrt	31	RNA:RNA-seq from UC Davis FAANG cattle adipose rep M08 / Adipose
+33	GSM4799543+	geo	768	0.3	sum_sqrt	34	RNA:RNA-seq from UC Davis FAANG cattle adipose rep M22 / Adipose
+34	GSM4799543-	geo	768	0.3	sum_sqrt	33	RNA:RNA-seq from UC Davis FAANG cattle adipose rep M22 / Adipose
+35	GSM4799548+	geo	768	0.3	sum_sqrt	36	RNA:RNA-seq from UC Davis FAANG cattle cerebellum rep M08 / Cerebellum
+36	GSM4799548-	geo	768	0.3	sum_sqrt	35	RNA:RNA-seq from UC Davis FAANG cattle cerebellum rep M08 / Cerebellum
+37	GSM4799549+	geo	768	0.3	sum_sqrt	38	RNA:RNA-seq from UC Davis FAANG cattle cerebellum rep M22 / Cerebellum
+38	GSM4799549-	geo	768	0.3	sum_sqrt	37	RNA:RNA-seq from UC Davis FAANG cattle cerebellum rep M22 / Cerebellum
+39	GSM4799554+	geo	768	0.3	sum_sqrt	40	RNA:RNA-seq from UC Davis FAANG cattle cerebral cortex rep M08 / Cortex
+40	GSM4799554-	geo	768	0.3	sum_sqrt	39	RNA:RNA-seq from UC Davis FAANG cattle cerebral cortex rep M08 / Cortex
+41	GSM4799555+	geo	768	0.3	sum_sqrt	42	RNA:RNA-seq from UC Davis FAANG cattle cerebral cortex rep M22 / Cortex
+42	GSM4799555-	geo	768	0.3	sum_sqrt	41	RNA:RNA-seq from UC Davis FAANG cattle cerebral cortex rep M22 / Cortex
+43	GSM4799560+	geo	768	0.3	sum_sqrt	44	RNA:RNA-seq from UC Davis FAANG cattle hypothalamus rep M08 / Hypothalamus
+44	GSM4799560-	geo	768	0.3	sum_sqrt	43	RNA:RNA-seq from UC Davis FAANG cattle hypothalamus rep M08 / Hypothalamus
+45	GSM4799561+	geo	768	0.3	sum_sqrt	46	RNA:RNA-seq from UC Davis FAANG cattle hypothalamus rep M22 / Hypothalamus
+46	GSM4799561-	geo	768	0.3	sum_sqrt	45	RNA:RNA-seq from UC Davis FAANG cattle hypothalamus rep M22 / Hypothalamus
+47	GSM4799566+	geo	768	0.3	sum_sqrt	48	RNA:RNA-seq from UC Davis FAANG cattle liver rep M08 / Liver
+48	GSM4799566-	geo	768	0.3	sum_sqrt	47	RNA:RNA-seq from UC Davis FAANG cattle liver rep M08 / Liver
+49	GSM4799567+	geo	768	0.3	sum_sqrt	50	RNA:RNA-seq from UC Davis FAANG cattle liver rep M22 / Liver
+50	GSM4799567-	geo	768	0.3	sum_sqrt	49	RNA:RNA-seq from UC Davis FAANG cattle liver rep M22 / Liver
+51	GSM4799572+	geo	768	0.3	sum_sqrt	52	RNA:RNA-seq from UC Davis FAANG cattle lung rep M08 / Lung
+52	GSM4799572-	geo	768	0.3	sum_sqrt	51	RNA:RNA-seq from UC Davis FAANG cattle lung rep M08 / Lung
+53	GSM4799573+	geo	768	0.3	sum_sqrt	54	RNA:RNA-seq from UC Davis FAANG cattle lung rep M22 / Lung
+54	GSM4799573-	geo	768	0.3	sum_sqrt	53	RNA:RNA-seq from UC Davis FAANG cattle lung rep M22 / Lung
+55	GSM4799578+	geo	768	0.3	sum_sqrt	56	RNA:RNA-seq from UC Davis FAANG cattle skeletal muscle rep M08 / Muscle
+56	GSM4799578-	geo	768	0.3	sum_sqrt	55	RNA:RNA-seq from UC Davis FAANG cattle skeletal muscle rep M08 / Muscle
+57	GSM4799579+	geo	768	0.3	sum_sqrt	58	RNA:RNA-seq from UC Davis FAANG cattle skeletal muscle rep M22 / Muscle
+58	GSM4799579-	geo	768	0.3	sum_sqrt	57	RNA:RNA-seq from UC Davis FAANG cattle skeletal muscle rep M22 / Muscle
+59	GSM4799584+	geo	768	0.3	sum_sqrt	60	RNA:RNA-seq from UC Davis FAANG cattle spleen rep M08 / Spleen
+60	GSM4799584-	geo	768	0.3	sum_sqrt	59	RNA:RNA-seq from UC Davis FAANG cattle spleen rep M08 / Spleen
+61	GSM4799585+	geo	768	0.3	sum_sqrt	62	RNA:RNA-seq from UC Davis FAANG cattle spleen rep M22 / Spleen
+62	GSM4799585-	geo	768	0.3	sum_sqrt	61	RNA:RNA-seq from UC Davis FAANG cattle spleen rep M22 / Spleen
+63	ERX2628475	ena	768	0.5	sum_sqrt	63	ATAC:ATACSEQ_BOS_2130_CD4
+64	ERX2628476	ena	768	0.5	sum_sqrt	64	ATAC:ATACSEQ_BOS_4033_CD4
+65	ERX2628477	ena	768	0.5	sum_sqrt	65	ATAC:ATACSEQ_BOS_1952_CD4
+66	ERX2628478	ena	768	0.5	sum_sqrt	66	ATAC:ATACSEQ_BOS_0986_CD4
+67	ERX2628479	ena	768	0.5	sum_sqrt	67	ATAC:ATACSEQ_BOS_2130_CD8
+68	ERX2628480	ena	768	0.5	sum_sqrt	68	ATAC:ATACSEQ_BOS_4033_CD8
+69	ERX2628481	ena	768	0.5	sum_sqrt	69	ATAC:ATACSEQ_BOS_1952_CD8
+70	ERX2628482	ena	768	0.5	sum_sqrt	70	ATAC:ATACSEQ_BOS_0986_CD8
+71	GSM4799606	geo	768	0.5	sum_sqrt	71	ATAC:ATAC-seq from UC Davis FAANG cattle adipose rep M08 / Adipose
+72	GSM4799607	geo	768	0.5	sum_sqrt	72	ATAC:ATAC-seq from UC Davis FAANG cattle adipose rep M22 / Adipose
+73	GSM4799610	geo	768	0.5	sum_sqrt	73	ATAC:ATAC-seq from UC Davis FAANG cattle cerebellum rep M22 / Cerebellum
+74	GSM4799613	geo	768	0.5	sum_sqrt	74	ATAC:ATAC-seq from UC Davis FAANG cattle cerebral cortex rep M08 / Cortex
+75	GSM4799614	geo	768	0.5	sum_sqrt	75	ATAC:ATAC-seq from UC Davis FAANG cattle cerebral cortex rep M22 / Cortex
+76	GSM4799617	geo	768	0.5	sum_sqrt	76	ATAC:ATAC-seq from UC Davis FAANG cattle hypothalamus rep M08 / Hypothalamus
+77	GSM4799618	geo	768	0.5	sum_sqrt	77	ATAC:ATAC-seq from UC Davis FAANG cattle hypothalamus rep M22 / Hypothalamus
+78	GSM4799621	geo	768	0.5	sum_sqrt	78	ATAC:ATAC-seq from UC Davis FAANG cattle liver rep M08 / Liver
+79	GSM4799622	geo	768	0.5	sum_sqrt	79	ATAC:ATAC-seq from UC Davis FAANG cattle liver rep M22 / Liver
+80	GSM4799625	geo	768	0.5	sum_sqrt	80	ATAC:ATAC-seq from UC Davis FAANG cattle lung rep M08 / Lung
+81	GSM4799626	geo	768	0.5	sum_sqrt	81	ATAC:ATAC-seq from UC Davis FAANG cattle lung rep M22 / Lung
+82	GSM4799629	geo	768	0.5	sum_sqrt	82	ATAC:ATAC-seq from UC Davis FAANG cattle skeletal muscle rep M08 / Muscle
+83	GSM4799630	geo	768	0.5	sum_sqrt	83	ATAC:ATAC-seq from UC Davis FAANG cattle skeletal muscle rep M22 / Muscle
+84	GSM4799633	geo	768	0.5	sum_sqrt	84	ATAC:ATAC-seq from UC Davis FAANG cattle spleen rep M08 / Spleen
+85	GSM4799634	geo	768	0.5	sum_sqrt	85	ATAC:ATAC-seq from UC Davis FAANG cattle spleen rep M22 / Spleen
+86	ERX530924	ena	128	5.0	mean	86	CHIP:H3K4me3_rep 3
+87	ERX530949	ena	128	5.0	mean	87	CHIP:H3K4me3_rep 1
+88	ERX530955	ena	128	5.0	mean	88	CHIP:H3K4me3_rep 2
+89	ERX531053	ena	128	5.0	mean	89	CHIP:H3K4me3_rep 4
+90	ERX530919	ena	128	5.0	mean	90	CHIP:H3K27Ac_rep 2
+91	ERX530941	ena	128	5.0	mean	91	CHIP:H3K27Ac_rep 4
+92	ERX530967	ena	128	5.0	mean	92	CHIP:H3K27Ac_rep 1
+93	ERX530996	ena	128	5.0	mean	93	CHIP:H3K27Ac_rep 3
+94	GSM4799657	geo	128	5.0	mean	94	CHIP:CTCF from UC Davis FAANG cattle adipose rep M08 / Adipose
+95	GSM4799658	geo	128	5.0	mean	95	CHIP:CTCF from UC Davis FAANG cattle adipose rep M22 / Adipose
+96	GSM4799663	geo	128	5.0	mean	96	CHIP:CTCF from UC Davis FAANG cattle cerebellum rep M08 / Cerebellum
+97	GSM4799664	geo	128	5.0	mean	97	CHIP:CTCF from UC Davis FAANG cattle cerebellum rep M22 / Cerebellum
+98	GSM4799669	geo	128	5.0	mean	98	CHIP:CTCF from UC Davis FAANG cattle cerebral cortex rep M08 / Cortex
+99	GSM4799670	geo	128	5.0	mean	99	CHIP:CTCF from UC Davis FAANG cattle cerebral cortex rep M22 / Cortex
+100	GSM4799675	geo	128	5.0	mean	100	CHIP:CTCF from UC Davis FAANG cattle hypothalamus rep M08 / Hypothalamus
+101	GSM4799676	geo	128	5.0	mean	101	CHIP:CTCF from UC Davis FAANG cattle hypothalamus rep M22 / Hypothalamus
+102	GSM4799681	geo	128	5.0	mean	102	CHIP:CTCF from UC Davis FAANG cattle liver rep M08 / Liver
+103	GSM4799682	geo	128	5.0	mean	103	CHIP:CTCF from UC Davis FAANG cattle liver rep M22 / Liver
+104	GSM4799687	geo	128	5.0	mean	104	CHIP:CTCF from UC Davis FAANG cattle lung rep M08 / Lung
+105	GSM4799688	geo	128	5.0	mean	105	CHIP:CTCF from UC Davis FAANG cattle lung rep M22 / Lung
+106	GSM4799693	geo	128	5.0	mean	106	CHIP:CTCF from UC Davis FAANG cattle skeletal muscle rep M08 / Muscle
+107	GSM4799694	geo	128	5.0	mean	107	CHIP:CTCF from UC Davis FAANG cattle skeletal muscle rep M22 / Muscle
+108	GSM4799699	geo	128	5.0	mean	108	CHIP:CTCF from UC Davis FAANG cattle spleen rep M08 / Spleen
+109	GSM4799700	geo	128	5.0	mean	109	CHIP:CTCF from UC Davis FAANG cattle spleen rep M22 / Spleen
+110	GSM4799720	geo	128	5.0	mean	110	CHIP:H3K27ac from UC Davis FAANG cattle adipose rep M08 / Adipose
+111	GSM4799721	geo	128	5.0	mean	111	CHIP:H3K27ac from UC Davis FAANG cattle adipose rep M22 / Adipose
+112	GSM4799726	geo	128	5.0	mean	112	CHIP:H3K27ac from UC Davis FAANG cattle cerebellum rep M08 / Cerebellum
+113	GSM4799727	geo	128	5.0	mean	113	CHIP:H3K27ac from UC Davis FAANG cattle cerebellum rep M22 / Cerebellum
+114	GSM4799732	geo	128	5.0	mean	114	CHIP:H3K27ac from UC Davis FAANG cattle cerebral cortex rep M08 / Cortex
+115	GSM4799733	geo	128	5.0	mean	115	CHIP:H3K27ac from UC Davis FAANG cattle cerebral cortex rep M22 / Cortex
+116	GSM4799738	geo	128	5.0	mean	116	CHIP:H3K27ac from UC Davis FAANG cattle hypothalamus rep M08 / Hypothalamus
+117	GSM4799739	geo	128	5.0	mean	117	CHIP:H3K27ac from UC Davis FAANG cattle hypothalamus rep M22 / Hypothalamus
+118	GSM4799744	geo	128	5.0	mean	118	CHIP:H3K27ac from UC Davis FAANG cattle liver rep M08 / Liver
+119	GSM4799745	geo	128	5.0	mean	119	CHIP:H3K27ac from UC Davis FAANG cattle liver rep M22 / Liver
+120	GSM4799750	geo	128	5.0	mean	120	CHIP:H3K27ac from UC Davis FAANG cattle lung rep M08 / Lung
+121	GSM4799751	geo	128	5.0	mean	121	CHIP:H3K27ac from UC Davis FAANG cattle lung rep M22 / Lung
+122	GSM4799756	geo	128	5.0	mean	122	CHIP:H3K27ac from UC Davis FAANG cattle skeletal muscle rep M08 / Muscle
+123	GSM4799757	geo	128	5.0	mean	123	CHIP:H3K27ac from UC Davis FAANG cattle skeletal muscle rep M22 / Muscle
+124	GSM4799762	geo	128	5.0	mean	124	CHIP:H3K27ac from UC Davis FAANG cattle spleen rep M08 / Spleen
+125	GSM4799763	geo	128	5.0	mean	125	CHIP:H3K27ac from UC Davis FAANG cattle spleen rep M22 / Spleen
+126	GSM4799768	geo	128	5.0	mean	126	CHIP:H3K27me3 from UC Davis FAANG cattle adipose rep M08 / Adipose
+127	GSM4799769	geo	128	5.0	mean	127	CHIP:H3K27me3 from UC Davis FAANG cattle adipose rep M22 / Adipose
+128	GSM4799774	geo	128	5.0	mean	128	CHIP:H3K27me3 from UC Davis FAANG cattle cerebellum rep M08 / Cerebellum
+129	GSM4799775	geo	128	5.0	mean	129	CHIP:H3K27me3 from UC Davis FAANG cattle cerebellum rep M22 / Cerebellum
+130	GSM4799780	geo	128	5.0	mean	130	CHIP:H3K27me3 from UC Davis FAANG cattle cerebral cortex rep M08 / Cortex
+131	GSM4799781	geo	128	5.0	mean	131	CHIP:H3K27me3 from UC Davis FAANG cattle cerebral cortex rep M22 / Cortex
+132	GSM4799786	geo	128	5.0	mean	132	CHIP:H3K27me3 from UC Davis FAANG cattle hypothalamus rep M08 / Hypothalamus
+133	GSM4799787	geo	128	5.0	mean	133	CHIP:H3K27me3 from UC Davis FAANG cattle hypothalamus rep M22 / Hypothalamus
+134	GSM4799792	geo	128	5.0	mean	134	CHIP:H3K27me3 from UC Davis FAANG cattle liver rep M08 / Liver
+135	GSM4799793	geo	128	5.0	mean	135	CHIP:H3K27me3 from UC Davis FAANG cattle liver rep M22 / Liver
+136	GSM4799798	geo	128	5.0	mean	136	CHIP:H3K27me3 from UC Davis FAANG cattle lung rep M08 / Lung
+137	GSM4799799	geo	128	5.0	mean	137	CHIP:H3K27me3 from UC Davis FAANG cattle lung rep M22 / Lung
+138	GSM4799804	geo	128	5.0	mean	138	CHIP:H3K27me3 from UC Davis FAANG cattle skeletal muscle rep M08 / Muscle
+139	GSM4799805	geo	128	5.0	mean	139	CHIP:H3K27me3 from UC Davis FAANG cattle skeletal muscle rep M22 / Muscle
+140	GSM4799810	geo	128	5.0	mean	140	CHIP:H3K27me3 from UC Davis FAANG cattle spleen rep M08 / Spleen
+141	GSM4799811	geo	128	5.0	mean	141	CHIP:H3K27me3 from UC Davis FAANG cattle spleen rep M22 / Spleen
+142	GSM4800040	geo	128	5.0	mean	142	CHIP:H3K4me1 from UC Davis FAANG cattle adipose rep M08 / Adipose
+143	GSM4800041	geo	128	5.0	mean	143	CHIP:H3K4me1 from UC Davis FAANG cattle adipose rep M22 / Adipose
+144	GSM4800046	geo	128	5.0	mean	144	CHIP:H3K4me1 from UC Davis FAANG cattle cerebellum rep M08 / Cerebellum
+145	GSM4800047	geo	128	5.0	mean	145	CHIP:H3K4me1 from UC Davis FAANG cattle cerebellum rep M22 / Cerebellum
+146	GSM4800052	geo	128	5.0	mean	146	CHIP:H3K4me1 from UC Davis FAANG cattle cerebral cortex rep M08 / Cortex
+147	GSM4800053	geo	128	5.0	mean	147	CHIP:H3K4me1 from UC Davis FAANG cattle cerebral cortex rep M22 / Cortex
+148	GSM4800058	geo	128	5.0	mean	148	CHIP:H3K4me1 from UC Davis FAANG cattle hypothalamus rep M08 / Hypothalamus
+149	GSM4800059	geo	128	5.0	mean	149	CHIP:H3K4me1 from UC Davis FAANG cattle hypothalamus rep M22 / Hypothalamus
+150	GSM4800064	geo	128	5.0	mean	150	CHIP:H3K4me1 from UC Davis FAANG cattle liver rep M08 / Liver
+151	GSM4800065	geo	128	5.0	mean	151	CHIP:H3K4me1 from UC Davis FAANG cattle liver rep M22 / Liver
+152	GSM4800070	geo	128	5.0	mean	152	CHIP:H3K4me1 from UC Davis FAANG cattle lung rep M08 / Lung
+153	GSM4800071	geo	128	5.0	mean	153	CHIP:H3K4me1 from UC Davis FAANG cattle lung rep M22 / Lung
+154	GSM4800076	geo	128	5.0	mean	154	CHIP:H3K4me1 from UC Davis FAANG cattle skeletal muscle rep M08 / Muscle
+155	GSM4800077	geo	128	5.0	mean	155	CHIP:H3K4me1 from UC Davis FAANG cattle skeletal muscle rep M22 / Muscle
+156	GSM4800082	geo	128	5.0	mean	156	CHIP:H3K4me1 from UC Davis FAANG cattle spleen rep M08 / Spleen
+157	GSM4800083	geo	128	5.0	mean	157	CHIP:H3K4me1 from UC Davis FAANG cattle spleen rep M22 / Spleen
+158	GSM4800100	geo	128	5.0	mean	158	CHIP:H3K4me3 from UC Davis FAANG cattle adipose rep M08 / Adipose
+159	GSM4800101	geo	128	5.0	mean	159	CHIP:H3K4me3 from UC Davis FAANG cattle adipose rep M22 / Adipose
+160	GSM4800106	geo	128	5.0	mean	160	CHIP:H3K4me3 from UC Davis FAANG cattle cerebellum rep M08 / Cerebellum
+161	GSM4800107	geo	128	5.0	mean	161	CHIP:H3K4me3 from UC Davis FAANG cattle cerebellum rep M22 / Cerebellum
+162	GSM4800112	geo	128	5.0	mean	162	CHIP:H3K4me3 from UC Davis FAANG cattle cerebral cortex rep M08 / Cortex
+163	GSM4800113	geo	128	5.0	mean	163	CHIP:H3K4me3 from UC Davis FAANG cattle cerebral cortex rep M22 / Cortex
+164	GSM4800118	geo	128	5.0	mean	164	CHIP:H3K4me3 from UC Davis FAANG cattle hypothalamus rep M08 / Hypothalamus
+165	GSM4800119	geo	128	5.0	mean	165	CHIP:H3K4me3 from UC Davis FAANG cattle hypothalamus rep M22 / Hypothalamus
+166	GSM4800124	geo	128	5.0	mean	166	CHIP:H3K4me3 from UC Davis FAANG cattle liver rep M08 / Liver
+167	GSM4800125	geo	128	5.0	mean	167	CHIP:H3K4me3 from UC Davis FAANG cattle liver rep M22 / Liver
+168	GSM4800130	geo	128	5.0	mean	168	CHIP:H3K4me3 from UC Davis FAANG cattle lung rep M08 / Lung
+169	GSM4800131	geo	128	5.0	mean	169	CHIP:H3K4me3 from UC Davis FAANG cattle lung rep M22 / Lung
+170	GSM4800136	geo	128	5.0	mean	170	CHIP:H3K4me3 from UC Davis FAANG cattle skeletal muscle rep M08 / Muscle
+171	GSM4800137	geo	128	5.0	mean	171	CHIP:H3K4me3 from UC Davis FAANG cattle skeletal muscle rep M22 / Muscle
+172	GSM4800142	geo	128	5.0	mean	172	CHIP:H3K4me3 from UC Davis FAANG cattle spleen rep M08 / Spleen
+173	GSM4800143	geo	128	5.0	mean	173	CHIP:H3K4me3 from UC Davis FAANG cattle spleen rep M22 / Spleen
