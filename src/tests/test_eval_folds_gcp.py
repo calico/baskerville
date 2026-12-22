@@ -35,6 +35,9 @@ class MockArgs:
         self.test_only = False
         self.valid_only = False
         self.targets_gene_file = None
+        self.avg_pool = None
+        self.untransform = False
+        self.log1p = False
         # replication options
         self.crosses = 1
         self.conda_env = "torch2.6"
@@ -475,3 +478,67 @@ def test_local_rerun_on_changed_command_or_restart(tmp_path, monkeypatch):
     # The old reports are removed, so a failed rerun is scheduled again.
     assert not (fold / "acc.txt").exists()
     assert run(rc=True) == [rc_cmd]
+
+
+def test_local_command_carries_transform_flags(tmp_path, monkeypatch):
+    out = _make_models_dir(tmp_path, num_folds=2, test_fold=0, valid_fold=1)
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "statistics.json").write_text(json.dumps({"fold0": {}, "fold1": {}}))
+    jobs = _patch_gcp(monkeypatch, num_folds=2)
+    hef.eval_folds(
+        MockArgs(
+            out_dir=out,
+            backend="slurm",
+            data_dirs=[str(data)],
+            fold_subset=1,
+            test_only=True,
+            avg_pool=2,
+            untransform=True,
+            log1p=True,
+        )
+    )
+    (cmd,) = [job.cmd for job in jobs]
+    assert " --avg_pool 2 --untransform --log1p" in cmd
+
+    # falsy 0 must still be forwarded so hound_eval rejects it
+    jobs_zero = _patch_gcp(monkeypatch, num_folds=2)
+    hef.eval_folds(
+        MockArgs(
+            out_dir=out,
+            backend="slurm",
+            data_dirs=[str(data)],
+            fold_subset=1,
+            test_only=True,
+            avg_pool=0,
+        )
+    )
+    (cmd_zero,) = [job.cmd for job in jobs_zero]
+    assert " --avg_pool 0" in cmd_zero
+
+
+def test_eval_folds_f_list_and_flat_release_layout(tmp_path, monkeypatch):
+    """hound_eval_folds supports --f_list and flat {fold_cross}/model_best.pth release directories."""
+    out = tmp_path / "models"
+    for fi in (0, 3):
+        (out / f"f{fi}c0").mkdir(parents=True)
+        (out / f"f{fi}c0" / "model_best.pth").write_bytes(b"")
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "statistics.json").write_text(
+        json.dumps({f"fold{i}": {} for i in range(4)})
+    )
+    jobs = _patch_gcp(monkeypatch, num_folds=4)
+    hef.eval_folds(
+        MockArgs(
+            out_dir=str(out),
+            backend="slurm",
+            data_dirs=[str(data)],
+            fold_subset_list="0,3",
+            test_only=True,
+        )
+    )
+    cmds = [job.cmd for job in jobs]
+    assert len(cmds) == 2
+    assert any(f"{out}/f0c0/model_best.pth" in c and "--split fold0" in c for c in cmds)
+    assert any(f"{out}/f3c0/model_best.pth" in c and "--split fold3" in c for c in cmds)

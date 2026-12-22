@@ -43,21 +43,33 @@ def read_fold_splits(train_dir, num_folds, fi, ci):
     return splits["test"], splits["valid"]
 
 
+def _local_model_path(train_dir):
+    """Return {train_dir}/model_best.pth, or flat {parent}/model_best.pth if only that exists."""
+    nested = f"{train_dir}/model_best.pth"
+    flat = f"{os.path.dirname(train_dir)}/model_best.pth"
+    if not os.path.isfile(nested) and os.path.isfile(flat):
+        return flat
+    return nested
+
+
 def model_present(gcp_backend, gcs_models_dir, train_dir, fold_cross):
     """Whether a replicate's weights exist (GCS in marker mode, else local)."""
     if gcp_backend and gcs_models_dir is not None:
         return gcs_file_exist(f"{gcs_models_dir}/{fold_cross}/train/model_best.pth")
-    return os.path.isfile(f"{train_dir}/model_best.pth")
+    return os.path.isfile(_local_model_path(train_dir))
 
 
 def resolve_model_file(
     gcp_backend, gcs_models_dir, container_models_dir, train_dir, fold_cross
 ):
     """The ``model_best.pth`` path to pass to the eval command for this replicate."""
+    local_path = _local_model_path(train_dir)
     if not gcp_backend:
-        return f"{train_dir}/model_best.pth"
+        return local_path
     if gcs_models_dir is not None:
         return f"{GCP_MODELS_MOUNT}/{fold_cross}/train/model_best.pth"
+    if local_path == f"{os.path.dirname(train_dir)}/model_best.pth":
+        return f"{container_models_dir}/{fold_cross}/model_best.pth"
     return f"{container_models_dir}/{fold_cross}/train/model_best.pth"
 
 

@@ -8,7 +8,7 @@ from tqdm import tqdm
 import zarr
 
 from baskerville import blocks
-from baskerville.dataset import get_untransform_func
+from baskerville.dataset import get_untransform_func, untransform_preds
 from baskerville import dna
 from baskerville import metrics
 from baskerville.types import BatchData, ModelOutput
@@ -222,6 +222,9 @@ class SeqNN:
         target_chunk: int | None = 128,
         seq_chunk: int | None = None,
         coverage_callback=None,
+        avg_pool: int | None = None,
+        untransform: bool = False,
+        log1p: bool = False,
     ):
         """Evaluate model on data.
 
@@ -236,6 +239,12 @@ class SeqNN:
             seq_chunk: zarr chunk size along the seq axis for the coverage store
             coverage_callback: Optional function (first row, predictions, targets)
                 called with full-resolution, ensembled predictions and CPU targets.
+            avg_pool: Mean-pool this many adjacent bins (in squashed space)
+                before computing coverage metrics.
+            untransform: Undo clip_soft/sqrt/exp75 squashing (without unscaling)
+                before computing coverage metrics.
+            log1p: Apply log2(x + 1) to squashed tracks before computing
+                coverage metrics.
 
         Returns:
             dict with keys:
@@ -244,6 +253,17 @@ class SeqNN:
                   outside scored groups), or None without data.target_hist
                 - 'gene': dict with 'r', 'r2', 'preds', 'targets', 'masks' (if gene head)
         """
+        if untransform and self.untransform_fn is not untransform_preds:
+            raise ValueError(
+                "untransform undoes the default squashing order, not "
+                f"{self.untransform_fn.__name__}'s"
+            )
+        if avg_pool is not None and (avg_pool < 1 or data.target_length % avg_pool):
+            raise ValueError(
+                f"avg_pool ({avg_pool}) must be a positive divisor of "
+                f"target_length ({data.target_length})"
+            )
+        avg_pool = avg_pool if avg_pool and avg_pool > 1 else None
         self.model.eval()
 
         if target_chunk is not None and target_chunk < 1:
@@ -280,10 +300,18 @@ class SeqNN:
                 num_targets = len(self.output_slice)
             coverage_metrics = metrics.TrackMetrics(num_targets)
 
-            # specificity, given the dataset's target histograms
+            # optional pooling/untransform/log1p before metrics
+            transform = None
+            if avg_pool or untransform or log1p:
+                targets_df = data.targets_df
+                if self.output_slice is not None:
+                    targets_df = targets_df.loc[self.output_slice]
+                transform = _EvalTransform(targets_df, avg_pool, untransform, log1p)
+
+            # specificity, given the dataset's target histograms (raw bins only)
             eval_metric_spec = None
             target_hist = getattr(data, "target_hist", None)
-            if target_hist is not None:
+            if target_hist is not None and transform is None:
                 targets_df = data.targets_df
                 if self.output_slice is not None:
                     targets_df = targets_df.loc[self.output_slice]
@@ -330,11 +358,13 @@ class SeqNN:
 
             # coverage storage
             if has_coverage:
-                if data.target_length % step != 0:
+                pool = avg_pool or 1
+                if (data.target_length // pool) % step:
                     raise ValueError(
-                        f"step ({step}) must evenly divide target_length ({data.target_length})"
+                        f"avg_pool ({pool}) x step ({step}) must evenly divide "
+                        f"target_length ({data.target_length})"
                     )
-                targets_length = data.target_length // step
+                targets_length = data.target_length // pool // step
                 vshape = (num_seqs, num_targets, targets_length)
                 tchunk = (
                     num_targets
@@ -376,11 +406,6 @@ class SeqNN:
                     cpu_targets = batch_data.coverage_targets
                     if self.output_slice is not None:
                         cpu_targets = cpu_targets[:, self.output_slice, :]
-                    if return_values:
-                        y_np = cpu_targets.detach().numpy()
-                        if step != 1:
-                            y_np = y_np[:, :, ::step]
-                        w_targets.add(si, y_np)
                     y = cpu_targets.to(self.device).float()
 
                 # extract gene data
@@ -404,14 +429,17 @@ class SeqNN:
 
                 # update coverage metrics
                 if has_coverage and y is not None:
+                    yc = yh.coverage
                     if coverage_callback is not None:
-                        coverage_callback(si, yh.coverage, cpu_targets)
-                    coverage_metrics.update(yh.coverage, y)
+                        coverage_callback(si, yc, cpu_targets)
+                    if transform is not None:
+                        yc, y = transform(yc.float()), transform(y)
+                    coverage_metrics.update(yc, y)
                     if eval_metric_spec is not None:
-                        eval_metric_spec.update(yh.coverage, y)
+                        eval_metric_spec.update(yc, y)
                     if return_values:
-                        yhs = yh.coverage if step == 1 else yh.coverage[:, :, ::step]
-                        w_preds.add(si, yhs.to(torch.float16).detach().cpu().numpy())
+                        w_preds.add(si, _stepped_f16(yc, step))
+                        w_targets.add(si, _stepped_f16(y, step))
 
                 # update gene metrics
                 if has_gene and yg is not None and yh.has_gene:
@@ -1042,3 +1070,54 @@ class _RowWriter:
             self.arr[self.base : self.base + self.fill] = self.buf[: self.fill]
             self.base += self.fill
             self.fill = 0
+
+
+class _EvalTransform:
+    """Optional evaluation transforms for (batch, tracks, bins) coverage, applied
+    identically to predictions and targets, in the order of Mastiff's original
+    evaluation: mean-pool adjacent bins in squashed space, undo
+    clip_soft/sqrt/exp75 squashing (without unscaling), then log2(x + 1) on
+    the squashed tracks.
+    """
+
+    def __init__(self, targets_df, avg_pool=None, untransform=False, log1p=False):
+        self.avg_pool = avg_pool if avg_pool and avg_pool > 1 else None
+        self.clip_soft = self.sqrt = self.exp75 = self.squashed = None
+        if untransform or log1p:
+            sum_stat = targets_df.sum_stat.astype(str)
+            if untransform:
+                if "clip_soft" in targets_df.columns:
+                    self.clip_soft = _track_column(targets_df.clip_soft, np.float32)
+                self.sqrt = _track_column(sum_stat.str.contains("_sqrt"), bool)
+                self.exp75 = _track_column(sum_stat.str.contains("_exp75"), bool)
+            if log1p:
+                self.squashed = _track_column(
+                    sum_stat.str.contains("_sqrt|_exp75"), bool
+                )
+
+    def __call__(self, x):
+        if self.avg_pool is not None:
+            b, t, length = x.shape
+            x = x.reshape(b, t, length // self.avg_pool, self.avg_pool).mean(dim=-1)
+        if self.sqrt is not None:
+            if self.clip_soft is not None:
+                cs = self.clip_soft.to(x.device)
+                x = torch.where(x > cs, cs - 1 + (x - cs + 1) ** 2, x)
+            x = torch.where(self.sqrt.to(x.device), -1 + (x + 1) ** 2, x)
+            x = torch.where(self.exp75.to(x.device), -1 + (x + 1) ** (4 / 3), x)
+        if self.squashed is not None:
+            x = torch.where(self.squashed.to(x.device), torch.log2(x + 1), x)
+        return x
+
+
+def _track_column(values, dtype):
+    """Per-track column as a (1, T, 1) tensor broadcasting over batch and bins."""
+    return torch.as_tensor(np.array(values, dtype=dtype))[None, :, None]
+
+
+def _stepped_f16(x, step):
+    """Every step-th bin of a (batch, tracks, bins) tensor as float16 numpy, clipped
+    to float16's range (untransformed coverage can exceed it)."""
+    x = x if step == 1 else x[:, :, ::step]
+    f16 = torch.finfo(torch.float16).max
+    return x.detach().clamp(-f16, f16).to(torch.float16).cpu().numpy()

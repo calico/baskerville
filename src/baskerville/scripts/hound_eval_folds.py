@@ -84,6 +84,24 @@ def main():
     )
     # eval options
     parser.add_argument(
+        "--avg_pool",
+        default=None,
+        type=int,
+        help="hound_eval --avg_pool: mean-pool adjacent bins before coverage metrics",
+    )
+    parser.add_argument(
+        "--untransform",
+        default=False,
+        action="store_true",
+        help="hound_eval --untransform: undo squashing before coverage metrics",
+    )
+    parser.add_argument(
+        "--log1p",
+        default=False,
+        action="store_true",
+        help="hound_eval --log1p: log2(x + 1) on squashed tracks before coverage metrics",
+    )
+    parser.add_argument(
         "--aggregate_genes",
         action="store_true",
         help="Aggregate predictions per unique gene across sequences [Default: %(default)s]",
@@ -167,6 +185,12 @@ def main():
         default=None,
         type=int,
         help="Run a subset of folds [Default: %(default)s]",
+    )
+    parser.add_argument(
+        "--f_list",
+        dest="fold_subset_list",
+        default=None,
+        help="Subset of folds to evaluate (comma-separated, e.g. 0,1,2,3,13,14)",
     )
     parser.add_argument(
         "--name",
@@ -344,12 +368,16 @@ def eval_folds(args):
     # count folds
     num_folds = len([dkey for dkey in data_stats if dkey.startswith("fold")])
 
-    # focus on initial folds
-    if args.fold_subset is None:
-        num_folds_score = num_folds
+    # focus on initial or explicit subset of folds
+    fold_subset_list = getattr(args, "fold_subset_list", None)
+    if fold_subset_list is not None:
+        fold_index = [int(s) for s in fold_subset_list.split(",")]
     else:
-        num_folds_score = min(args.fold_subset, num_folds)
-    fold_index = [fold_i for fold_i in range(num_folds_score)]
+        if args.fold_subset is None:
+            num_folds_score = num_folds
+        else:
+            num_folds_score = min(args.fold_subset, num_folds)
+        fold_index = [fold_i for fold_i in range(num_folds_score)]
 
     if args.queue == "standard":
         num_cpu = 16
@@ -583,6 +611,12 @@ def eval_options(args, targets_gene):
         opts += f" --shifts {args.shifts}"
     if args.aggregate_genes:
         opts += " --aggregate_genes"
+    if args.avg_pool is not None:
+        opts += f" --avg_pool {args.avg_pool}"
+    if args.untransform:
+        opts += " --untransform"
+    if args.log1p:
+        opts += " --log1p"
     if targets_gene:
         opts += f" --targets_gene_file {targets_gene}"
     if args.rank_corr or args.save:
