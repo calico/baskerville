@@ -13,25 +13,26 @@ Prefixes control **what** is scored and **how** results are indexed in the outpu
 | `gene/`          | SNP-gene pair | Gene head aggregated predictions   | `gene/logFC`    |
 
 - **`cov/`** stats produce one score per SNP per coverage target, comparing full-sequence ref vs alt predictions. Unprefixed stats (e.g. `logFC`) are treated as `cov/`. Strand-paired targets are combined via a strand transform matrix.
-- **`covgene/`** stats produce one score per SNP-gene pair per coverage target. Predictions are sliced to the gene's exon bins (respecting strand) and to gene tracks (targets `gene` column, or `assay` in RNA/RNA3/CAGE) before computing the score. Requires `-g/--genes_gtf`. When no `cov/` stats are requested, only gene tracks are predicted and `targets_cov.txt` lists just those.
+- **`covgene/`** stats produce one score per SNP-gene pair per coverage target. Predictions are sliced to the gene's exon bins (respecting strand) and to gene tracks (targets `gene` column, `assay` in RNA/RNA3/CAGE/JUNCTION, or `ASSAY:...` description prefix) before computing the score. Requires `-g/--genes_gtf`. When no `cov/` stats are requested, only gene tracks are predicted and `targets_cov.txt` lists just those.
 - **`gene/`** stats produce one score per SNP-gene pair per gene head target. Requires a model with a gene head. Currently only `gene/logFC` is supported (log fold change of the gene head's aggregated predictions).
 
 ## Score functions
 
 All scores are averaged over shifts and stored as float16. Predictions `R` (ref) and `A` (alt) have shape `(shifts, targets, length)`.
 
-| Stat     | Formula                                               | Notes                                                                         |
-| -------- | ----------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `logFC`  | `log2(mean_s[sum_l(A)]+1) - log2(mean_s[sum_l(R)]+1)` | Log fold change of summed predictions. Signed; most common score.             |
-| `logSUM` | `mean_s[ sum_l(log2(A+1)) - sum_l(log2(R+1)) ]`       | Sum of per-bin log differences. Similar to logFC but sums in log space first. |
-| `logSED` | Synonym for `logFC`                                   | Kept for backward compatibility.                                              |
-| `SUM`    | `mean_s[ sum_l(A) - sum_l(R) ]`                       | Linear sum difference.                                                        |
-| `logD2`  | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_2 ]`         | L2 norm of per-bin log differences. Unsigned; measures magnitude of change.   |
-| `logD1`  | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_1 ]`         | L1 norm of per-bin log differences.                                           |
-| `D2`     | `mean_s[ \|\| A - R \|\|_2 ]`                         | L2 norm in linear space.                                                      |
-| `D1`     | `mean_s[ \|\| A - R \|\|_1 ]`                         | L1 norm in linear space.                                                      |
-| `REF`    | Raw ref predictions                                   | Full prediction tensor (shifts × length × targets).                           |
-| `ALT`    | Raw alt predictions                                   | Full prediction tensor.                                                       |
+| Stat      | Formula                                               | Notes                                                                              |
+| --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `logFC`   | `log2(mean_s[sum_l(A)]+1) - log2(mean_s[sum_l(R)]+1)` | Log fold change of summed predictions. Signed; most common score.                  |
+| `logSUM`  | `mean_s[ sum_l(log2(A+1)) - sum_l(log2(R+1)) ]`       | Sum of per-bin log differences. Similar to logFC but sums in log space first.      |
+| `logSED`  | Synonym for `logFC`                                   | Kept for backward compatibility.                                                   |
+| `SUM`     | `mean_s[ sum_l(A) - sum_l(R) ]`                       | Linear sum difference.                                                             |
+| `logD2`   | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_2 ]`         | L2 norm of per-bin log differences. Unsigned; measures magnitude of change.        |
+| `logD1`   | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_1 ]`         | L1 norm of per-bin log differences.                                                |
+| `logDinf` | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_inf ]`       | Largest per-bin log difference (unsigned; alias `lDinf`); strand pairs are summed. |
+| `D2`      | `mean_s[ \|\| A - R \|\|_2 ]`                         | L2 norm in linear space.                                                           |
+| `D1`      | `mean_s[ \|\| A - R \|\|_1 ]`                         | L1 norm in linear space.                                                           |
+| `REF`     | Raw ref predictions                                   | Full prediction tensor (shifts × length × targets).                                |
+| `ALT`     | Raw alt predictions                                   | Full prediction tensor.                                                            |
 
 ## HDF5 output structure
 

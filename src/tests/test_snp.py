@@ -15,6 +15,7 @@ from baskerville.scripts import hound_snp
 from baskerville.scripts.hound_snp_folds import build_snp_cmd
 from baskerville import dna
 from baskerville.snps import (
+    compute_scores_cov,
     parse_mix_dtype,
     partition_snp_stats,
     realign_preds,
@@ -846,6 +847,16 @@ def test_predict_variant_realigns_without_stitch(indel_nt):
     torch.testing.assert_close(ap[0], alt)
 
 
+def test_stack_shifts_views_single_shift():
+    """One shift comes back as a view of the cached prediction (no copy); several are stacked."""
+    from baskerville.snps import stack_shifts
+
+    a, b = torch.rand(3, 8), torch.rand(3, 8)
+    one = stack_shifts([a])
+    assert one.shape == (1, 3, 8) and one.data_ptr() == a.data_ptr()
+    torch.testing.assert_close(stack_shifts([a, b]), torch.stack([a, b]))
+
+
 def test_frame_gene_masks():
     """Gene masks follow exons into shifted and alternate allele coordinates."""
     from types import SimpleNamespace
@@ -934,3 +945,103 @@ def test_refalt_track_swap_keeps_original_labels(tmp_path):
         pd.testing.assert_frame_equal(
             pd.read_csv(path, sep="\t", index_col=0), targets.loc[indices]
         )
+
+
+def test_logdinf_is_max_unnormalized_log_difference():
+    from baskerville import dataset
+
+    torch.manual_seed(0)
+    ref = torch.rand(2, 4, 16) * 5  # shifts x tracks x bins
+    alt = ref.clone()
+    alt[:, 0, 1] += 3.0  # outside local window [6, 10)
+    alt[:, 1, 7] += 4.0  # inside local window
+    alt[:, 2, 12] += 2.0  # minus strand of (-, +) pair
+    alt[:, 3, 5] += 1.5  # plus strand of (-, +) pair
+
+    targets = pd.DataFrame(
+        {
+            "identifier": ["u0", "u1", "pair-", "pair+"],
+            "strand_pair": [0, 1, 3, 2],
+        }
+    )
+    st = dataset.make_strand_transform(targets, dataset.targets_prep_strand(targets))
+    local_mask = np.array([True, False, False, False])
+    scores = compute_scores_cov(
+        ref,
+        alt,
+        ["covgene/logDinf", "covgene/lDinf", "logD2"],
+        strand_transform=st,
+        local_mask=local_mask,
+        snp_seq_bin=8,
+        window_bins=4,
+    )
+    log_diff = torch.log2(alt + 1) - torch.log2(ref + 1)
+    per_track = log_diff.abs().amax(dim=2).mean(dim=0).numpy()
+    per_track[0] = log_diff[:, 0, 6:10].abs().amax(dim=1).mean(dim=0).item()
+    want = np.array([per_track[0], per_track[1], per_track[2] + per_track[3]])
+    assert set(scores) == {"covgene/logDinf", "covgene/lDinf", "logD2"}
+    np.testing.assert_allclose(scores["covgene/logDinf"], want, rtol=2e-3, atol=1e-3)
+    np.testing.assert_array_equal(scores["covgene/lDinf"], scores["covgene/logDinf"])
+
+
+def test_make_strand_transform_handles_minus_before_plus():
+    """Stranded pairs in (-, +) order sum into their own experiment column."""
+    from baskerville import dataset
+
+    targets = pd.DataFrame(
+        {
+            "identifier": ["a+", "a-", "b-", "b+", "c-", "c+", "u"],
+            "strand_pair": [1, 0, 3, 2, 5, 4, 6],
+        }
+    )
+    collapsed = dataset.targets_prep_strand(targets)
+    assert list(collapsed["identifier"]) == ["a+", "b+", "c+", "u"]
+    st = dataset.make_strand_transform(targets, collapsed)
+    vals = np.array([1.0, 10.0, 20.0, 2.0, 30.0, 3.0, 4.0])
+    np.testing.assert_allclose(vals @ st, [11.0, 22.0, 33.0, 4.0])
+
+
+def test_gene_track_mask_junction_and_description_prefix():
+    """gene_track_mask includes JUNCTION assays and falls back to ASSAY: descriptions."""
+    from baskerville.dataset import gene_track_mask
+
+    junc = pd.DataFrame({"assay": ["junction", "rna", "chip"]})
+    assert gene_track_mask(junc).tolist() == [True, True, False]
+
+    desc = pd.DataFrame(
+        {"description": ["RNA:Opossum.Brain", "CHIP:H3K27ac", "CAGE:Liver", "ATAC:Gut"]}
+    )
+    assert gene_track_mask(desc).tolist() == [True, False, True, False]
+
+    explicit = pd.DataFrame({"gene": [0, 1], "assay": ["rna", "chip"]})
+    assert gene_track_mask(explicit).tolist() == [False, True]
+
+    with pytest.raises(ValueError, match="ASSAY"):
+        gene_track_mask(pd.DataFrame({"description": ["sample 0", "sample 1"]}))
+
+
+def test_snp_folds_passes_head():
+    args = argparse.Namespace(head=2, params_file="p.json", vcf_file="v.vcf")
+    cmd = build_snp_cmd(args, "m.pth", 0, 1)
+    assert "--head 2" in cmd
+    args.head = 0
+    assert "--head" not in build_snp_cmd(args, "m.pth", 0, 1).split()
+
+
+def test_snp_folds_flat_release_layout_and_f_list(tmp_path):
+    """detect_model_folds and _fold_model_relpath handle flat {fold}/model_best.pth release dirs."""
+    from baskerville import utils
+    from baskerville.scripts.hound_snp_folds import _fold_model_relpath
+
+    release = tmp_path / "models"
+    for fi in (0, 1, 13):
+        (release / f"f{fi}c0").mkdir(parents=True)
+        (release / f"f{fi}c0" / "model_best.pth").write_bytes(b"")
+    assert utils.detect_model_folds(str(release)) == 2
+    assert _fold_model_relpath(str(release), "f13c0") == "f13c0/model_best.pth"
+
+    nested = tmp_path / "train_models"
+    (nested / "f0c0" / "train").mkdir(parents=True)
+    (nested / "f0c0" / "train" / "model_best.pth").write_bytes(b"")
+    assert utils.detect_model_folds(str(nested)) == 1
+    assert _fold_model_relpath(str(nested), "f0c0") == "f0c0/train/model_best.pth"
