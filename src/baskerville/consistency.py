@@ -1,43 +1,26 @@
-"""Consistency step: pull the genomic head's promoter-SNV effects toward the MPRA head's (self-distillation).
+"""Self-distillation consistency step: align genomic-head and MPRA-head promoter-SNV effects.
 
-Joint MPRA + genomic models only (MPRA head attached after the conv tower). One step, run by the Trainer every
+Joint MPRA + genomic models only (MPRA head attached after the shared conv tower). Run by the Trainer every
 ``EVERY`` regular steps from epoch 0, as its own optimizer step:
 
-1. ``WINDOWS`` training genes; per gene one ``WIN``-bp window drawn uniformly from its promoter window.
-2. Sample ``snvs`` positions per window uniformly without replacement (one random alternative base per position;
-   eQTL-benchmark positions are not protected -- the loss never looks at effect sizes, only at whether the two
-   heads agree, so there is nothing to leak).
-3. Teacher (live MPRA head, eval mode, no gradient, float32, forward/reverse-complement mean): score the reference
-   and the sampled variants in the DREAM plasmid (as follow-up/spurious-correlation/01_promoter-ism/07_ism_mpra_head.py):
-   dm = pred(variant) - pred(reference).
-4. Student (genomic path, eval mode): reference + the same variants of the native 16,384-bp input, one random
-   strand per window; readout = mean over T0 tracks of log2(sum exon-bin coverage + 1); dg = g(alt) - g(ref). The
-   conv tower (trunk blocks 0..mpra_attach_after) runs under no_grad, so only the later trunk blocks (Hydra) and
-   the genomic heads get gradients.
-5. Per window, centre dm and dg on their own mean and take their Pearson r; loss = mean over windows of (1 - r),
-   scaled by lam_eff; backward one window at a time (peak student memory = one window's 1 + snvs inputs; exact,
-   since the per-window terms are additive).
-6. optimizer.zero_grad(set_to_none=True); backward; clip (student parameters); optimizer.step(). No scheduler step.
-   Every non-student parameter must have grad None (AdamW then skips it: no momentum or weight-decay update).
+1. Draw ``WINDOWS`` training genes; per gene draw one ``WIN``-bp window uniformly from its promoter window.
+2. Sample ``snvs`` distinct positions per window uniformly without replacement (one random alt base each).
+3. Teacher (live MPRA head, eval mode, no gradient, float32, forward/reverse-complement mean): score reference
+   and sampled variants in the DREAM plasmid template to obtain dm = pred(alt) - pred(ref).
+4. Student (genomic path, eval mode): score reference and the same variants in the native 16,384-bp sequence
+   (one random strand per window); readout = mean over T0 tracks of log2(sum exon-bin coverage + 1), giving
+   dg = g(alt) - g(ref). The shared conv tower (blocks 0..mpra_attach_after) runs under no_grad so only the
+   downstream trunk (Hydra blocks) and genomic head receive gradients.
+5. Per window, compute Pearson r(dg, dm) and loss = mean_w (1 - r_w), scaled by lam_eff, accumulating backward
+   one window at a time (exact, since per-window terms are additive).
+6. Clip student gradients and apply optimizer.step() without advancing the LR scheduler. Non-student parameters
+   receive no gradients (grad is None).
 
-lam_eff(epoch) ramps linearly from 0 to ``lam`` over the first ``RAMP_EPOCHS`` epochs (no step while lam_eff is 0:
-an AdamW step with zero gradient still applies momentum and weight decay).
+lam_eff(epoch) ramps linearly from 0 to ``lam`` over the first ``RAMP_EPOCHS`` epochs (no step while lam_eff == 0).
 
-Config: {"data": path (required), "lam": dose (required), "snvs": sampled positions per window (default 32)}. These
-two (lam, snvs) are the only knobs ever varied across consistency_loss_2 runs; everything else (loss shape, teacher
-sampling, schedule, augmentation) was frozen from the first run and is fixed here rather than configurable. Earlier
-phase-1/early-phase-2 code additionally supported: loss variants "sign"/"mse" (vs. the window Pearson r used here),
-a full-ISM teacher with importance-weighted sampling and an EMA-calibrated scale, and a "student_sd" window
-weighting (tested in the lambda-dose-equivalent ablation, found not to help) -- see baskerville-public history up
-to cd66436 and follow-up/consistency_loss_2/code/{01_calibrate,05_check_window_backward,06_check_batch_dependence}.py
-(one-time setup checks against that older code; not rerunnable against this simplified module).
-
-``teacher_ism`` (full-window ISM) and ``student_dg``/``student_inputs`` with a ``force_rc`` override are kept beyond
-what training uses: follow-up/consistency_loss_2/code/10_v2_sign_agreement.py reuses them directly (no training, no
-gradients) for the V2 per-window sign-agreement evaluation metric used throughout model selection.
-
-Input file (follow-up/consistency_loss/code/03_prepare_data.py): gene, split (0 train / 1 valid), strand, seq
-(16,386 codes 0-4, genomic strand, 1 extra base per side), win_off, win_len, exon_bins, mask, t0_index, t0_clip_soft.
+Config: {"data": path (required), "lam": float (required), "snvs": int (default 32)}.
+Input npz keys: gene, split (0 train / 1 valid), strand, seq (16,386 codes 0-4, genomic strand, 1 extra base per
+side), win_off, win_len, exon_bins, mask, t0_index, t0_clip_soft.
 """
 
 import os
@@ -59,7 +42,7 @@ CODE = np.full(256, 4, dtype=np.int64)
 for _i, _c in enumerate("ACGT"):
     CODE[ord(_c)] = _i
 
-# Fixed since the first consistency_loss_2 run (never varied; see module docstring).
+# Fixed consistency-step schedule and batching hyperparameters.
 ON_EPOCH = 0  # first epoch with consistency steps
 RAMP_EPOCHS = 100  # lam_eff rises linearly over these epochs, then = lam
 EVERY = 20  # one consistency step after every `EVERY` regular steps
@@ -165,27 +148,6 @@ class ConsistencyStep:
         return w
 
     @torch.no_grad()
-    def teacher_ism(self, inserts):
-        """inserts: (n, WIN) gene-orientation codes -> dm (n, WIN, 4) float32 numpy, 0 at the reference base.
-        Full-window ISM; used by the V2 evaluation metric (10_v2_sign_agreement.py), not by training (which uses
-        teacher_snv: reference + sampled SNVs only)."""
-        n = len(inserts)
-        var = np.repeat(inserts[:, None, :], 1 + WIN * 4, axis=1)  # (n, 1 + WIN*4, WIN); slot 0 = reference
-        pos = np.repeat(np.arange(WIN), 4)
-        base = np.tile(np.arange(4), WIN)
-        var[:, 1 + np.arange(WIN * 4), pos] = base[None, :]
-        codes = mpra_template(var.reshape(-1, WIN))
-        x = onehot(codes, self.device)
-        m = self.model
-        with torch.autocast(device_type=self.device.type, enabled=False):
-            y = m(x, di=NORM_GROUP_MPRA, task="mpra").mpra.reshape(-1)
-            y_rc = m(x.flip([1, 2]), di=NORM_GROUP_MPRA, task="mpra").mpra.reshape(-1)
-        y = (0.5 * (y + y_rc)).float().reshape(n, 1 + WIN * 4).cpu().numpy()
-        dm = (y[:, 1:] - y[:, :1]).reshape(n, WIN, 4)
-        dm[np.arange(n)[:, None], np.arange(WIN)[None, :], inserts] = 0.0  # reference base (no-op variant)
-        return dm
-
-    @torch.no_grad()
     def teacher_snv(self, inserts, sel):
         """inserts (n, WIN) gene-orientation codes, sel [(pos, alt), ...] per window -> dm of the sampled SNVs
         (concatenated in window order, float32 numpy): reference + variants only, forward/reverse-complement mean."""
@@ -245,7 +207,7 @@ class ConsistencyStep:
 
     def student_inputs(self, rng, genes, starts, sel, force_rc=None):
         """Reference + variants per window, genomic strand, random strand (unless force_rc). Returns codes, rc
-        flags, exon, index. No input shift (always off since the first consistency_loss_2 run)."""
+        flags, exon, index. No input shift."""
         d = self.data
         codes, rcs, exon, owner = [], [], [], []
         for w, (gi, s0, (pos, alt, _)) in enumerate(zip(genes, starts, sel)):
