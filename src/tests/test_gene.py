@@ -44,3 +44,28 @@ def test_gene_output_slice(span, majority_overlap, expected):
         expected,
     )
     assert gene.output_slice(1200, 128, 32, span=span).size == 0
+
+
+def test_transcript_boundaries(tmp_path):
+    from baskerville.gene import Transcriptome
+
+    path = tmp_path / "genes.gtf"
+    path.write_text(
+        'chr1\tt\ttranscript\t5\t18\t.\t+\t.\tgene_id "a"; transcript_id "a1";\n'
+        'chr1\tt\ttranscript\t5\t20\t.\t+\t.\tgene_id "a"; transcript_id "a2";\n'
+        'chr1\tt\texon\t5\t10\t.\t+\t.\tgene_id "a"; transcript_id "a1";\n'
+        'chr1\tt\texon\t20\t24\t.\t-\t.\tgene_id "b"; transcript_id "b1";\n'
+        'chr1\tt\texon\t12\t16\t.\t-\t.\tgene_id "b"; transcript_id "b1";\n'
+        'chr1\tt\texon\t12\t17\t.\t-\t.\tgene_id "b"; transcript_id "b2";\n'
+        'chr1\tt\texon\t30\t40\t.\t-\t.\tgene_id "b"; transcript_id "b3"; tag "readthrough_transcript";\n'
+    )
+    tx = Transcriptome(path, keep_readthrough=False)
+    assert tx.genes["a"].tss == {4}
+    assert tx.genes["a"].tes == {17, 19}
+    assert tx.genes["b"].tss == {16, 23}
+    assert tx.genes["b"].tes == {11}
+    assert [(r.start, r.end, r.strand) for r in tx.bedtool_tss(5)] == [
+        (0, 10, "+"),
+        (11, 22, "-"),
+        (18, 29, "-"),
+    ]

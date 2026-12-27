@@ -59,7 +59,7 @@ META = pd.DataFrame(
 )
 
 
-def _scorer(tmp_path, bed, gtf, shards, span=False):
+def _scorer(tmp_path, bed, gtf, shards, span=False, meta=META):
     """GeneCoverage over 16 bp windows of four 4 bp bins."""
     (tmp_path / "sequences.bed").write_text(bed)
     (tmp_path / "genes.gtf").write_text(gtf)
@@ -90,7 +90,7 @@ def _scorer(tmp_path, bed, gtf, shards, span=False):
         pseudo_qtl=0.5,
         seq_step=1,
     )
-    return GeneCoverage(data, model, META, args)
+    return GeneCoverage(data, model, meta, args)
 
 
 P = torch.tensor([[[1.01, 2, 3, 4], [1, 1, 1, 1]], [[4, 2, 1, 3], [1, 1, 1, 1]]])
@@ -129,21 +129,18 @@ def test_gene_summaries_weight_bins_by_window_coverage(tmp_path, span):
 
     pred, target = reference(P), reference(Y)
     assert scorer.ids == ["g"]
-    length = (15 if span else 14) / 4
     var_p, var_y, cov = moments(np.log2(pred[0] + 1), np.log2(target[0] + 1))
     target_mean = np.average(target, axis=1, weights=weights)
     expected = [
-        np.average(pred, axis=1, weights=weights) * length,
-        target_mean * length,
+        np.average(pred, axis=1, weights=weights),
+        target_mean,
         [cov / np.sqrt(var_p * var_y), np.nan],
         [moments(target[i], target[i])[0] for i in range(2)],
     ]
     np.testing.assert_allclose([v[0] for v in scorer.summaries()], expected, rtol=1e-6)
     scorer.finish()
     table = pd.read_csv(tmp_path / "covgene_targets.tsv.gz", sep="\t", index_col=0)
-    np.testing.assert_allclose(
-        table.iloc[0], np.log2(2 * target_mean * length + 1), atol=0.0005
-    )
+    np.testing.assert_allclose(table.iloc[0], np.log2(2 * target_mean + 1), atol=0.0005)
 
 
 @needs_bedtools
@@ -164,3 +161,68 @@ def test_window_without_exon_bases_leaves_summaries_unchanged(tmp_path):
         summaries.append(scorer.summaries())
     for alone, beside in zip(*summaries):
         np.testing.assert_array_equal(alone, beside)
+
+
+@needs_bedtools
+@pytest.mark.parametrize("use_assay", [True, False])
+def test_protocol_quantification(tmp_path, use_assay):
+    # The windows share two bins. The two plus promoters also share two bins.
+    meta = pd.DataFrame(
+        {
+            "identifier": ["CAGE-", "RNA", "RNA3", "CAGE+"],
+            "strand_pair": [3, 1, 2, 0],
+            "description": ["CAGE:x", "RNA:y", "RNA3:z", "CAGE:x"],
+            "sum_stat": "sum",
+        }
+    )
+    if use_assay:
+        meta["assay"] = ["cage", "RNA", "rna3", "cage"]
+    else:
+        meta["gene"] = 1
+    scorer = _scorer(
+        tmp_path,
+        "chr1\t0\t16\ttest\nchr1\t8\t24\ttest\n",
+        'chr1\tt\ttranscript\t5\t16\t.\t+\t.\tgene_id "a";\n'
+        'chr1\tt\ttranscript\t9\t16\t.\t+\t.\tgene_id "a";\n'
+        'chr1\tt\texon\t5\t16\t.\t+\t.\tgene_id "a";\n'
+        'chr1\tt\ttranscript\t1\t17\t.\t-\t.\tgene_id "b";\n'
+        'chr1\tt\texon\t1\t17\t.\t-\t.\tgene_id "b";\n'
+        'chr1\tt\texon\t21\t100\t.\t+\t.\tgene_id "c";\n',
+        ["test"],
+        meta=meta,
+    )
+    y = torch.tensor([[1, 2, 4, 8], [4, 8, 16, 32]])[:, None].repeat(1, 4, 1)
+    y[:, 0] *= 10
+    scorer.update(0, 2 * y, y)
+    p, t, _, var = scorer.summaries()
+    assert scorer.ids == ["a", "b", "c"]
+    expected = np.array([[14 / 3, 14, 15], [31 / 5, 31, 560], [32, 32, np.nan]])
+    np.testing.assert_allclose(t, expected)
+    np.testing.assert_allclose(p, 2 * expected)
+    assert var[1, 2] == pytest.approx(np.var([80, 160, 320]))
+    scorer.finish()
+    saved = pd.read_csv(tmp_path / "covgene_targets.tsv.gz", sep="\t", index_col=0)
+    assert saved.columns.tolist() == ["RNA", "RNA3", "CAGE+"]
+    np.testing.assert_allclose(
+        saved, np.log2(expected + np.nanmedian(expected, axis=0) + 1), atol=5e-4
+    )
+    acc = pd.read_csv(tmp_path / "acc_covgene.txt", sep="\t")
+    np.testing.assert_allclose(acc.pearsonr.iloc[2], 1)
+    assert (tmp_path / "tss.bed").exists()
+
+
+@needs_bedtools
+def test_cage_only_uses_promoters_even_in_span_mode(tmp_path):
+    meta = META.assign(assay="CAGE", sum_stat="sum")
+    bed = "chr1\t0\t16\ttest\nchr1\t16\t32\ttest\n"
+    gtf = 'chr1\tt\texon\t13\t32\t.\t+\t.\tgene_id "g";'
+    with pytest.raises(ValueError, match="transcript_id"):
+        _scorer(tmp_path, bed, gtf, ["test"], meta=meta)
+    scorer = _scorer(
+        tmp_path, bed, gtf + ' transcript_id "t";\n', ["test"], span=True, meta=meta
+    )
+    scorer.update(0, P, Y)
+    p, t, *_ = scorer.summaries()
+    # TSS at 12 bp. The right flanking bin lies in the second window.
+    np.testing.assert_allclose(p, [[3 + 4 + 4, 3]])
+    np.testing.assert_allclose(t, [[2 + 1 + 3, 3]])

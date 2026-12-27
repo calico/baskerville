@@ -186,6 +186,16 @@ hound_eval -o eval_out --rc params.json train_out/model_best.pth data_me
 
 `eval_out/acc.txt` contains the coverage accuracy metrics for each track.
 
-Add `--genes_gtf genes.gtf` to score gene expression from the same coverage predictions. The targets table selects tracks with its binary `gene` column, or by `assay` (RNA, RNA3, CAGE). Include both members of each strand pair. GTF scoring uses full-resolution exon bins. Use `--span` for whole genes and `--seq_step N` to score genes on every Nth window.
+Add `--genes_gtf genes.gtf` to score expression from full-resolution coverage. Select both strands of each pair with the binary `gene` column, or omit it to select RNA, RNA3 and CAGE by `assay`.
+
+| Assay | Expression before log₂(x + 1)                                                              |
+| ----- | ------------------------------------------------------------------------------------------ |
+| RNA   | Mean over exon bins                                                                        |
+| RNA3  | Sum over exon bins                                                                         |
+| CAGE  | Sum over the union of each transcription start site (TSS) bin and its two neighboring bins |
+
+For gene-selected tracks without `assay`, the `description` prefix before `:` identifies RNA3 and CAGE. Other tracks use the RNA rule. `--span` replaces exons with gene spans for non-CAGE tracks. `--seq_step N` selects every Nth window.
+
+CAGE uses GTF transcript records or infers starts from exons with `transcript_id`. Eligible regions are written to `genes.bed` for exons or spans and `tss.bed` for CAGE. Intervals overlapping another gene’s intervals of the same kind and strand are excluded. Only observed bins contribute, with shared coverage downweighted across overlapping windows. Missing regions stay blank. Group normalization uses genes observed for every track in the group.
 
 GTF scoring writes `covgene_*` outputs, following the `covgene/` variant scores: per-track `acc_covgene.txt`, per-gene `covgene_metrics.tsv`, and `covgene_*.tsv.gz` matrices. A native gene head writes `gene_*` outputs: `acc_gene.txt`, and with `--save`, `gene_preds.tsv.gz` and `gene_targets.tsv.gz`.
