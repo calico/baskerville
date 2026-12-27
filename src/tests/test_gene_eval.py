@@ -9,7 +9,7 @@ import pytest
 import torch
 
 from baskerville.dataset import untransform_preds
-from baskerville.gene_eval import GeneCoverage
+from baskerville.gene_eval import GeneCoverage, _write_reports
 from baskerville.scripts import hound_eval
 
 TESTS_DIR = Path(__file__).parent
@@ -226,3 +226,27 @@ def test_cage_only_uses_promoters_even_in_span_mode(tmp_path):
     # TSS at 12 bp. The right flanking bin lies in the second window.
     np.testing.assert_allclose(p, [[3 + 4 + 4, 3]])
     np.testing.assert_allclose(t, [[2 + 1 + 3, 3]])
+
+
+def test_mixed_group_normalizes_only_shared_genes(tmp_path):
+    meta = META.assign(group="mixed", assay=["RNA", "CAGE"])
+    y = np.array([[1, 3], [3, 1], [7, np.nan], [np.nan, 15]])
+    _write_reports(tmp_path, None, meta, list("abcd"), y.copy(), y.copy(), y, y)
+    raw = pd.read_table(tmp_path / "covgene_targets.tsv.gz", index_col=0)
+    norm = pd.read_table(tmp_path / "covgene_targets_norm.tsv.gz", index_col=0)
+    np.testing.assert_allclose(raw, np.log2(1 + y))
+    np.testing.assert_allclose(norm.iloc[:2], [[1, 2], [2, 1]])
+    assert norm.iloc[2:].isna().all().all()
+    metrics = pd.read_table(tmp_path / "covgene_metrics.tsv")
+    assert metrics.mixed_r.iloc[2:].isna().all()
+
+
+def test_cage_within_skips_flat_prediction_in_high_variance_genes(tmp_path):
+    meta = META.assign(group="cage", assay="CAGE")
+    y = np.arange(10.0)[:, None] * [[1, 2]]
+    # Both top-variance genes qualify. The last prediction is flat in one track.
+    within = np.zeros_like(y)
+    within[-2:] = [[0.8, 0.8], [np.nan, 0.4]]
+    _write_reports(tmp_path, None, meta, range(10), y.copy(), y.copy(), within, y)
+    acc = pd.read_table(tmp_path / "acc_covgene.txt")
+    np.testing.assert_allclose(acc.pearsonr_gene, [0.8, 0.6])
