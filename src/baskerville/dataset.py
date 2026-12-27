@@ -201,6 +201,14 @@ class SeqDataset(Dataset):
             self.seq_length -= 2 * self.extra_crop_bp
         if self.extra_crop_bins is not None:
             self.target_length -= 2 * self.extra_crop_bins
+        if self.seq_length <= 0:
+            raise ValueError(
+                f"Effective seq_length ({self.seq_length}) must be positive after cropping."
+            )
+        if self.has_coverage and self.target_length <= 0:
+            raise ValueError(
+                f"Effective target_length ({self.target_length}) must be positive after cropping."
+            )
 
         # read targets (conditional on coverage data)
         if self.has_coverage:
@@ -308,15 +316,6 @@ class SeqDataset(Dataset):
         self, idx, seq_indexes, targets, gene_targets, gene_presence, gene_out_mask
     ):
         """Crop, augment, and convert example `idx`'s arrays to a BatchData."""
-        # Error if sequence has no valid genes for gene-only datasets
-        # (should be filtered during data construction)
-        if self.has_genes:
-            if not gene_presence.any() and not self.has_coverage:
-                raise ValueError(
-                    f"Sequence {idx} has no valid genes. Gene-only datasets should "
-                    "be filtered during data construction with hound_data."
-                )
-
         # crop stored jitter padding (random bin shift in train if augment_crop, else center)
         if self.data_pad_bp > 0:
             shift_bin = (
@@ -348,6 +347,15 @@ class SeqDataset(Dataset):
             if self.has_genes:
                 gene_out_mask = gene_out_mask[..., bins]
                 gene_presence = gene_presence & gene_out_mask.any(axis=-1)
+
+        # Error if sequence has no valid genes for gene-only datasets
+        # (checked after cropping so genes only in cropped flanks are caught)
+        if self.has_genes:
+            if not gene_presence.any() and not self.has_coverage:
+                raise ValueError(
+                    f"Sequence {idx} has no valid genes. Gene-only datasets should "
+                    "be filtered during data construction with hound_data."
+                )
 
         # targets to torch
         if self.has_coverage:

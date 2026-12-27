@@ -220,3 +220,128 @@ def test_hound_data_pad_end_to_end_and_gene_eval(tmp_path):
     scorer_pad = GeneCoverage(ds_pad, model, meta, args)
     assert scorer_pad.ids == scorer_plain.ids
     assert np.array_equal(scorer_pad.sizes, scorer_plain.sizes)
+
+
+def test_seq_dataset_rejects_non_positive_length_after_crop(tmp_path):
+    """SeqDataset rejects pad_bp + extra_crop combinations leaving <= 0 length."""
+    (tmp_path / "statistics.json").write_text(
+        json.dumps(
+            {
+                "seq_length": 32,
+                "target_length": 8,
+                "num_targets": 1,
+                "pool_width": 4,
+                "crop_bp": 0,
+                "pad_bp": 8,
+            }
+        )
+    )
+    pd.DataFrame(
+        {"identifier": ["t0"], "strand_pair": [0], "description": ["RNA:t0"]}
+    ).to_csv(tmp_path / "targets.txt", sep="\t")
+    (tmp_path / "examples").mkdir()
+    z = zarr.open_group(tmp_path / "examples" / "fold0.zarr", mode="w")
+    z.create_array("sequence", data=np.zeros((1, 32), dtype=np.uint8))
+    z.create_array("target", data=np.zeros((1, 1, 8), dtype=np.float16))
+
+    with pytest.raises(ValueError, match="seq_length"):
+        SeqDataset(str(tmp_path), split_label="fold0", mode="eval", extra_crop_bp=8)
+    with pytest.raises(ValueError, match="target_length"):
+        SeqDataset(str(tmp_path), split_label="fold0", mode="eval", extra_crop_bins=2)
+
+
+def test_seq_dataset_gene_only_checks_empty_genes_after_crop(tmp_path):
+    """A gene-only sequence whose exons lie solely in cropped flanks raises ValueError."""
+    (tmp_path / "statistics.json").write_text(
+        json.dumps(
+            {
+                "seq_length": 32,
+                "target_length": 8,
+                "num_targets": 0,
+                "pool_width": 4,
+                "crop_bp": 0,
+                "pad_bp": 8,
+            }
+        )
+    )
+    (tmp_path / "examples").mkdir()
+    z = zarr.open_group(tmp_path / "examples" / "fold0.zarr", mode="w")
+    z.create_array("sequence", data=np.zeros((1, 32), dtype=np.uint8))
+    z.create_array("gene_target", data=np.ones((1, 1, 1), dtype=np.float16))
+    z.create_array("gene_presence", data=np.array([[True]]))
+    # Gene occupies only the leftmost padded bin (removed by center crop [2:6])
+    mask = np.zeros((1, 1, 8), dtype=bool)
+    mask[0, 0, 0] = True
+    z.create_array("gene_out_mask", data=mask)
+
+    ds = SeqDataset(str(tmp_path), split_label="fold0", mode="eval")
+    with pytest.raises(ValueError, match="Sequence 0 has no valid genes"):
+        _ = ds[0]
+
+    # Same check applies when cropped by extra_crop_bins without pad_bp
+    (tmp_path / "statistics.json").write_text(
+        json.dumps(
+            {
+                "seq_length": 32,
+                "target_length": 8,
+                "num_targets": 0,
+                "pool_width": 4,
+                "crop_bp": 0,
+            }
+        )
+    )
+    ds_extra = SeqDataset(
+        str(tmp_path), split_label="fold0", mode="eval", extra_crop_bins=1
+    )
+    with pytest.raises(ValueError, match="Sequence 0 has no valid genes"):
+        _ = ds_extra[0]
+
+
+def test_hound_train_reads_augment_flags_from_train_params(tmp_path, monkeypatch):
+    """hound_train reads augment_rc/shift/crop from params['train'], not params['model']."""
+    from baskerville.scripts import hound_train
+
+    params = {
+        "train": {
+            "augment_rc": False,
+            "augment_shift": 3,
+            "augment_crop": False,
+        },
+        "model": {
+            "augment_rc": True,
+            "augment_shift": 0,
+            "augment_crop": True,
+        },
+    }
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(params))
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    out_dir = tmp_path / "out"
+
+    seen = []
+
+    class _FakeDataset:
+        def __init__(self, *args, **kwargs):
+            seen.append(kwargs)
+
+    monkeypatch.setattr(hound_train.dataset, "discover_num_folds", lambda _: None)
+    monkeypatch.setattr(hound_train.dataset, "SeqDataset", _FakeDataset)
+    monkeypatch.setattr(hound_train.seqnn, "SeqNN", lambda *a, **kw: object())
+
+    class _FakeTrainer:
+        def __init__(self, *a, **kw):
+            pass
+
+        def fit(self, model):
+            pass
+
+    monkeypatch.setattr(hound_train.trainer, "Trainer", _FakeTrainer)
+    monkeypatch.setattr(hound_train.train_gcs, "resolve_gcs_dest", lambda _: None)
+
+    hound_train.main(["-o", str(out_dir), str(params_file), str(data_dir)])
+    train_kwargs = [kw for kw in seen if kw.get("mode") == "train"]
+    assert len(train_kwargs) == 1
+    assert train_kwargs[0]["augment_rc"] is False
+    assert train_kwargs[0]["augment_shift"] == 3
+    assert train_kwargs[0]["augment_crop"] is False
