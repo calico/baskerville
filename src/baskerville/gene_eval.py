@@ -27,8 +27,10 @@ from baskerville import dataset
 from baskerville.gene import Transcriptome
 
 
-def _gene_intervals(regions, bed_path):
+def _gene_intervals(gtf, bed_path, span):
     """Write BED6 intervals excluding same-strand overlaps with other genes."""
+    tx = Transcriptome(gtf)
+    regions = tx.bedtool_span() if span else tx.bedtool_exon()
     excluded = {
         (hit[3], hit.start, hit.end)
         for hit in regions.intersect(regions, s=True, wo=True)
@@ -39,7 +41,7 @@ def _gene_intervals(regions, bed_path):
             if (region.name, region.start, region.end) not in excluded:
                 bed.write(str(region))
     if not bed_path.stat().st_size:
-        raise ValueError(f"No eligible intervals for {bed_path.name}")
+        raise ValueError(f"No eligible gene intervals in {gtf}")
     return pr.read_bed(str(bed_path))
 
 
@@ -55,15 +57,15 @@ class GeneCoverage:
             raise ValueError("No coverage tracks selected for gene evaluation")
         rep, pair = dataset.strand_collapse(gene_tracks)
         positions = targets.index.get_indexer(gene_tracks.index)
+        self.tracks = {"+": positions[rep], "-": positions[pair]}
+        self.transforms = {"+": gene_tracks.iloc[rep], "-": gene_tracks.iloc[pair]}
         self.metadata = gene_tracks.iloc[rep].copy()
         self.metadata["group"] = dataset.target_groups(self.metadata)
+
         assay = self.metadata.description.str.split(":").str[0]
         if "assay" in self.metadata:
             assay = self.metadata.assay.fillna(assay)
-        self.metadata["assay"] = assay.str.upper()
-        self.cage = self.metadata.assay.eq("CAGE").to_numpy()
-        self.sum_tracks = self.metadata.assay.isin(["RNA3", "CAGE"]).to_numpy()
-        self.tracks = {}
+        self.sum_tracks = assay.str.upper().isin(["RNA3", "CAGE"]).to_numpy()
 
         seqs = pd.read_csv(
             Path(data.data_dir) / "sequences.bed",
@@ -96,62 +98,38 @@ class GeneCoverage:
                 "Model, cropped target bins and split BED coordinates must align"
             )
         seqs["Row"] = seqs.index
-        tx = Transcriptome(args.genes_gtf)
+        genes = _gene_intervals(args.genes_gtf, self.out_dir / "genes.bed", args.span)
         selected = seqs.iloc[:: args.seq_step]
-        # Weight each bin by the mean 1/k over its selected bases, k = windows covering
+        # Weight each bin by the mean 1/k over its exon bases, k = windows covering
         # the base, so each base counts once across overlapping windows.
         cover = {
             chrom: (np.sort(w.Start.to_numpy()), np.sort(w.End.to_numpy()))
             for chrom, w in selected.groupby("Chromosome")
         }
-        self.overlaps = defaultdict(lambda: defaultdict(list))
+        hits = pr.PyRanges(selected).join(genes, apply_strand_suffix=False).df
+        self.overlaps = defaultdict(list)
         sizes = defaultdict(int)
-        for is_cage in np.unique(self.cage):
-            cols = np.flatnonzero(self.cage == is_cage)
-            for strand, indices in (("+", rep[cols]), ("-", pair[cols])):
-                self.tracks[strand, is_cage] = (
-                    cols,
-                    positions[indices, None],
-                    gene_tracks.iloc[indices],
+        for (row, gene, strand), hit in hits.groupby(
+            ["Row", "Name", "Strand"], observed=True
+        ):
+            window = hit.iloc[0]
+            bases = np.unique(
+                np.concatenate(
+                    [
+                        np.arange(max(start, window.Start), min(end, window.End))
+                        for start, end in zip(hit.Start_b, hit.End_b)
+                    ]
                 )
-
-            if is_cage:
-                if not any(g.tss for g in tx.genes.values()):
-                    raise ValueError(
-                        "CAGE requires GTF transcript records or exons with transcript_id"
-                    )
-                regions = tx.bedtool_tss(flank=width)
-                path = self.out_dir / "tss.bed"
-            else:
-                regions = tx.bedtool_span() if args.span else tx.bedtool_exon()
-                path = self.out_dir / "genes.bed"
-            genes = _gene_intervals(regions, path)
-            hits = pr.PyRanges(selected).join(genes, apply_strand_suffix=False).df
-            if hits.empty:
-                continue
-            for (row, gene, strand), hit in hits.groupby(
-                ["Row", "Name", "Strand"], observed=True
-            ):
-                window = hit.iloc[0]
-                bases = np.unique(
-                    np.concatenate(
-                        [
-                            np.arange(max(start, window.Start), min(end, window.End))
-                            for start, end in zip(hit.Start_b, hit.End_b)
-                        ]
-                    )
-                )
-                starts, ends = cover[window.Chromosome]
-                k = np.searchsorted(starts, bases, "right")
-                k -= np.searchsorted(ends, bases, "right")
-                bins, index, n = np.unique(
-                    (bases - window.Start) // width,
-                    return_inverse=True,
-                    return_counts=True,
-                )
-                weights = np.bincount(index, 1 / k) / n
-                self.overlaps[row][strand, is_cage].append((gene, bins, weights))
-                sizes[gene] += len(bins)
+            )
+            starts, ends = cover[window.Chromosome]
+            k = np.searchsorted(starts, bases, "right")
+            k -= np.searchsorted(ends, bases, "right")
+            bins, index, n = np.unique(
+                (bases - window.Start) // width, return_inverse=True, return_counts=True
+            )
+            weights = np.bincount(index, 1 / k) / n
+            self.overlaps[row].append((gene, strand, bins, weights))
+            sizes[gene] += len(bins)
         if not sizes:
             raise ValueError("No GTF intervals overlap the selected evaluation windows")
         self.ids = sorted(sizes)
@@ -161,7 +139,7 @@ class GeneCoverage:
         # Weighted centered moments of (preds, targets, log2 preds, log2 targets).
         shape = (len(self.ids), len(self.metadata))
         self.counts = np.zeros(len(self.ids), dtype=int)
-        self.weights = np.zeros((len(self.ids), 2))  # exon/span and TSS
+        self.weights = np.zeros(len(self.ids))
         self.means = np.zeros((4, *shape))
         self.squares = np.zeros((4, *shape))
         self.cross = np.zeros(shape)
@@ -173,51 +151,55 @@ class GeneCoverage:
                 "Coverage predictions and targets must match the expected bin grid"
             )
         for i in range(len(preds)):
-            for (strand, is_cage), parts in self.overlaps.get(row + i, {}).items():
-                # Transfer and untransform each participating track/bin once.
-                bins = np.unique(np.concatenate([p[1] for p in parts]))
-                cols, tracks, transforms = self.tracks[strand, is_cage]
+            intervals = self.overlaps.get(row + i, ())
+            for strand in ("+", "-"):
+                parts = [p for p in intervals if p[1] == strand]
+                if not parts:
+                    continue
+                # Transfer and untransform each participating track/bin once per strand.
+                bins = np.unique(np.concatenate([p[2] for p in parts]))
+                tracks = self.tracks[strand][:, None]
 
                 def select(values):
                     selected = values[i, tracks, bins].float().cpu().numpy()
-                    return self.untransform(selected, transforms)
+                    return self.untransform(selected, self.transforms[strand])
 
                 p, y = select(preds), select(targets)
-                for gene, gene_bins, weights in parts:
-                    j = np.searchsorted(bins, gene_bins)
-                    self._add(gene, int(is_cage), cols, p[:, j], y[:, j], weights)
+                for gene, _, gene_bins, weights in parts:
+                    cols = np.searchsorted(bins, gene_bins)
+                    self._add(gene, p[:, cols], y[:, cols], weights)
 
-    def _add(self, gene, region, cols, preds, targets, weights):
+    def _add(self, gene, preds, targets, weights):
         g = self.index[gene]
         total = weights.sum()
-        previous = self.weights[g, region]
+        previous = self.weights[g]
         combined = previous + total
         # Merge weighted block moments into the running ones (Chan et al.).
         values = np.stack((preds, targets, np.log2(preds + 1), np.log2(targets + 1)))
         means = values @ weights / total
         centered = values - means[..., None]
-        delta = means - self.means[:, g, cols]
+        delta = means - self.means[:, g]
         shrink = previous * total / combined
-        self.squares[:, g, cols] += centered**2 @ weights + delta**2 * shrink
-        self.cross[g, cols] += (
+        self.squares[:, g] += centered**2 @ weights + delta**2 * shrink
+        self.cross[g] += (
             centered[2] * centered[3] @ weights + delta[2] * delta[3] * shrink
         )
-        self.means[:, g, cols] += delta * (total / combined)
-        self.weights[g, region] = combined
+        self.means[:, g] += delta * (total / combined)
+        self.weights[g] = combined
         self.counts[g] += len(weights)
 
     def summaries(self):
         """Gene expression, within-gene log Pearson R and target variance."""
-        n = self.weights[:, self.cage.astype(int)]
-        n[n == 0] = np.nan
+        n = self.weights[:, None]
+        # RNA measures density. For end tags, recover the observed weighted sum.
+        scale = np.where(self.sum_tracks, n, 1)
+        preds, targets = self.means[0] * scale, self.means[1] * scale
         variance = self.squares[1] / n
         denom = np.sqrt(self.squares[2] * self.squares[3])
         valid = (self.squares[0] / n > 1e-6) & (variance > 1e-6) & (denom > 0)
         within = np.full_like(denom, np.nan)
         np.divide(self.cross, denom, out=within, where=valid)
-        # RNA measures density. End tags count once per observed bin.
-        n[(n > 0) & ~self.sum_tracks] = 1
-        return self.means[0] * n, self.means[1] * n, within, variance
+        return preds, targets, within, variance
 
     def finish(self):
         if not np.array_equal(self.counts, self.sizes):
@@ -241,7 +223,7 @@ def _write_reports(
 ):
     if pseudo_qtl is not None:
         for ti in range(len(metadata)):
-            nonzero = targets[:, ti] > 0
+            nonzero = targets[:, ti] != 0
             if nonzero.any():
                 for matrix in (preds, targets):
                     matrix[:, ti] += np.quantile(matrix[nonzero, ti], pseudo_qtl)
@@ -250,43 +232,21 @@ def _write_reports(
 
     tasks = metadata[["identifier", "group"]].copy()
     genes = pd.DataFrame({"gene_id": gene_ids})
-    norm_preds = np.full_like(preds, np.nan)
-    norm_targets = np.full_like(targets, np.nan)
-    # Exons and promoters need not be covered for the same genes.
-    tasks[["pearsonr", "r2", "pearsonr_norm", "r2_norm", "pearsonr_gene"]] = np.nan
-    cage = metadata.assay.eq("CAGE").to_numpy()
-    for mask in (cage, ~cage):
-        if not mask.any():
-            continue
-        rows = ~np.isnan(variance[:, mask]).any(axis=1)
-        if not rows.any():
-            continue
-        ix = np.ix_(rows, mask)
-        tasks.loc[mask, "pearsonr"], tasks.loc[mask, "r2"] = _accuracy(
-            targets[ix], preds[ix]
-        )
-        v = variance[ix]
-        keep = v > np.percentile(v, 80, axis=0)
-        correlations = pd.DataFrame(np.where(keep, within[ix], np.nan))
-        tasks.loc[mask, "pearsonr_gene"] = correlations.mean().to_numpy()
-
+    norm_preds = np.empty_like(preds)
+    norm_targets = np.empty_like(targets)
     for group in sorted(metadata.group.unique()):
         mask = (metadata.group == group).to_numpy()
-        rows = ~np.isnan(variance[:, mask]).any(axis=1)
-        columns = [f"{group}_r", f"{group}_r2", f"{group}_sd"]
-        genes[columns] = np.nan
-        if not rows.any():
-            continue
-        ix = np.ix_(rows, mask)
-        y, p = quantile_normalize(targets[ix]), quantile_normalize(preds[ix])
-        norm_targets[ix], norm_preds[ix] = y, p
+        y, p = targets[:, mask], preds[:, mask]
+        tasks.loc[mask, "pearsonr"], tasks.loc[mask, "r2"] = _accuracy(y, p)
+        y, p = quantile_normalize(y), quantile_normalize(p)
+        norm_targets[:, mask], norm_preds[:, mask] = y, p
 
         sd = y.std(axis=1)
         valid = (sd >= 1e-5) & (p.std(axis=1) >= 1e-5)
         r, r2 = np.zeros(len(y)), np.zeros(len(y))
         if valid.any():
             r[valid], r2[valid] = _accuracy(y[valid].T, p[valid].T)
-        genes.loc[rows, columns] = np.column_stack((r, r2, sd))
+        genes[f"{group}_r"], genes[f"{group}_r2"], genes[f"{group}_sd"] = r, r2, sd
         print(f"{group} R: {r.mean():.4f}  R2: {r2.mean():.4f}")
         high_sd = sd > np.median(sd)
         if high_sd.any():
@@ -298,6 +258,10 @@ def _write_reports(
         p -= p.mean(axis=1, keepdims=True)
         tasks.loc[mask, "pearsonr_norm"], tasks.loc[mask, "r2_norm"] = _accuracy(y, p)
 
+    cutoff = np.percentile(variance, 80, axis=0)
+    tasks["pearsonr_gene"] = (
+        pd.DataFrame(np.where(variance > cutoff, within, np.nan)).mean().to_numpy()
+    )
     tasks["description"] = metadata.description
     for name, values in (
         ("covgene_targets", targets),

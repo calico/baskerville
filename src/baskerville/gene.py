@@ -21,7 +21,8 @@ import pybedtools
 
 
 class Gene:
-    """Exon union and distinct zero-based transcript start and end sites."""
+    """Class for managing genes in an isoform-agnostic way, taking
+    the union of exons across isoforms."""
 
     def __init__(self, chrom, strand, kv, name=None):
         self.chrom = chrom
@@ -29,14 +30,6 @@ class Gene:
         self.kv = kv
         self.name = name
         self.exons = IntervalTree()
-        self.tss = set()
-        self.tes = set()
-
-    def add_transcript(self, start, end):
-        """Record the first and last transcribed bases of a BED interval."""
-        first, last = (start, end - 1) if self.strand == "+" else (end - 1, start)
-        self.tss.add(first)
-        self.tes.add(last)
 
     def add_exon(self, start, end):
         """BED 0-indexing assumed."""
@@ -115,41 +108,47 @@ class Transcriptome:
         self.read_gtf(gtf_file)
 
     def read_gtf(self, gtf_file):
-        """Read transcript boundaries and the exon union for each gene."""
-        open_gtf = gzip.open if str(gtf_file).endswith(".gz") else open
-        exon_bounds = defaultdict(dict)
-        with open_gtf(gtf_file, "rt") as gtf:
-            for line in gtf:
-                if line.startswith("#") or not line.strip():
-                    continue
-                a = line.split("\t")
-                if a[2] not in ("exon", "transcript"):
-                    continue
-                kv = gtf_kv(a[8])
-                if not self.keep_readthrough and "readthrough_transcript" in kv.get(
-                    "tag", []
-                ):
-                    continue
-                gene_id = kv["gene_id"]
-                if gene_id not in self.genes:
-                    self.genes[gene_id] = Gene(a[0], a[6], kv, kv.get("gene_name"))
-                gene = self.genes[gene_id]
-                start, end = int(a[3]) - 1, int(a[4])
-                if a[2] == "transcript":
-                    gene.add_transcript(start, end)
-                else:
-                    gene.add_exon(start, end)
-                    if not gene.tss and "transcript_id" in kv:
-                        tid = kv["transcript_id"]
-                        lo, hi = exon_bounds[gene].get(tid, (start, end))
-                        exon_bounds[gene][tid] = min(lo, start), max(hi, end)
+        """Read a GTF file and populate the transcriptome with genes and exons."""
+        if gtf_file[-3:] == ".gz":
+            gtf_in = gzip.open(gtf_file, "rt")
+        else:
+            gtf_in = open(gtf_file)
 
-        # Exon-only GTFs can still identify individual transcripts.
-        for gene, transcripts in exon_bounds.items():
-            if not gene.tss:
-                for bounds in transcripts.values():
-                    gene.add_transcript(*bounds)
-        self.genes = {gid: gene for gid, gene in self.genes.items() if gene.exons}
+        # ignore header
+        line = gtf_in.readline()
+        while line[0] == "#":
+            line = gtf_in.readline()
+
+        while line:
+            a = line.split("\t")
+            if a[2] == "exon":
+                chrom = a[0]
+                start = int(a[3])
+                end = int(a[4])
+                strand = a[6]
+                kv = gtf_kv(a[8])
+                gene_id = kv["gene_id"]
+                gene_name = None
+                if "gene_name" in kv:
+                    gene_name = kv["gene_name"]
+
+                if gene_id not in self.genes:
+                    self.genes[gene_id] = Gene(chrom, strand, kv, gene_name)
+
+                if self.keep_readthrough:
+                    self.genes[gene_id].add_exon(start - 1, end)
+                else:
+                    if "readthrough_transcript" not in kv.get("tag", []):
+                        self.genes[gene_id].add_exon(start - 1, end)
+
+            line = gtf_in.readline()
+
+        # remove genes without any exons added
+        self.genes = {
+            gene_id: gene for gene_id, gene in self.genes.items() if len(gene.exons) > 0
+        }
+
+        gtf_in.close()
 
     def gene_trees(self):
         """Build chromosome-indexed interval trees of Gene objects."""
@@ -160,29 +159,37 @@ class Transcriptome:
                 trees[gene.chrom][gene_start:gene_end] = gene
         return trees
 
-    def _bedtool(self, intervals):
-        return pybedtools.BedTool(
-            "".join(
-                f"{gene.chrom}\t{start}\t{end}\t{gid}\t.\t{gene.strand}\n"
-                for gid, gene in self.genes.items()
-                for start, end in intervals(gene)
-            ),
-            from_string=True,
-        )
-
     def bedtool_exon(self):
-        """Return the exon union of each gene."""
-        return self._bedtool(lambda gene: ((e.begin, e.end) for e in gene.get_exons()))
+        """Return a pybedtools.BedTool object containing all exons."""
+        bed_lines = []
+        for gene_id, gene in self.genes.items():
+            for exon in gene.get_exons():
+                exon_line = "%s %d %d %s . %s" % (
+                    gene.chrom,
+                    exon.begin,
+                    exon.end,
+                    gene_id,
+                    gene.strand,
+                )
+                bed_lines.append(exon_line)
+        genes_bedt = pybedtools.BedTool("\n".join(bed_lines), from_string=True)
+        return genes_bedt
 
     def bedtool_span(self):
-        """Return the genomic span of each gene."""
-        return self._bedtool(lambda gene: [gene.span()])
-
-    def bedtool_tss(self, flank=0):
-        """Return each distinct TSS with flank bases on either side."""
-        return self._bedtool(
-            lambda gene: ((max(0, p - flank), p + flank + 1) for p in sorted(gene.tss))
-        )
+        """Return a pybedtools.BedTool object containing the span of each gene."""
+        bed_lines = []
+        for gene_id, gene in self.genes.items():
+            gene_start, gene_end = gene.span()
+            span_line = "%s %d %d %s . %s" % (
+                gene.chrom,
+                gene_start,
+                gene_end,
+                gene_id,
+                gene.strand,
+            )
+            bed_lines.append(span_line)
+        genes_bedt = pybedtools.BedTool("\n".join(bed_lines), from_string=True)
+        return genes_bedt
 
 
 ################################################################################

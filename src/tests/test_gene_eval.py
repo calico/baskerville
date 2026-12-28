@@ -166,7 +166,7 @@ def test_window_without_exon_bases_leaves_summaries_unchanged(tmp_path):
 @needs_bedtools
 @pytest.mark.parametrize("use_assay", [True, False])
 def test_protocol_quantification(tmp_path, use_assay):
-    # The windows share two bins. The two plus promoters also share two bins.
+    # The windows share two bins. Only one bin of gene c is observed.
     meta = pd.DataFrame(
         {
             "identifier": ["CAGE-", "RNA", "RNA3", "CAGE+"],
@@ -182,10 +182,7 @@ def test_protocol_quantification(tmp_path, use_assay):
     scorer = _scorer(
         tmp_path,
         "chr1\t0\t16\ttest\nchr1\t8\t24\ttest\n",
-        'chr1\tt\ttranscript\t5\t16\t.\t+\t.\tgene_id "a";\n'
-        'chr1\tt\ttranscript\t9\t16\t.\t+\t.\tgene_id "a";\n'
         'chr1\tt\texon\t5\t16\t.\t+\t.\tgene_id "a";\n'
-        'chr1\tt\ttranscript\t1\t17\t.\t-\t.\tgene_id "b";\n'
         'chr1\tt\texon\t1\t17\t.\t-\t.\tgene_id "b";\n'
         'chr1\tt\texon\t21\t100\t.\t+\t.\tgene_id "c";\n',
         ["test"],
@@ -196,49 +193,18 @@ def test_protocol_quantification(tmp_path, use_assay):
     scorer.update(0, 2 * y, y)
     p, t, _, var = scorer.summaries()
     assert scorer.ids == ["a", "b", "c"]
-    expected = np.array([[14 / 3, 14, 15], [31 / 5, 31, 560], [32, 32, np.nan]])
+    expected = np.array([[14 / 3, 14, 14], [31 / 5, 31, 310], [32, 32, 32]])
     np.testing.assert_allclose(t, expected)
     np.testing.assert_allclose(p, 2 * expected)
-    assert var[1, 2] == pytest.approx(np.var([80, 160, 320]))
+    assert var[1, 2] == pytest.approx(np.var([10, 20, 40, 80, 160]))
     scorer.finish()
     saved = pd.read_csv(tmp_path / "covgene_targets.tsv.gz", sep="\t", index_col=0)
     assert saved.columns.tolist() == ["RNA", "RNA3", "CAGE+"]
     np.testing.assert_allclose(
-        saved, np.log2(expected + np.nanmedian(expected, axis=0) + 1), atol=5e-4
+        saved, np.log2(expected + np.median(expected, axis=0) + 1), atol=5e-4
     )
     acc = pd.read_csv(tmp_path / "acc_covgene.txt", sep="\t")
     np.testing.assert_allclose(acc.pearsonr.iloc[2], 1)
-    assert (tmp_path / "tss.bed").exists()
-
-
-@needs_bedtools
-def test_cage_only_uses_promoters_even_in_span_mode(tmp_path):
-    meta = META.assign(assay="CAGE", sum_stat="sum")
-    bed = "chr1\t0\t16\ttest\nchr1\t16\t32\ttest\n"
-    gtf = 'chr1\tt\texon\t13\t32\t.\t+\t.\tgene_id "g";'
-    with pytest.raises(ValueError, match="transcript_id"):
-        _scorer(tmp_path, bed, gtf, ["test"], meta=meta)
-    scorer = _scorer(
-        tmp_path, bed, gtf + ' transcript_id "t";\n', ["test"], span=True, meta=meta
-    )
-    scorer.update(0, P, Y)
-    p, t, *_ = scorer.summaries()
-    # TSS at 12 bp. The right flanking bin lies in the second window.
-    np.testing.assert_allclose(p, [[3 + 4 + 4, 3]])
-    np.testing.assert_allclose(t, [[2 + 1 + 3, 3]])
-
-
-def test_mixed_group_normalizes_only_shared_genes(tmp_path):
-    meta = META.assign(group="mixed", assay=["RNA", "CAGE"])
-    y = np.array([[1, 3], [3, 1], [7, np.nan], [np.nan, 15]])
-    _write_reports(tmp_path, None, meta, list("abcd"), y.copy(), y.copy(), y, y)
-    raw = pd.read_table(tmp_path / "covgene_targets.tsv.gz", index_col=0)
-    norm = pd.read_table(tmp_path / "covgene_targets_norm.tsv.gz", index_col=0)
-    np.testing.assert_allclose(raw, np.log2(1 + y))
-    np.testing.assert_allclose(norm.iloc[:2], [[1, 2], [2, 1]])
-    assert norm.iloc[2:].isna().all().all()
-    metrics = pd.read_table(tmp_path / "covgene_metrics.tsv")
-    assert metrics.mixed_r.iloc[2:].isna().all()
 
 
 def test_cage_within_skips_flat_prediction_in_high_variance_genes(tmp_path):
