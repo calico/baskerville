@@ -37,7 +37,7 @@ class MockArgs:
         self.targets_gene_file = None
         self.avg_pool = None
         self.untransform = False
-        self.log1p = False
+        self.log1p_squashed = False
         # replication options
         self.crosses = 1
         self.conda_env = "torch2.6"
@@ -495,11 +495,11 @@ def test_local_command_carries_transform_flags(tmp_path, monkeypatch):
             test_only=True,
             avg_pool=2,
             untransform=True,
-            log1p=True,
+            log1p_squashed=True,
         )
     )
     (cmd,) = [job.cmd for job in jobs]
-    assert " --avg_pool 2 --untransform --log1p" in cmd
+    assert " --avg_pool 2 --untransform --log1p_squashed" in cmd
 
     # falsy 0 must still be forwarded so hound_eval rejects it
     jobs_zero = _patch_gcp(monkeypatch, num_folds=2)
@@ -517,7 +517,7 @@ def test_local_command_carries_transform_flags(tmp_path, monkeypatch):
     assert " --avg_pool 0" in cmd_zero
 
 
-def test_eval_folds_f_list_and_flat_release_layout(tmp_path, monkeypatch):
+def test_eval_folds_f_list_and_flat_release_layout(tmp_path, monkeypatch, capsys):
     """hound_eval_folds supports --f_list and flat {fold_cross}/model_best.pth release directories."""
     out = tmp_path / "models"
     for fi in (0, 3):
@@ -538,7 +538,20 @@ def test_eval_folds_f_list_and_flat_release_layout(tmp_path, monkeypatch):
             test_only=True,
         )
     )
+    assert "folds.json not found" not in capsys.readouterr().out
     cmds = [job.cmd for job in jobs]
     assert len(cmds) == 2
     assert any(f"{out}/f0c0/model_best.pth" in c and "--split fold0" in c for c in cmds)
     assert any(f"{out}/f3c0/model_best.pth" in c and "--split fold3" in c for c in cmds)
+
+    for bad in ("0,99", " , "):
+        with pytest.raises(ValueError, match="f_list"):
+            hef.eval_folds(
+                MockArgs(
+                    out_dir=str(out),
+                    backend="slurm",
+                    data_dirs=[str(data)],
+                    fold_subset_list=bad,
+                    test_only=True,
+                )
+            )

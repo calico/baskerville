@@ -114,10 +114,10 @@ def main(argv=None):
         help="Undo clip_soft/sqrt/exp75 squashing (no unscaling) before coverage metrics",
     )
     parser.add_argument(
-        "--log1p",
+        "--log1p_squashed",
         default=False,
         action="store_true",
-        help="Apply log2(x + 1) to squashed tracks before coverage metrics",
+        help="Apply log2(x + 1) to squashed (_sqrt/_exp75) tracks before coverage metrics",
     )
     parser.add_argument(
         "-tg",
@@ -213,7 +213,7 @@ def main(argv=None):
         zarr_store=zarr_path,
         avg_pool=args.avg_pool,
         untransform=args.untransform,
-        log1p=args.log1p,
+        log1p_squashed=args.log1p_squashed,
     )
 
     #######################################################

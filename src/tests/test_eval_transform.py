@@ -1,4 +1,4 @@
-"""Evaluation transforms (hound_eval --avg_pool --untransform --log1p) against a
+"""Evaluation transforms (hound_eval --avg_pool --untransform --log1p_squashed) against a
 reference copy of the transform order in Mastiff's original evaluation."""
 
 from types import SimpleNamespace
@@ -81,7 +81,12 @@ def _old_transform(x, sum_stats, avg_pool=None, clip_soft=None, log1p=True):
 def test_matches_original_transform_order():
     sum_stats = ["sum_sqrt", "sum_exp75", "mean", "sum"]
     x = torch.rand(2, 4, 8) * 5
-    tf = _EvalTransform(_targets(sum_stats), avg_pool=2, untransform=True, log1p=True)
+    tf = _EvalTransform(
+        _targets(sum_stats),
+        avg_pool=2,
+        untransform_fn=untransform_preds,
+        log1p_squashed=True,
+    )
     torch.testing.assert_close(tf(x), _old_transform(x, sum_stats, avg_pool=2))
 
 
@@ -89,13 +94,30 @@ def test_clip_soft_and_untouched_linear_tracks():
     sum_stats = ["sum_sqrt", "mean"]
     clip_soft = [2.0, np.nan]
     x = torch.tensor([[[1.0, 3.0], [1.0, 3.0]]])
-    tf = _EvalTransform(_targets(sum_stats, clip_soft), untransform=True)
+    tf = _EvalTransform(
+        _targets(sum_stats, clip_soft), untransform_fn=untransform_preds
+    )
     out = tf(x)
     # sqrt track: soft-clip unsquash of 3 (> 2) then sqrt unsquash
     cs = 2 - 1 + (3 - 2 + 1) ** 2  # 5
     assert out[0, 0].tolist() == pytest.approx([(1 + 1) ** 2 - 1, (cs + 1) ** 2 - 1])
     # linear track: NaN clip_soft never triggers, no sqrt
     assert out[0, 1].tolist() == [1.0, 3.0]
+
+
+def test_negative_linear_tracks_stay_finite_and_missing_sum_stat_errors():
+    df = _targets(["sum_sqrt", "mean"])
+    x = torch.tensor([[[1.0, 2.0], [-5.0, -2.0]]])
+    tf = _EvalTransform(df, untransform_fn=untransform_preds, log1p_squashed=True)
+    out = tf(x)
+    assert torch.isfinite(out).all()
+    assert out[0, 1].tolist() == [-5.0, -2.0]
+
+    no_stat = pd.DataFrame({"identifier": ["t0"]})
+    with pytest.raises(ValueError, match="sum_stat"):
+        _EvalTransform(no_stat, untransform_fn=untransform_preds)
+    with pytest.raises(ValueError, match="sum_stat"):
+        _EvalTransform(no_stat, log1p_squashed=True)
 
 
 def test_pool_only_and_identity():
@@ -109,11 +131,16 @@ def test_pool_only_and_identity():
     )
 
 
-def test_untransform_refuses_other_conventions():
-    """The transform undoes the default squashing; Borzoi's order (scale, clip, sqrt) differs."""
-    model = SimpleNamespace(untransform_fn=untransform_preds_borzoi)
-    with pytest.raises(ValueError, match="untransform_preds_borzoi"):
-        SeqNN.eval(model, data=None, untransform=True)
+def test_untransform_supports_borzoi_convention():
+    """_EvalTransform delegates to model.untransform_fn, so Borzoi's convention works on 3-D batches."""
+    df = pd.DataFrame({"sum_stat": ["sum_sqrt", "mean"], "scale": [2.0, 1.0]})
+    x = torch.tensor([[[2.0, 4.0], [1.0, 3.0]], [[6.0, 8.0], [2.0, 4.0]]])
+    tf = _EvalTransform(df, untransform_fn=untransform_preds_borzoi)
+    got = tf(x)
+    want = torch.stack(
+        [untransform_preds_borzoi(x[b], df, unscale=False) for b in range(x.shape[0])]
+    )
+    torch.testing.assert_close(got, want)
 
 
 @pytest.mark.parametrize("avg_pool", [0, -2, 3])
@@ -151,13 +178,18 @@ def test_seqnn_eval_runs_transforms_after_callback_and_skips_spec():
         coverage_callback=lambda si, p, y: cb_preds.append(p.clone()),
         avg_pool=2,
         untransform=True,
-        log1p=True,
+        log1p_squashed=True,
     )
     cov = out["coverage"]
     assert cov["spec"] is None
     torch.testing.assert_close(torch.cat(cb_preds, dim=0), preds)
 
-    tf = _EvalTransform(data.targets_df, avg_pool=2, untransform=True, log1p=True)
+    tf = _EvalTransform(
+        data.targets_df,
+        avg_pool=2,
+        untransform_fn=untransform_preds,
+        log1p_squashed=True,
+    )
     want_p, want_y = tf(preds), tf(targets)
     np.testing.assert_allclose(cov["preds"], _stepped_f16(want_p, 2))
     np.testing.assert_allclose(cov["targets"], _stepped_f16(want_y, 2))

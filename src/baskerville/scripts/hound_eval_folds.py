@@ -96,10 +96,10 @@ def main():
         help="hound_eval --untransform: undo squashing before coverage metrics",
     )
     parser.add_argument(
-        "--log1p",
+        "--log1p_squashed",
         default=False,
         action="store_true",
-        help="hound_eval --log1p: log2(x + 1) on squashed tracks before coverage metrics",
+        help="hound_eval --log1p_squashed: log2(x + 1) on squashed tracks before coverage metrics",
     )
     parser.add_argument(
         "--aggregate_genes",
@@ -371,7 +371,14 @@ def eval_folds(args):
     # focus on initial or explicit subset of folds
     fold_subset_list = getattr(args, "fold_subset_list", None)
     if fold_subset_list is not None:
-        fold_index = [int(s) for s in fold_subset_list.split(",")]
+        parts = [s.strip() for s in fold_subset_list.split(",") if s.strip()]
+        if not parts:
+            raise ValueError("--f_list must specify at least one fold index.")
+        fold_index = [int(s) for s in parts]
+        if num_folds > 0 and any(fi < 0 or fi >= num_folds for fi in fold_index):
+            raise ValueError(
+                f"--f_list fold index out of range [0, {num_folds}): {fold_index}"
+            )
     else:
         if args.fold_subset is None:
             num_folds_score = num_folds
@@ -553,7 +560,7 @@ def eval_folds(args):
     if not found_model:
         where = gcs_models_dir if gcs_models_dir is not None else args.out_dir
         raise FileNotFoundError(
-            f"No model_best.pth found under {where} (expected at f*c*/train/). "
+            f"No model_best.pth found under {where} (expected at f*c*/train/ or f*c*/). "
             "Check the models directory."
         )
 
@@ -615,8 +622,8 @@ def eval_options(args, targets_gene):
         opts += f" --avg_pool {args.avg_pool}"
     if args.untransform:
         opts += " --untransform"
-    if args.log1p:
-        opts += " --log1p"
+    if args.log1p_squashed:
+        opts += " --log1p_squashed"
     if targets_gene:
         opts += f" --targets_gene_file {targets_gene}"
     if args.rank_corr or args.save:

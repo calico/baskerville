@@ -8,7 +8,7 @@ from tqdm import tqdm
 import zarr
 
 from baskerville import blocks
-from baskerville.dataset import get_untransform_func, untransform_preds
+from baskerville.dataset import get_untransform_func
 from baskerville import dna
 from baskerville import metrics
 from baskerville.types import BatchData, ModelOutput
@@ -224,7 +224,7 @@ class SeqNN:
         coverage_callback=None,
         avg_pool: int | None = None,
         untransform: bool = False,
-        log1p: bool = False,
+        log1p_squashed: bool = False,
     ):
         """Evaluate model on data.
 
@@ -243,7 +243,7 @@ class SeqNN:
                 before computing coverage metrics.
             untransform: Undo clip_soft/sqrt/exp75 squashing (without unscaling)
                 before computing coverage metrics.
-            log1p: Apply log2(x + 1) to squashed tracks before computing
+            log1p_squashed: Apply log2(x + 1) to squashed (_sqrt/_exp75) tracks before computing
                 coverage metrics.
 
         Returns:
@@ -253,11 +253,6 @@ class SeqNN:
                   outside scored groups), or None without data.target_hist
                 - 'gene': dict with 'r', 'r2', 'preds', 'targets', 'masks' (if gene head)
         """
-        if untransform and self.untransform_fn is not untransform_preds:
-            raise ValueError(
-                "untransform undoes the default squashing order, not "
-                f"{self.untransform_fn.__name__}'s"
-            )
         if avg_pool is not None and (avg_pool < 1 or data.target_length % avg_pool):
             raise ValueError(
                 f"avg_pool ({avg_pool}) must be a positive divisor of "
@@ -300,13 +295,16 @@ class SeqNN:
                 num_targets = len(self.output_slice)
             coverage_metrics = metrics.TrackMetrics(num_targets)
 
-            # optional pooling/untransform/log1p before metrics
+            # optional pooling/untransform/log1p_squashed before metrics
             transform = None
-            if avg_pool or untransform or log1p:
+            if avg_pool or untransform or log1p_squashed:
                 targets_df = data.targets_df
                 if self.output_slice is not None:
                     targets_df = targets_df.loc[self.output_slice]
-                transform = _EvalTransform(targets_df, avg_pool, untransform, log1p)
+                untransform_fn = self.untransform_fn if untransform else None
+                transform = _EvalTransform(
+                    targets_df, avg_pool, untransform_fn, log1p_squashed
+                )
 
             # specificity, given the dataset's target histograms (raw bins only)
             eval_metric_spec = None
@@ -1074,45 +1072,45 @@ class _RowWriter:
 
 class _EvalTransform:
     """Optional evaluation transforms for (batch, tracks, bins) coverage, applied
-    identically to predictions and targets, in the order of Mastiff's original
-    evaluation: mean-pool adjacent bins in squashed space, undo
-    clip_soft/sqrt/exp75 squashing (without unscaling), then log2(x + 1) on
-    the squashed tracks.
+    identically to predictions and targets: mean-pool adjacent bins in squashed
+    space, undo target squashing via untransform_fn (without unscaling), then
+    log2(x + 1) on the squashed tracks.
     """
 
-    def __init__(self, targets_df, avg_pool=None, untransform=False, log1p=False):
+    def __init__(
+        self, targets_df, avg_pool=None, untransform_fn=None, log1p_squashed=False
+    ):
         self.avg_pool = avg_pool if avg_pool and avg_pool > 1 else None
-        self.clip_soft = self.sqrt = self.exp75 = self.squashed = None
-        if untransform or log1p:
-            sum_stat = targets_df.sum_stat.astype(str)
-            if untransform:
-                if "clip_soft" in targets_df.columns:
-                    self.clip_soft = _track_column(targets_df.clip_soft, np.float32)
-                self.sqrt = _track_column(sum_stat.str.contains("_sqrt"), bool)
-                self.exp75 = _track_column(sum_stat.str.contains("_exp75"), bool)
-            if log1p:
-                self.squashed = _track_column(
-                    sum_stat.str.contains("_sqrt|_exp75"), bool
+        self.targets_df = targets_df
+        self.untransform_fn = untransform_fn
+        self.squashed_idx = None
+        if untransform_fn is not None and "sum_stat" not in targets_df.columns:
+            raise ValueError("untransform requires a 'sum_stat' column in targets")
+        if log1p_squashed:
+            if "sum_stat" not in targets_df.columns:
+                raise ValueError(
+                    "log1p_squashed requires a 'sum_stat' column in targets"
+                )
+            mask = (
+                targets_df.sum_stat.astype(str).str.contains("_sqrt|_exp75").to_numpy()
+            )
+            if mask.any():
+                self.squashed_idx = torch.as_tensor(
+                    np.flatnonzero(mask), dtype=torch.long
                 )
 
     def __call__(self, x):
         if self.avg_pool is not None:
             b, t, length = x.shape
             x = x.reshape(b, t, length // self.avg_pool, self.avg_pool).mean(dim=-1)
-        if self.sqrt is not None:
-            if self.clip_soft is not None:
-                cs = self.clip_soft.to(x.device)
-                x = torch.where(x > cs, cs - 1 + (x - cs + 1) ** 2, x)
-            x = torch.where(self.sqrt.to(x.device), -1 + (x + 1) ** 2, x)
-            x = torch.where(self.exp75.to(x.device), -1 + (x + 1) ** (4 / 3), x)
-        if self.squashed is not None:
-            x = torch.where(self.squashed.to(x.device), torch.log2(x + 1), x)
+        if self.untransform_fn is not None:
+            x = self.untransform_fn(x, self.targets_df, unscale=False)
+        if self.squashed_idx is not None:
+            if self.avg_pool is None and self.untransform_fn is None:
+                x = x.clone()
+            idx = self.squashed_idx.to(x.device)
+            x[:, idx, :] = torch.log2(x[:, idx, :] + 1)
         return x
-
-
-def _track_column(values, dtype):
-    """Per-track column as a (1, T, 1) tensor broadcasting over batch and bins."""
-    return torch.as_tensor(np.array(values, dtype=dtype))[None, :, None]
 
 
 def _stepped_f16(x, step):
