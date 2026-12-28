@@ -214,7 +214,8 @@ def head_index(params_json, species: str) -> int:
         heads = natsorted(k for k in json.load(f)["model"] if k.startswith("head"))
     if f"head_{species}" in heads:
         return heads.index(f"head_{species}")
-    matches = [i for i, h in enumerate(heads) if h.endswith(f"_{species}")]
+    pat = re.compile(rf"head_\d+_{re.escape(species)}")
+    matches = [i for i, h in enumerate(heads) if pat.fullmatch(h)]
     if len(matches) != 1:
         raise ValueError(f"expected exactly one {species} head in {heads}")
     return matches[0]
@@ -243,41 +244,57 @@ def run_forward(
     with open(params_json) as f:
         params = json.load(f)
     device = "cuda" if needs_cuda(params_json) else "cpu"
+    prev_cudnn_tf32 = None
+    prev_triton_f32 = None
     if device == "cuda":
+        prev_cudnn_tf32 = torch.backends.cudnn.allow_tf32
+        prev_triton_f32 = os.environ.get("TRITON_F32_DEFAULT")
         torch.backends.cudnn.allow_tf32 = False
         # Triton kernels (Hydra, Mamba) default to TF32 dots, which drift ~1e-3 across GPUs; the
         # references were generated with fp32 dots. Process-wide, and read when a kernel is
         # compiled: kernels compiled earlier in the process keep TF32, so verify in a fresh one.
         os.environ["TRITON_F32_DEFAULT"] = "ieee"
-    # SeqNN.__init__ prints the full module; keep CLI/test output clean.
-    with contextlib.redirect_stdout(io.StringIO()):
-        snn = SeqNN(params["model"])
-    snn.set_device(device)
-    if weights_path is not None:
-        sd = torch.load(weights_path, map_location="cpu", weights_only=True)
-        # Deliberately not routed through SeqNN.restore: that drops
-        # weights_only=True, loads onto self.device, and remaps legacy
-        # heads. keys -- key remapping could mask genuine architecture
-        # drift and defeat this guard, which requires an exact strict
-        # match against the pinned architecture. Only the safe
-        # torch.compile _orig_mod. prefix strip is applied, so an
-        # end-user's compiled checkpoint still verifies. Legacy head renaming
-        # is opt-in and keeps the load strict.
-        if any("_orig_mod." in k for k in sd):
-            sd = {k.replace("_orig_mod.", ""): v for k, v in sd.items()}
-        if allow_legacy:
-            sd = remap_legacy_heads(sd)
-        snn.model.load_state_dict(sd, strict=True)
-    else:
-        fill_synthetic_weights(snn.model)
-    snn.model.eval()
-    snn.model.to(device)
+    try:
+        # SeqNN.__init__ prints the full module; keep CLI/test output clean.
+        with contextlib.redirect_stdout(io.StringIO()):
+            snn = SeqNN(params["model"])
+        snn.set_device(device)
+        if weights_path is not None:
+            sd = torch.load(weights_path, map_location="cpu", weights_only=True)
+            # Deliberately not routed through SeqNN.restore: that drops
+            # weights_only=True, loads onto self.device, and remaps legacy
+            # heads. keys -- key remapping could mask genuine architecture
+            # drift and defeat this guard, which requires an exact strict
+            # match against the pinned architecture. Only the safe
+            # torch.compile _orig_mod. prefix strip is applied, so an
+            # end-user's compiled checkpoint still verifies. Legacy head renaming
+            # is opt-in and keeps the load strict.
+            if any("_orig_mod." in k for k in sd):
+                sd = {k.replace("_orig_mod.", ""): v for k, v in sd.items()}
+            if allow_legacy:
+                sd = remap_legacy_heads(sd)
+            snn.model.load_state_dict(sd, strict=True)
+        else:
+            fill_synthetic_weights(snn.model)
+        snn.model.eval()
+        snn.model.to(device)
 
-    oh = synthetic_one_hot(snn.seq_length)
-    x = torch.from_numpy(oh)[None].to(device)  # (1, 4, L)
-    with torch.no_grad():
-        out = snn.model(x, head_index(params_json, species))
-    return out.coverage[0].float().cpu().numpy()  # (C, T)
+        oh = synthetic_one_hot(snn.seq_length)
+        x = torch.from_numpy(oh)[None].to(device)  # (1, 4, L)
+        with torch.no_grad():
+            out = snn.model(
+                x,
+                head_index(params_json, species),
+                di=getattr(snn, "model_di", None),
+            )
+        return out.coverage[0].float().cpu().numpy()  # (C, T)
+    finally:
+        if device == "cuda":
+            torch.backends.cudnn.allow_tf32 = prev_cudnn_tf32
+            if prev_triton_f32 is None:
+                os.environ.pop("TRITON_F32_DEFAULT", None)
+            else:
+                os.environ["TRITON_F32_DEFAULT"] = prev_triton_f32
 
 
 def _sample_indices(n_total: int, seed: int = SAMPLE_SEED, n: int = N_SAMPLES):

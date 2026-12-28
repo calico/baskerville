@@ -105,6 +105,10 @@ def test_head_index_exact_and_species_suffix(tmp_path):
     )
     with pytest.raises(ValueError):
         V.head_index(ambiguous, "human")
+    non_numbered = tmp_path / "params_non_numbered.json"
+    non_numbered.write_text(json.dumps({"model": {"head_non_human": {}}}))
+    with pytest.raises(ValueError):
+        V.head_index(non_numbered, "human")
 
 
 def test_remap_legacy_heads():
@@ -115,3 +119,63 @@ def test_remap_legacy_heads():
     assert V.remap_legacy_heads(already_cov) is already_cov
     already_gene = {"heads_gene.0.0.weight": 2, "heads.0.0.weight": 3}
     assert V.remap_legacy_heads(already_gene) is already_gene
+
+
+def test_run_forward_forwards_model_di(tmp_path):
+    import json
+    from baskerville.seqnn import SeqNN
+
+    params = {
+        "model": {
+            "seq_length": 64,
+            "act_func": "silu",
+            "model_di": 2,
+            "trunk": [
+                {
+                    "name": "ConvDNA",
+                    "out_channels": 8,
+                    "kernel_size": 3,
+                    "pool_size": 2,
+                },
+                {
+                    "name": "ConvTower",
+                    "in_channels": 8,
+                    "out_channels": 8,
+                    "kernel_size": 3,
+                    "divisible_by": 4,
+                    "norm_type": "batch_sp_v2",
+                    "pool_size": 2,
+                    "repeat": 1,
+                    "num_species": 3,
+                },
+            ],
+            "head_0_mouse": {
+                "name": "Final",
+                "in_channels": 8,
+                "num_targets": 2,
+                "act_func": "silu",
+            },
+        }
+    }
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(params))
+
+    snn = SeqNN(params["model"])
+    V.fill_synthetic_weights(snn.model)
+    sd = snn.model.state_dict()
+    for k, v in sd.items():
+        if k.endswith("running_mean") and v.ndim == 2:
+            v[0] = 0.0
+            v[2] = 5.0
+    ckpt = tmp_path / "model.pth"
+    torch.save(sd, ckpt)
+
+    got = V.run_forward(params_file, ckpt, "mouse")
+    x = torch.from_numpy(V.synthetic_one_hot(64))[None]
+    snn.model.load_state_dict(sd, strict=True)
+    snn.model.eval()
+    with torch.no_grad():
+        want_di2 = snn.model(x, 0, di=2).coverage[0].float().numpy()
+        want_di0 = snn.model(x, 0, di=0).coverage[0].float().numpy()
+    np.testing.assert_allclose(got, want_di2, rtol=1e-6, atol=1e-6)
+    assert not np.allclose(got, want_di0)
