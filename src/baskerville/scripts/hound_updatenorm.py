@@ -170,13 +170,16 @@ def build_bn_loaders(params, data_dirs, fold=None, cross=0, whole=False):
     extra_crop_bp = params_train.get("extra_crop_bp", None)
     extra_crop_bins = params_train.get("extra_crop_bins", None)
 
-    aug_kwargs = {}
-    if "augment_crop" in inspect.signature(dataset.SeqDataset).parameters:
-        aug_kwargs = {
-            "augment_rc": params_train.get("augment_rc", True),
-            "augment_shift": params_train.get("augment_shift", 1),
-            "augment_crop": params_train.get("augment_crop", True),
-        }
+    seq_kwargs = {}
+    sig_params = inspect.signature(dataset.SeqDataset).parameters
+    if "seq_length" in sig_params:
+        seq_kwargs["seq_length"] = (params.get("model") or {}).get("seq_length")
+    if "augment_crop" in sig_params:
+        seq_kwargs.update(
+            augment_rc=params_train.get("augment_rc", True),
+            augment_shift=params_train.get("augment_shift", 1),
+            augment_crop=params_train.get("augment_crop", False),
+        )
 
     split_label = "*" if whole else "train"
     loaders = []
@@ -189,7 +192,7 @@ def build_bn_loaders(params, data_dirs, fold=None, cross=0, whole=False):
             extra_crop_bins=extra_crop_bins,
             fold=fold,
             cross=cross,
-            **aug_kwargs,
+            **seq_kwargs,
         )
         loaders.append(
             torch.utils.data.DataLoader(

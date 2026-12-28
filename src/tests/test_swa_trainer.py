@@ -391,3 +391,83 @@ def test_train_folds_rejects_invalid_f_list(tmp_path, monkeypatch):
         )
         with pytest.raises(ValueError, match="f_list"):
             htf.main()
+
+
+def test_build_bn_loaders_forwards_seq_length_and_augment_crop_default(
+    tmp_path, monkeypatch
+):
+    """build_bn_loaders forwards model seq_length and defaults augment_crop to False when supported."""
+    from baskerville.scripts import hound_updatenorm
+
+    seen = []
+
+    class _FakeDataset(torch.utils.data.Dataset):
+        def __init__(
+            self,
+            data_dir,
+            split_label="train",
+            mode="train",
+            extra_crop_bp=None,
+            extra_crop_bins=None,
+            fold=None,
+            cross=0,
+            seq_length=None,
+            augment_rc=True,
+            augment_shift=1,
+            augment_crop=False,
+        ):
+            seen.append(
+                {
+                    "seq_length": seq_length,
+                    "augment_rc": augment_rc,
+                    "augment_shift": augment_shift,
+                    "augment_crop": augment_crop,
+                }
+            )
+
+        def __len__(self):
+            return 2
+
+        def __getitem__(self, idx):
+            return idx
+
+    monkeypatch.setattr(hound_updatenorm.dataset, "SeqDataset", _FakeDataset)
+    params = {
+        "train": {"batch_size": 2, "augment_rc": False, "augment_shift": 2},
+        "model": {"seq_length": 786432},
+    }
+    hound_updatenorm.build_bn_loaders(params, [str(tmp_path)])
+    assert seen == [
+        {
+            "seq_length": 786432,
+            "augment_rc": False,
+            "augment_shift": 2,
+            "augment_crop": False,
+        }
+    ]
+
+    # Legacy SeqDataset signature (without seq_length / augment_crop kwargs) still succeeds
+    seen_legacy = []
+
+    class _LegacyDataset(torch.utils.data.Dataset):
+        def __init__(
+            self,
+            data_dir,
+            split_label="train",
+            mode="train",
+            extra_crop_bp=None,
+            extra_crop_bins=None,
+            fold=None,
+            cross=0,
+        ):
+            seen_legacy.append((data_dir, split_label, mode))
+
+        def __len__(self):
+            return 2
+
+        def __getitem__(self, idx):
+            return idx
+
+    monkeypatch.setattr(hound_updatenorm.dataset, "SeqDataset", _LegacyDataset)
+    hound_updatenorm.build_bn_loaders(params, [str(tmp_path)])
+    assert seen_legacy == [(str(tmp_path), "train", "train")]
