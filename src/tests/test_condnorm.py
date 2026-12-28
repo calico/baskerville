@@ -54,3 +54,31 @@ def test_many_species_recompile_limit_avoids_eager_fallback():
     finally:
         torch._dynamo.config.recompile_limit = old_limit
         torch._dynamo.reset()
+
+
+def test_species_batch_norm_cumulative_momentum_none():
+    """With momentum=None, CondBatchNorm1d tracks exact 1/k cumulative mean and var per species."""
+    torch.manual_seed(0)
+    norm = Norm("batch_sp_v2", in_dim=4, num_species=2, momentum=None)
+    norm.train()
+    x0_a = torch.randn(3, 4, 8) + 2.0
+    x0_b = torch.randn(3, 4, 8) - 1.0
+    x1 = torch.randn(3, 4, 8) + 5.0
+
+    norm(x0_a, 0)
+    norm(x0_b, 0)
+    norm(x1, 1)
+
+    assert norm.layer.num_batches_tracked.tolist() == [2, 1]
+    want_mean_0 = 0.5 * (x0_a.mean([0, 2]) + x0_b.mean([0, 2]))
+    want_var_0 = 0.5 * (x0_a.var([0, 2], correction=1) + x0_b.var([0, 2], correction=1))
+    torch.testing.assert_close(norm.layer.running_mean[0], want_mean_0)
+    torch.testing.assert_close(norm.layer.running_var[0], want_var_0)
+    torch.testing.assert_close(norm.layer.running_mean[1], x1.mean([0, 2]))
+    torch.testing.assert_close(norm.layer.running_var[1], x1.var([0, 2], correction=1))
+
+    norm.eval()
+    with torch.no_grad():
+        for di in (0, 1):
+            y = norm(torch.randn(2, 4, 8), di)
+            assert torch.isfinite(y).all()

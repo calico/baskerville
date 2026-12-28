@@ -164,24 +164,32 @@ def test_trainer_compile_raises_recompile_limit_for_multi_dataset(tmp_path):
     out_dir.mkdir()
 
     old_limit = torch._dynamo.config.recompile_limit
+    has_acc = hasattr(torch._dynamo.config, "accumulated_recompile_limit")
+    old_acc = torch._dynamo.config.accumulated_recompile_limit if has_acc else None
     try:
         torch._dynamo.config.recompile_limit = 4
+        if has_acc:
+            torch._dynamo.config.accumulated_recompile_limit = 8
         tr = trainer.Trainer(params["train"], train_ds, eval_ds, str(out_dir))
         model = seqnn.SeqNN(params["model"])
         tr.seqnn_model = model
         tr.model = model.model
         tr._setup_optimization()
         assert torch._dynamo.config.recompile_limit >= 4 * 2 + 4
+        if has_acc:
+            assert torch._dynamo.config.accumulated_recompile_limit >= 2 * (4 * 2 + 4)
     finally:
         torch._dynamo.config.recompile_limit = old_limit
+        if has_acc:
+            torch._dynamo.config.accumulated_recompile_limit = old_acc
         torch._dynamo.reset()
 
 
 def test_hound_swa_averages_float64_strips_orig_mod_and_refreshes_bn(tmp_path):
-    """hound_swa selects latest -n checkpoints, averages in float64, strips _orig_mod., and refreshes BN."""
+    """hound_swa selects latest -n checkpoints, averages in float64, validates/remaps via SeqNN, and refreshes BN per dataset with CMA."""
     d0, d1 = tmp_path / "d0", tmp_path / "d1"
     _make_tiny_dataset(d0, num_seqs=4)
-    _make_tiny_dataset(d1, num_seqs=4)
+    _make_tiny_dataset(d1, num_seqs=8)
     params = _tiny_params(num_species=2)
     params_file = tmp_path / "params.json"
     params_file.write_text(json.dumps(params))
@@ -191,29 +199,52 @@ def test_hound_swa_averages_float64_strips_orig_mod_and_refreshes_bn(tmp_path):
     base_model = seqnn.SeqNN(params["model"])
     base_sd = {k: v.cpu() for k, v in base_model.model.state_dict().items()}
 
-    # Write 3 numbered checkpoints with _orig_mod. prefix; -n 2 must pick epochs 2 and 10 (numeric sort)
+    # Write 3 numbered checkpoints with _orig_mod. prefix and legacy heads. keys;
+    # -n 2 must pick epochs 2 and 10 (numeric sort).
     scales = {1: 10.0, 2: 1.0, 10: 3.0}
     for epoch, scale in scales.items():
         sd = {}
         for k, v in base_sd.items():
+            legacy_k = (
+                k.replace("heads_cov.", "heads.", 1)
+                if k.startswith("heads_cov.")
+                else k
+            )
             if v.is_floating_point():
-                sd[f"_orig_mod.{k}"] = v.clone() * scale
+                sd[f"_orig_mod.{legacy_k}"] = v.clone() * scale
             else:
-                sd[f"_orig_mod.{k}"] = torch.full_like(v, epoch)
+                sd[f"_orig_mod.{legacy_k}"] = torch.full_like(v, epoch)
         torch.save(sd, train_dir / f"model_best{epoch}.pth")
 
-    # 1. Pure weight average (no data_dirs)
+    # 1. Pure weight average (no data_dirs) still validates & remaps legacy heads. via SeqNN
     out_avg = tmp_path / "swa_avg.pth"
     hound_swa.main(["-o", str(out_avg), "-n", "2", str(params_file), str(train_dir)])
     avg_sd = torch.load(out_avg, map_location="cpu", weights_only=True)
-    assert not any("_orig_mod." in k for k in avg_sd)
+    assert not any("_orig_mod." in k or k.startswith("heads.") for k in avg_sd)
+    assert any(k.startswith("heads_cov.") for k in avg_sd)
     for k, v in base_sd.items():
         if v.is_floating_point():
             torch.testing.assert_close(avg_sd[k], v * 2.0)
         else:
             assert (avg_sd[k] == 10).all()
 
-    # 2. Average + BN refresh over 10 batches (> 4 batches/epoch -> tests DataLoader cycling!)
+    # Mismatched params fail strict SeqNN validation even without data_dirs
+    bad_params = _tiny_params(num_species=3)
+    bad_params_file = tmp_path / "bad_params.json"
+    bad_params_file.write_text(json.dumps(bad_params))
+    with pytest.raises(RuntimeError):
+        hound_swa.main(
+            [
+                "-o",
+                str(tmp_path / "bad.pth"),
+                "-n",
+                "2",
+                str(bad_params_file),
+                str(train_dir),
+            ]
+        )
+
+    # 2. Average + BN refresh over 10 batches per dataset (unequal dataset sizes -> tests cycling & equal species counts)
     out_bn = tmp_path / "swa_bn.pth"
     hound_swa.main(
         [
@@ -230,14 +261,17 @@ def test_hound_swa_averages_float64_strips_orig_mod_and_refreshes_bn(tmp_path):
         ]
     )
     bn_sd = torch.load(out_bn, map_location="cpu", weights_only=True)
-    # Non-BN weights remain exact float64 average; CondBatchNorm1d running stats updated for both species
+    # Non-BN weights remain exact float64 average; both species refreshed with exactly 10 batches each
     for k in base_sd:
         if "running_mean" in k or "running_var" in k or "num_batches_tracked" in k:
             assert torch.isfinite(bn_sd[k]).all()
             if "running_mean" in k:
                 assert not torch.allclose(bn_sd[k], avg_sd[k])
             if "num_batches_tracked" in k:
-                assert bn_sd[k].sum().item() > avg_sd[k].sum().item()
+                if bn_sd[k].ndim == 1:
+                    assert bn_sd[k].tolist() == [10, 10]
+                else:
+                    assert bn_sd[k].item() == 10
         else:
             torch.testing.assert_close(bn_sd[k], avg_sd[k])
 
@@ -285,3 +319,75 @@ def test_train_folds_transfer_flat_release_layout(tmp_path, monkeypatch):
     assert sorted(p.name for p in out_dir.iterdir()) == ["f0c0", "f13c0"]
     p13 = json.loads((out_dir / "f13c0" / "params.json").read_text())
     assert p13["model"]["pretrained_model"] == f"{release_dir}/f13c0/model_best.pth"
+
+
+def test_hound_swa_partial_refresh_preserves_untouched_species_and_honors_model_di(
+    tmp_path,
+):
+    """Partial CMA refresh updates only visited species/heads and restores momentum."""
+    d0 = tmp_path / "d0"
+    _make_tiny_dataset(d0, num_seqs=4)
+    params = _tiny_params(num_species=2, model_di=1)
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(params))
+
+    model = seqnn.SeqNN(params["model"])
+    sd = model.model.state_dict()
+    for k, v in sd.items():
+        if "running_mean" in k:
+            sd[k] = torch.full_like(v, 42.0)
+        elif "running_var" in k:
+            sd[k] = torch.full_like(v, 7.0)
+        elif "num_batches_tracked" in k:
+            sd[k] = torch.full_like(v, 5)
+    ckpt = tmp_path / "model_best0.pth"
+    torch.save(sd, ckpt)
+
+    out_bn = tmp_path / "swa_di1.pth"
+    hound_swa.main(["-o", str(out_bn), "-b", "2", str(params_file), str(ckpt), str(d0)])
+    got = torch.load(out_bn, map_location="cpu", weights_only=True)
+
+    # CondBatchNorm1d: species 0 untouched (42, 7, 5); species 1 replaced by CMA over 2 batches
+    mean_k = "trunk.1.layers.0.norm.layer.running_mean"
+    var_k = "trunk.1.layers.0.norm.layer.running_var"
+    trk_k = "trunk.1.layers.0.norm.layer.num_batches_tracked"
+    assert got[trk_k].tolist() == [5, 2]
+    assert torch.all(got[mean_k][0] == 42.0)
+    assert torch.all(got[var_k][0] == 7.0)
+    assert not torch.allclose(got[mean_k][1], torch.full_like(got[mean_k][1], 42.0))
+    assert not torch.allclose(got[var_k][1], torch.full_like(got[var_k][1], 7.0))
+
+    # Head 0 updated; head 1 untouched
+    assert got["heads_cov.0.0.norm.layer.num_batches_tracked"].item() == 2
+    assert got["heads_cov.1.0.norm.layer.num_batches_tracked"].item() == 5
+    assert torch.all(got["heads_cov.1.0.norm.layer.running_mean"] == 42.0)
+    assert torch.all(got["heads_cov.1.0.norm.layer.running_var"] == 7.0)
+
+
+def test_train_folds_rejects_invalid_f_list(tmp_path, monkeypatch):
+    """--f_list rejects empty strings and out-of-range fold indices."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    stats = {f"fold{i}_seqs": 1 for i in range(4)}
+    (data_dir / "statistics.json").write_text(json.dumps(stats))
+    params_file = tmp_path / "params.json"
+    params_file.write_text(
+        '{\n    "train": {},\n    "model": {\n        "seq_length": 16\n    }\n}\n'
+    )
+    for bad in ("0,99", " , "):
+        out_dir = tmp_path / f"out_{bad.strip()}"
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "hound_train_folds",
+                "--setup",
+                "--f_list",
+                bad,
+                "-o",
+                str(out_dir),
+                str(params_file),
+                str(data_dir),
+            ],
+        )
+        with pytest.raises(ValueError, match="f_list"):
+            htf.main()

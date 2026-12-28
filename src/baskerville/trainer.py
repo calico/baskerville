@@ -1203,9 +1203,14 @@ class Trainer:
             # Multi-species models specialize norms, heads, and loss shapes across
             # train/eval and full/tail batches; raise Dynamo's default limit (8).
             if self.num_datasets > 1:
+                limit = 4 * self.num_datasets + 4
                 torch._dynamo.config.recompile_limit = max(
-                    torch._dynamo.config.recompile_limit, 4 * self.num_datasets + 4
+                    torch._dynamo.config.recompile_limit, limit
                 )
+                if hasattr(torch._dynamo.config, "accumulated_recompile_limit"):
+                    torch._dynamo.config.accumulated_recompile_limit = max(
+                        torch._dynamo.config.accumulated_recompile_limit, 2 * limit
+                    )
             self.model = torch.compile(self.model)
             # Compiled, the elementwise loss over B x T x L is ~9x faster with ~1/5 the
             # transient memory. Static shapes: one specialization per dataset/batch shape.

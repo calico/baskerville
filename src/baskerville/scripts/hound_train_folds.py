@@ -324,7 +324,14 @@ def main():
 
     # subset folds
     if args.fold_subset_list is not None:
-        fold_index = [int(s) for s in args.fold_subset_list.split(",")]
+        parts = [s.strip() for s in args.fold_subset_list.split(",") if s.strip()]
+        if not parts:
+            raise ValueError("--f_list must specify at least one fold index.")
+        fold_index = [int(s) for s in parts]
+        if num_folds > 0 and any(fi < 0 or fi >= num_folds for fi in fold_index):
+            raise ValueError(
+                f"--f_list fold index out of range [0, {num_folds}): {fold_index}"
+            )
     else:
         if args.fold_subset is not None:
             num_folds = min(args.fold_subset, num_folds)

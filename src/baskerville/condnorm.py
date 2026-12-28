@@ -204,8 +204,6 @@ class _CondBatchNorm(_CondNormBase):
                 else:  # use exponential moving average
                     exponential_average_factor = self.momentum
 
-        exponential_average_factor = self.momentum  # delete in future
-
         # get views of running stats buffers for current species index
         _running_mean = self.running_mean.index_select(0, di_t).view(
             [self.num_features]

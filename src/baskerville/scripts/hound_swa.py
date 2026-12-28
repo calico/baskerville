@@ -23,6 +23,7 @@ import torch
 
 from baskerville import dataset
 from baskerville import seqnn
+from baskerville.hardware import check_mixed_precision
 from baskerville.scripts import hound_updatenorm
 
 """
@@ -111,17 +112,6 @@ def average_checkpoints(ckpt_paths: list[str]) -> dict:
     return averaged
 
 
-def _load_into_model(seqnn_model, state_dict: dict) -> None:
-    """Load an averaged state dict into SeqNN, handling legacy heads. keys."""
-    sd = state_dict
-    if not any(k.startswith(("heads_cov.", "heads_gene.")) for k in sd):
-        sd = {
-            (k.replace("heads.", "heads_cov.", 1) if k.startswith("heads.") else k): v
-            for k, v in sd.items()
-        }
-    seqnn_model.model.load_state_dict(sd, strict=True)
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Average saved checkpoints (SWA) and optionally refresh BN stats."
@@ -148,10 +138,10 @@ def main(argv=None):
     parser.add_argument(
         "-b",
         "--num_batches",
-        default=None,
+        default=250,
         type=int,
-        help="Forward batches for BN stat refresh when data_dirs are provided "
-        "(0 skips BN refresh; default: 250 * len(data_dirs))",
+        help="Forward batches per dataset for BN stat refresh when data_dirs are provided "
+        "(0 skips BN refresh) [Default: %(default)s]",
     )
     parser.add_argument(
         "--head",
@@ -204,53 +194,53 @@ def main(argv=None):
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     run_bn = bool(args.data_dirs) and args.num_batches != 0
-    if not run_bn:
-        torch.save(avg_sd, out_path)
-        print(f"Saved SWA checkpoint to {out_path}")
-        return
-
-    num_folds = dataset.discover_num_folds(args.data_dirs[0])
-    if num_folds is not None and args.fold is None and not args.whole:
-        parser.error(
-            f"{args.data_dirs[0]}/examples/ contains fold*.zarr ({num_folds} folds); "
-            "pass --fold or --whole."
-        )
-    if num_folds is None and args.fold is not None:
-        parser.error(
-            f"--fold given but {args.data_dirs[0]}/examples/ has no fold*.zarr."
-        )
+    if run_bn:
+        num_folds = dataset.discover_num_folds(args.data_dirs[0])
+        if num_folds is not None and args.fold is None and not args.whole:
+            parser.error(
+                f"{args.data_dirs[0]}/examples/ contains fold*.zarr ({num_folds} folds); "
+                "pass --fold or --whole."
+            )
+        if num_folds is None and args.fold is not None:
+            parser.error(
+                f"--fold given but {args.data_dirs[0]}/examples/ has no fold*.zarr."
+            )
 
     with open(args.params_file) as params_open:
         params = json.load(params_open)
 
+    # Always validate and normalize (incl. legacy heads.* remapping) via SeqNN.
     seqnn_model = seqnn.SeqNN(params["model"])
-    _load_into_model(seqnn_model, avg_sd)
+    seqnn_model.model.load_state_dict(seqnn.remap_legacy_heads(avg_sd), strict=True)
 
-    mix_dtype = params.get("train", {}).get("mix_dtype", "float32")
-    if mix_dtype == "float16":
-        seqnn_model.mix_dtype = torch.float16
-    elif mix_dtype == "bfloat16":
-        seqnn_model.mix_dtype = torch.bfloat16
+    if run_bn:
+        mix_dtype = params.get("train", {}).get("mix_dtype", "float32")
+        if mix_dtype != "float32" and check_mixed_precision():
+            if mix_dtype == "float16":
+                seqnn_model.mix_dtype = torch.float16
+            elif mix_dtype == "bfloat16":
+                seqnn_model.mix_dtype = torch.bfloat16
 
-    num_batches = (
-        args.num_batches if args.num_batches is not None else 250 * len(args.data_dirs)
-    )
-    train_dataload = hound_updatenorm.build_bn_loader(
-        params,
-        args.data_dirs,
-        fold=args.fold,
-        cross=args.cross,
-        whole=args.whole,
-    )
-    print(f"Refreshing BatchNorm statistics over {num_batches} batch(es)...")
-    hound_updatenorm.update_bn_stats(
-        seqnn_model,
-        train_dataload,
-        model_heads=args.head,
-        num_batches=num_batches,
-    )
+        train_loaders = hound_updatenorm.build_bn_loaders(
+            params,
+            args.data_dirs,
+            fold=args.fold,
+            cross=args.cross,
+            whole=args.whole,
+        )
+        print(
+            f"Refreshing BatchNorm statistics over {args.num_batches} batch(es) per dataset..."
+        )
+        hound_updatenorm.update_bn_stats(
+            seqnn_model,
+            train_loaders,
+            model_heads=args.head,
+            num_batches=args.num_batches,
+            model_di=params.get("train", {}).get("model_di", None),
+        )
+
     torch.save(seqnn_model.model.state_dict(), out_path)
-    print(f"Saved SWA checkpoint with refreshed BN stats to {out_path}")
+    print(f"Saved SWA checkpoint to {out_path}")
 
 
 if __name__ == "__main__":
