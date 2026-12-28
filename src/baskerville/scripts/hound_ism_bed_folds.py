@@ -252,21 +252,24 @@ def ism_bed_folds(args):
         # explicit image/branch nor the marker supplied one.
         announce_gcp_image(args, marker)
 
-    # count folds (GCS in marker mode, local models_dir otherwise)
-    if args.num_folds is None:
-        if gcs_models_dir is not None:
-            args.num_folds = stage_cache.detect_model_folds_gcs(gcs_models_dir)
-        else:
-            args.num_folds = utils.detect_model_folds(args.models_dir)
-        print(f"Found {args.num_folds} folds")
-        if args.num_folds == 0:
-            raise ValueError(f"No models found in {args.models_dir}")
-
-    # subset folds
-    if args.fold_subset_list is None:
+    # subset folds (skip discovery when explicit --f_list or --folds is given)
+    if args.fold_subset_list is not None:
+        fold_index = utils.parse_fold_list(args.fold_subset_list)
+    elif args.num_folds is not None:
+        if args.num_folds <= 0:
+            raise ValueError(f"--folds must be > 0, got {args.num_folds}")
         fold_index = list(range(args.num_folds))
     else:
-        fold_index = [int(fold_str) for fold_str in args.fold_subset_list.split(",")]
+        if gcs_models_dir is not None:
+            fold_index = stage_cache.discover_model_folds_gcs(gcs_models_dir)
+        else:
+            fold_index = utils.discover_model_folds(args.models_dir)
+        print(f"Found {len(fold_index)} folds")
+        if not fold_index:
+            raise ValueError(f"No models found in {args.models_dir}")
+
+    # remember local layout before GCP staging rewrites args.models_dir
+    local_models_dir = args.models_dir
 
     primary_out_dir = args.out_dir
 
@@ -361,7 +364,12 @@ def ism_bed_folds(args):
             fold_cross = f"f{fi}c{ci}"
             name = f"{args.name}-{fold_cross}"
 
-            model_file = f"{models_root}/{fold_cross}/train/model_best.pth"
+            rel_model = (
+                f"{fold_cross}/train/model_best.pth"
+                if gcs_models_dir is not None
+                else utils.fold_model_relpath(local_models_dir, fold_cross)
+            )
+            model_file = f"{models_root}/{rel_model}"
 
             if gcp_backend:
                 # In-container output must live under /workspace/out so entry.sh's

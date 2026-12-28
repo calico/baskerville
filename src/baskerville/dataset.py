@@ -823,7 +823,7 @@ def gene_track_mask(targets_df) -> np.ndarray:
         return targets_df["assay"].astype(str).str.upper().isin(GENE_ASSAYS).values
     if "description" in targets_df.columns:
         desc = targets_df["description"].astype(str)
-        if desc.str.contains(":", regex=False).any():
+        if len(desc) > 0 and desc.str.match(r"^[A-Za-z][A-Za-z0-9_]*:").all():
             prefix = desc.str.split(":", n=1).str[0].str.upper()
             return prefix.isin(GENE_ASSAYS).values
     raise ValueError(

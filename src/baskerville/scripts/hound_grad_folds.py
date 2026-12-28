@@ -73,6 +73,12 @@ def main():
         help="Number of folds to evaluate",
     )
     fold_group.add_argument(
+        "--f_list",
+        dest="fold_subset_list",
+        default=None,
+        help="Subset of folds to evaluate (encoded as comma-separated string)",
+    )
+    fold_group.add_argument(
         "--name", default="grad", help="SLURM name prefix [Default: %(default)s]"
     )
     fold_group.add_argument(
@@ -104,11 +110,17 @@ def main():
     global slurmrunner
     slurmrunner = make_runner(args, slurm_module=slurmrunner)
 
-    # count folds
-    if args.num_folds is None:
-        args.num_folds = utils.detect_model_folds(args.models_dir)
-        print(f"Found {args.num_folds} folds")
-        if args.num_folds == 0:
+    # subset folds (skip discovery when explicit --f_list or --folds is given)
+    if args.fold_subset_list is not None:
+        fold_index = utils.parse_fold_list(args.fold_subset_list)
+    elif args.num_folds is not None:
+        if args.num_folds <= 0:
+            raise ValueError(f"--folds must be > 0, got {args.num_folds}")
+        fold_index = list(range(args.num_folds))
+    else:
+        fold_index = utils.discover_model_folds(args.models_dir)
+        print(f"Found {len(fold_index)} folds")
+        if not fold_index:
             raise ValueError(f"No models found in {args.models_dir}")
 
     if args.queue == "standard":
@@ -129,11 +141,12 @@ def main():
     jobs = []
 
     for ci in range(args.crosses):
-        for fi in range(args.num_folds):
-            it_dir = f"{args.out_dir}/f{fi}c{ci}"
-            os.makedirs(it_dir, exist_ok=True)
-            model_file = f"{args.models_dir}/f{fi}c{ci}/train/model_best.pth"
+        for fi in fold_index:
+            fold_cross = f"f{fi}c{ci}"
+            model_file = f"{args.models_dir}/{utils.fold_model_relpath(args.models_dir, fold_cross)}"
             if os.path.isfile(model_file):
+                it_dir = f"{args.out_dir}/{fold_cross}"
+                os.makedirs(it_dir, exist_ok=True)
                 out_dir = it_dir
                 grad_file = f"{out_dir}/scores.h5"
                 if os.path.isfile(grad_file):

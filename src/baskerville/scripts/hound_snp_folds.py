@@ -293,16 +293,18 @@ def snp_folds(args):
             f"Stats {gene_prefixed} require gene scoring mode (-g <gtf_file>)."
         )
 
-    # subset folds (skip sequential fold discovery when explicit --f_list is given)
+    # subset folds (skip discovery when explicit --f_list or --folds is given)
     if args.fold_subset_list is not None:
-        fold_index = [int(fold_str) for fold_str in args.fold_subset_list.split(",")]
+        fold_index = utils.parse_fold_list(args.fold_subset_list)
+    elif args.num_folds is not None:
+        if args.num_folds <= 0:
+            raise ValueError(f"--folds must be > 0, got {args.num_folds}")
+        fold_index = list(range(args.num_folds))
     else:
-        if args.num_folds is None:
-            args.num_folds = utils.detect_model_folds(args.models_dir)
-            print(f"Found {args.num_folds} folds")
-            if args.num_folds == 0:
-                raise ValueError(f"No models found in {args.models_dir}")
-        fold_index = [fold_i for fold_i in range(args.num_folds)]
+        fold_index = utils.discover_model_folds(args.models_dir)
+        print(f"Found {len(fold_index)} folds")
+        if not fold_index:
+            raise ValueError(f"No models found in {args.models_dir}")
 
     # remember local layout before GCP staging rewrites args.models_dir
     local_models_dir = args.models_dir
@@ -401,9 +403,7 @@ def snp_folds(args):
             name = f"{args.name}-{fold_cross}"
 
             # choose model (supports both f{k}c{c}/train/model_best.pth and flat release layout)
-            model_file = (
-                f"{args.models_dir}/{_fold_model_relpath(local_models_dir, fold_cross)}"
-            )
+            model_file = f"{args.models_dir}/{utils.fold_model_relpath(local_models_dir, fold_cross)}"
 
             # make jobs
             for job_i, (start_i, end_i) in enumerate(job_bounds):
@@ -640,17 +640,6 @@ def ensemble_scores(ensemble_dir: str, fold_dirs):
 
     ensemble_h5.close()
     os.replace(partial_file, ensemble_h5_file)
-
-
-def _fold_model_relpath(models_dir, fold_cross):
-    """Relative model_best.pth path under models_dir (train/ or flat release layout)."""
-    nested = f"{fold_cross}/train/model_best.pth"
-    flat = f"{fold_cross}/model_best.pth"
-    if not os.path.isfile(f"{models_dir}/{nested}") and os.path.isfile(
-        f"{models_dir}/{flat}"
-    ):
-        return flat
-    return nested
 
 
 def build_snp_cmd(args, model_file, start_i, end_i, out_dir=None, fold_cross=None):

@@ -1048,9 +1048,9 @@ def compute_scores_cov(
         strand_clip_save("logD2", score_d2, d2=True)
         del altref_log_diff, score_d2
 
-    # max log difference, un-normalized (junction sQTL statistic; lDinf is the legacy
-    # alias). With strand pairs the two strands' values are summed, as for nDinf.
-    if "logDinf" in bare_stats or "lDinf" in bare_stats:
+    # max log difference, un-normalized (junction sQTL statistic).
+    # With strand pairs the two strands' values are summed, as for nDinf.
+    if "logDinf" in bare_stats:
         altref_log_diff = torch.log2(alt_preds + 1) - torch.log2(ref_preds + 1)
         score = torch.linalg.vector_norm(altref_log_diff, ord=float("inf"), dim=2).mean(
             dim=0
@@ -1060,10 +1060,7 @@ def compute_scores_cov(
             score[lm] = torch.linalg.vector_norm(
                 win_log_diff, ord=float("inf"), dim=2
             ).mean(dim=0)
-        if "logDinf" in bare_stats:
-            strand_clip_save("logDinf", score)
-        if "lDinf" in bare_stats:
-            strand_clip_save("lDinf", score)
+        strand_clip_save("logDinf", score)
         del altref_log_diff, score
 
     # normalized distribution scores (for splicing QTL detection)

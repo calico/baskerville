@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -249,6 +250,21 @@ def stage_dir(
 # ---------------------------------------------------------------------------
 # resume support
 # ---------------------------------------------------------------------------
+
+
+def discover_model_folds_gcs(
+    gcs_models_dir: str, cross: int = 0, filename: str = "model_best.pth"
+) -> list[int]:
+    """GCS analogue of ``utils.discover_model_folds``."""
+    bucket_name, prefix = split_gcs_uri(gcs_models_dir.rstrip("/"))
+    dir_prefix = f"{prefix.rstrip('/')}/" if prefix else ""
+    pat = re.compile(rf"^f(\d+)c{cross}/(?:train/)?{re.escape(filename)}$")
+    folds = {
+        int(m.group(1))
+        for blob in Client().bucket(bucket_name).list_blobs(prefix=dir_prefix)
+        if (m := pat.match(blob.name[len(dir_prefix) :]))
+    }
+    return sorted(folds)
 
 
 def detect_model_folds_gcs(gcs_models_dir: str, cross: int = 0) -> int:

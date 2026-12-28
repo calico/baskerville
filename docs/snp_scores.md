@@ -20,19 +20,19 @@ Prefixes control **what** is scored and **how** results are indexed in the outpu
 
 All scores are averaged over shifts and stored as float16. Predictions `R` (ref) and `A` (alt) have shape `(shifts, targets, length)`.
 
-| Stat      | Formula                                               | Notes                                                                              |
-| --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `logFC`   | `log2(mean_s[sum_l(A)]+1) - log2(mean_s[sum_l(R)]+1)` | Log fold change of summed predictions. Signed; most common score.                  |
-| `logSUM`  | `mean_s[ sum_l(log2(A+1)) - sum_l(log2(R+1)) ]`       | Sum of per-bin log differences. Similar to logFC but sums in log space first.      |
-| `logSED`  | Synonym for `logFC`                                   | Kept for backward compatibility.                                                   |
-| `SUM`     | `mean_s[ sum_l(A) - sum_l(R) ]`                       | Linear sum difference.                                                             |
-| `logD2`   | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_2 ]`         | L2 norm of per-bin log differences. Unsigned; measures magnitude of change.        |
-| `logD1`   | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_1 ]`         | L1 norm of per-bin log differences.                                                |
-| `logDinf` | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_inf ]`       | Largest per-bin log difference (unsigned; alias `lDinf`); strand pairs are summed. |
-| `D2`      | `mean_s[ \|\| A - R \|\|_2 ]`                         | L2 norm in linear space.                                                           |
-| `D1`      | `mean_s[ \|\| A - R \|\|_1 ]`                         | L1 norm in linear space.                                                           |
-| `REF`     | Raw ref predictions                                   | Full prediction tensor (shifts × length × targets).                                |
-| `ALT`     | Raw alt predictions                                   | Full prediction tensor.                                                            |
+| Stat      | Formula                                               | Notes                                                                         |
+| --------- | ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `logFC`   | `log2(mean_s[sum_l(A)]+1) - log2(mean_s[sum_l(R)]+1)` | Log fold change of summed predictions. Signed; most common score.             |
+| `logSUM`  | `mean_s[ sum_l(log2(A+1)) - sum_l(log2(R+1)) ]`       | Sum of per-bin log differences. Similar to logFC but sums in log space first. |
+| `logSED`  | Synonym for `logFC`                                   | Kept for backward compatibility.                                              |
+| `SUM`     | `mean_s[ sum_l(A) - sum_l(R) ]`                       | Linear sum difference.                                                        |
+| `logD2`   | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_2 ]`         | L2 norm of per-bin log differences. Unsigned; measures magnitude of change.   |
+| `logD1`   | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_1 ]`         | L1 norm of per-bin log differences.                                           |
+| `logDinf` | `mean_s[ \|\| log2(A+1) - log2(R+1) \|\|_inf ]`       | Largest per-bin log difference (unsigned); strand pairs are summed.           |
+| `D2`      | `mean_s[ \|\| A - R \|\|_2 ]`                         | L2 norm in linear space.                                                      |
+| `D1`      | `mean_s[ \|\| A - R \|\|_1 ]`                         | L1 norm in linear space.                                                      |
+| `REF`     | Raw ref predictions                                   | Full prediction tensor (shifts × length × targets).                           |
+| `ALT`     | Raw alt predictions                                   | Full prediction tensor.                                                       |
 
 ## HDF5 output structure
 

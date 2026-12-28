@@ -969,7 +969,7 @@ def test_logdinf_is_max_unnormalized_log_difference():
     scores = compute_scores_cov(
         ref,
         alt,
-        ["covgene/logDinf", "covgene/lDinf", "logD2"],
+        ["covgene/logDinf", "logD2"],
         strand_transform=st,
         local_mask=local_mask,
         snp_seq_bin=8,
@@ -979,9 +979,8 @@ def test_logdinf_is_max_unnormalized_log_difference():
     per_track = log_diff.abs().amax(dim=2).mean(dim=0).numpy()
     per_track[0] = log_diff[:, 0, 6:10].abs().amax(dim=1).mean(dim=0).item()
     want = np.array([per_track[0], per_track[1], per_track[2] + per_track[3]])
-    assert set(scores) == {"covgene/logDinf", "covgene/lDinf", "logD2"}
+    assert set(scores) == {"covgene/logDinf", "logD2"}
     np.testing.assert_allclose(scores["covgene/logDinf"], want, rtol=2e-3, atol=1e-3)
-    np.testing.assert_array_equal(scores["covgene/lDinf"], scores["covgene/logDinf"])
 
 
 def test_make_strand_transform_handles_minus_before_plus():
@@ -1013,11 +1012,19 @@ def test_gene_track_mask_junction_and_description_prefix():
     )
     assert gene_track_mask(desc).tolist() == [True, False, True, False]
 
+    non_gene_desc = pd.DataFrame({"description": ["CHIP:H3K27ac", "ATAC:Gut"]})
+    assert gene_track_mask(non_gene_desc).tolist() == [False, False]
+
     explicit = pd.DataFrame({"gene": [0, 1], "assay": ["rna", "chip"]})
     assert gene_track_mask(explicit).tolist() == [False, True]
 
-    with pytest.raises(ValueError, match="ASSAY"):
-        gene_track_mask(pd.DataFrame({"description": ["sample 0", "sample 1"]}))
+    for bad_desc in (
+        ["sample 0", "sample 1"],
+        ["Sample 1: rep A", "Sample 2: rep B"],
+        ["RNA:Brain", "sample 1"],
+    ):
+        with pytest.raises(ValueError, match="ASSAY"):
+            gene_track_mask(pd.DataFrame({"description": bad_desc}))
 
 
 def test_snp_folds_passes_head():
@@ -1029,19 +1036,25 @@ def test_snp_folds_passes_head():
 
 
 def test_snp_folds_flat_release_layout_and_f_list(tmp_path):
-    """detect_model_folds and _fold_model_relpath handle flat {fold}/model_best.pth release dirs."""
+    """discover_model_folds, fold_model_relpath, and parse_fold_list handle release dirs."""
     from baskerville import utils
-    from baskerville.scripts.hound_snp_folds import _fold_model_relpath
 
     release = tmp_path / "models"
     for fi in (0, 1, 13):
         (release / f"f{fi}c0").mkdir(parents=True)
         (release / f"f{fi}c0" / "model_best.pth").write_bytes(b"")
+    assert utils.discover_model_folds(str(release)) == [0, 1, 13]
     assert utils.detect_model_folds(str(release)) == 2
-    assert _fold_model_relpath(str(release), "f13c0") == "f13c0/model_best.pth"
+    assert utils.fold_model_relpath(str(release), "f13c0") == "f13c0/model_best.pth"
 
     nested = tmp_path / "train_models"
     (nested / "f0c0" / "train").mkdir(parents=True)
     (nested / "f0c0" / "train" / "model_best.pth").write_bytes(b"")
+    assert utils.discover_model_folds(str(nested)) == [0]
     assert utils.detect_model_folds(str(nested)) == 1
-    assert _fold_model_relpath(str(nested), "f0c0") == "f0c0/train/model_best.pth"
+    assert utils.fold_model_relpath(str(nested), "f0c0") == "f0c0/train/model_best.pth"
+
+    assert utils.parse_fold_list(" 0, 1, 13 ") == [0, 1, 13]
+    for bad in ("", " , ", "0,-1"):
+        with pytest.raises(ValueError):
+            utils.parse_fold_list(bad)
