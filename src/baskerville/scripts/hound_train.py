@@ -87,11 +87,12 @@ def main(argv=None):
         params = json.load(params_open)
 
     # optional data cropping and training augmentations
+    model_seq_length = params["model"].get("seq_length")
     extra_crop_bp = params["train"].get("extra_crop_bp", None)
     extra_crop_bins = params["train"].get("extra_crop_bins", None)
     augment_rc = params["train"].get("augment_rc", True)
     augment_shift = params["train"].get("augment_shift", 1)
-    augment_crop = params["train"].get("augment_crop", True)
+    augment_crop = params["train"].get("augment_crop", False)
 
     # log fold assignment when in folds mode
     if args.fold is not None:
@@ -123,6 +124,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    seq_length=model_seq_length,
                     augment_rc=augment_rc,
                     augment_shift=augment_shift,
                     augment_crop=augment_crop,
@@ -139,6 +141,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    seq_length=model_seq_length,
                     augment_rc=augment_rc,
                     augment_shift=augment_shift,
                     augment_crop=augment_crop,
@@ -155,6 +158,7 @@ def main(argv=None):
                     extra_crop_bins=extra_crop_bins,
                     fold=args.fold,
                     cross=args.cross,
+                    seq_length=model_seq_length,
                 )
             )
 

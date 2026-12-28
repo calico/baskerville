@@ -136,9 +136,12 @@ class SeqDataset(Dataset):
       targets_file (str): Targets table.
       extra_crop_bp (int): Optional input cropping in basepairs.
       extra_crop_bins (int): Optional output cropping in bins.
+      seq_length (int): Optional model input sequence length; when smaller than
+        the stored dataset length and extra_crop_bp is None, auto-derives
+        extra_crop_bp and extra_crop_bins.
       augment_rc (bool): Stochastic reverse complement in train mode.
       augment_shift (int): Max stochastic nucleotide shift in train mode.
-      augment_crop (bool): Stochastic crop jitter over stored pad_bp in train mode.
+      augment_crop (bool): Stochastic crop jitter across extra_crop_bp in train mode.
     """
 
     def __init__(
@@ -152,13 +155,16 @@ class SeqDataset(Dataset):
         skip_genes: bool = False,
         fold: int | None = None,
         cross: int = 0,
+        seq_length: int | None = None,
         augment_rc: bool = True,
         augment_shift: int = 1,
-        augment_crop: bool = True,
+        augment_crop: bool = False,
     ):
         super().__init__()
         if augment_shift < 0:
             raise ValueError(f"augment_shift ({augment_shift}) must be non-negative.")
+        if seq_length is not None and seq_length <= 0:
+            raise ValueError(f"seq_length ({seq_length}) must be positive.")
         self.data_dir = data_dir
         self.split_label = split_label
         self.mode = mode
@@ -175,31 +181,65 @@ class SeqDataset(Dataset):
         data_stats_file = f"{self.data_dir}/statistics.json"
         with open(data_stats_file) as data_stats_open:
             data_stats = json.load(data_stats_open)
+        if data_stats.get("pad_bp", 0) != 0:
+            pad_bp = data_stats["pad_bp"]
+            raise ValueError(
+                f"Legacy 'pad_bp' ({pad_bp}) found in {data_stats_file}. "
+                f"Expand sequences.bed intervals by +/-{pad_bp} bp to match the "
+                f"stored Zarr seq_length ({data_stats['seq_length']}) and remove "
+                "'pad_bp' from statistics.json."
+            )
         self.seq_length = data_stats["seq_length"]
         self.target_length = data_stats.get("target_length", 0)
         self.num_targets = data_stats.get("num_targets", 0)
         self.pool_width = data_stats.get("pool_width", 1)
         self.seq_depth = data_stats.get("seq_depth", 4)
         self.data_crop_bp = data_stats.get("crop_bp", 0)
-        self.data_pad_bp = data_stats.get("pad_bp", 0)
-        if self.data_pad_bp < 0 or self.data_pad_bp % self.pool_width != 0:
-            raise ValueError(
-                f"pad_bp ({self.data_pad_bp}) must be a non-negative multiple of "
-                f"pool_width ({self.pool_width})."
-            )
-        self.pad_bins = self.data_pad_bp // self.pool_width
         self.has_coverage = self.num_targets > 0
 
-        # remove stored jitter padding (randomly shifted in train, centered in eval)
-        if self.data_pad_bp > 0:
-            self.seq_length -= 2 * self.data_pad_bp
-            if self.target_length > 0:
-                self.target_length -= 2 * self.pad_bins
+        # auto-derive symmetric cropping when stored sequences are wider than the model
+        if seq_length is not None and self.extra_crop_bp is None:
+            if seq_length > self.seq_length:
+                raise ValueError(
+                    f"Model seq_length ({seq_length}) exceeds stored dataset "
+                    f"seq_length ({self.seq_length})."
+                )
+            diff_bp = self.seq_length - seq_length
+            if diff_bp % 2 != 0:
+                raise ValueError(
+                    f"Difference between stored seq_length ({self.seq_length}) and "
+                    f"model seq_length ({seq_length}) must be even."
+                )
+            if diff_bp > 0:
+                auto_crop_bp = diff_bp // 2
+                if self.target_length > 0:
+                    if auto_crop_bp % self.pool_width != 0:
+                        raise ValueError(
+                            f"Auto-derived extra_crop_bp ({auto_crop_bp}) must be "
+                            f"divisible by pool_width ({self.pool_width})."
+                        )
+                    if self.extra_crop_bins is None:
+                        self.extra_crop_bins = auto_crop_bp // self.pool_width
+                    elif self.extra_crop_bins < auto_crop_bp // self.pool_width:
+                        raise ValueError(
+                            f"extra_crop_bins ({self.extra_crop_bins}) must be at least "
+                            f"auto-derived extra_crop_bp // pool_width "
+                            f"({auto_crop_bp // self.pool_width})."
+                        )
+                self.extra_crop_bp = auto_crop_bp
 
         # update sequence statistics based on optional cropping
         if self.extra_crop_bp is not None:
+            if self.extra_crop_bp < 0:
+                raise ValueError(
+                    f"extra_crop_bp ({self.extra_crop_bp}) must be non-negative."
+                )
             self.seq_length -= 2 * self.extra_crop_bp
         if self.extra_crop_bins is not None:
+            if self.extra_crop_bins < 0:
+                raise ValueError(
+                    f"extra_crop_bins ({self.extra_crop_bins}) must be non-negative."
+                )
             self.target_length -= 2 * self.extra_crop_bins
         if self.seq_length <= 0:
             raise ValueError(
@@ -244,6 +284,24 @@ class SeqDataset(Dataset):
         if not self.skip_genes:
             self.has_genes = "gene_target" in zarr_data[0]
         self.zarr_data = None
+        if self.has_genes and self.target_length <= 0:
+            raise ValueError(
+                f"Effective target_length ({self.target_length}) must be positive after cropping."
+            )
+        if self.mode == "train" and self.augment_crop and (self.extra_crop_bp or 0) > 0:
+            if self.extra_crop_bp % self.pool_width != 0:
+                raise ValueError(
+                    f"extra_crop_bp ({self.extra_crop_bp}) must be divisible by "
+                    f"pool_width ({self.pool_width}) when augment_crop=True."
+                )
+            if (self.has_coverage or self.has_genes) and (
+                self.extra_crop_bins or 0
+            ) < self.extra_crop_bp // self.pool_width:
+                raise ValueError(
+                    f"extra_crop_bins ({self.extra_crop_bins}) must be at least "
+                    f"extra_crop_bp // pool_width ({self.extra_crop_bp // self.pool_width}) "
+                    "when augment_crop=True."
+                )
         if self.has_genes:
             # Read gene metadata files
             genes_file = f"{self.data_dir}/genes.txt"
@@ -316,32 +374,21 @@ class SeqDataset(Dataset):
         self, idx, seq_indexes, targets, gene_targets, gene_presence, gene_out_mask
     ):
         """Crop, augment, and convert example `idx`'s arrays to a BatchData."""
-        # crop stored jitter padding (random bin shift in train if augment_crop, else center)
-        if self.data_pad_bp > 0:
-            shift_bin = (
-                int(np.random.randint(-self.pad_bins, self.pad_bins + 1))
-                if self.mode == "train" and self.augment_crop
-                else 0
-            )
-            shift_bp = shift_bin * self.pool_width
-            seq_start = self.data_pad_bp - shift_bp
-            uncropped_seq = self.seq_length + 2 * (self.extra_crop_bp or 0)
-            seq_indexes = seq_indexes[..., seq_start : seq_start + uncropped_seq]
+        # optionally crop (random bin shift in train when augment_crop, else center)
+        seq_crop_bp = self.extra_crop_bp or 0
+        bin_crop = self.extra_crop_bins or 0
+        shift_bin = 0
+        if self.mode == "train" and self.augment_crop and seq_crop_bp > 0:
+            max_shift_bin = seq_crop_bp // self.pool_width
+            if max_shift_bin > 0:
+                shift_bin = int(np.random.randint(-max_shift_bin, max_shift_bin + 1))
 
-            bin_start = self.pad_bins - shift_bin
-            uncropped_bins = self.target_length + 2 * (self.extra_crop_bins or 0)
-            bins = slice(bin_start, bin_start + uncropped_bins)
-            if self.has_coverage:
-                targets = targets[..., bins]
-            if self.has_genes:
-                gene_out_mask = gene_out_mask[..., bins]
-                gene_presence = gene_presence & gene_out_mask.any(axis=-1)
-
-        # optionally crop (only if crop amount > 0)
-        if self.extra_crop_bp is not None and self.extra_crop_bp > 0:
-            seq_indexes = seq_indexes[..., self.extra_crop_bp : -self.extra_crop_bp]
-        if self.extra_crop_bins is not None and self.extra_crop_bins > 0:
-            bins = slice(self.extra_crop_bins, -self.extra_crop_bins)
+        if seq_crop_bp > 0:
+            seq_start = seq_crop_bp - shift_bin * self.pool_width
+            seq_indexes = seq_indexes[..., seq_start : seq_start + self.seq_length]
+        if bin_crop > 0:
+            bin_start = bin_crop - shift_bin
+            bins = slice(bin_start, bin_start + self.target_length)
             if self.has_coverage:
                 targets = targets[..., bins]
             if self.has_genes:

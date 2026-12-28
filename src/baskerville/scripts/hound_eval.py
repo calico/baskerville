@@ -140,6 +140,7 @@ def main(argv=None):
         extra_crop_bp=params_train.get("extra_crop_bp"),
         extra_crop_bins=params_train.get("extra_crop_bins"),
         skip_genes=not params_model.get("heads_gene"),
+        seq_length=params_model.get("seq_length"),
     )
     targets_df = eval_data.targets_df
     if args.genes_gtf and not eval_data.has_coverage:

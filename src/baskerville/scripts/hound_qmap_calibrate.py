@@ -154,6 +154,7 @@ def main(argv=None):
             cross=args.cross,
             extra_crop_bp=t.get("extra_crop_bp"),
             extra_crop_bins=t.get("extra_crop_bins"),
+            seq_length=params["model"].get("seq_length"),
         )
         qmap_fn = metrics.QmapCrossTrackLoss(
             data.targets_df,
