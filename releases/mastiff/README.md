@@ -2,27 +2,33 @@
 
 Mastiff predicts functional genomics coverage at **16 bp resolution** from
 **786 kb** input sequences. Mastiff builds on the Cerberus architecture but
-runs the Hydra blocks at 128bp resolution followed by a U-net decoder for
+runs the Hydra blocks at 128 bp resolution followed by a U-Net decoder for
 better training speed. Each model replicate has approximately 200M parameters.
-Mastiff predicts sequencing coverage for 15 mammals:
+Mastiff predicts sequencing coverage for 15 mammals (pass `--head <Head>` to
+`hound_eval`, `hound_snp_folds`, `hound_ism_*`, and `hound_grad`):
 
-| Species    | Tracks |
-| ---------- | -----: |
-| Human      |   9440 |
-| Mouse      |   4001 |
-| Rat        |    838 |
-| Rabbit     |    682 |
-| Macaque    |    450 |
-| Chimpanzee |     65 |
-| Marmoset   |    174 |
-| Horse      |    317 |
-| Dog        |    444 |
-| Pig        |    813 |
-| Fruit bat  |     44 |
-| Goat       |     43 |
-| Cattle     |    174 |
-| Elephant   |     14 |
-| Opossum    |    556 |
+| Head | Species        | Assembly    | Tracks | Targets file           |
+| ---: | -------------- | ----------- | -----: | ---------------------- |
+|    0 | Human          | hg38        |   9440 | `targets_human.txt`    |
+|    1 | Mouse          | mm10        |   4001 | `targets_mouse.txt`    |
+|    2 | Goat           | ARS1.2      |     43 | `targets_goat.txt`     |
+|    3 | Cattle         | bosTau9     |    174 | `targets_cattle.txt`   |
+|    4 | Marmoset       | calJac4     |    174 | `targets_marmoset.txt` |
+|    5 | Dog            | canFam6     |    444 | `targets_dog.txt`      |
+|    6 | Rat            | GRCr8       |    838 | `targets_rat.txt`      |
+|    7 | Elephant       | mEleMax1    |     14 | `targets_elephant.txt` |
+|    8 | Opossum        | mMonDom1    |    556 | `targets_opossum.txt`  |
+|    9 | Rhesus macaque | Mmul_10     |    450 | `targets_rhesus.txt`   |
+|   10 | Rabbit         | mOryCun1.1  |    682 | `targets_rabbit.txt`   |
+|   11 | Chimpanzee     | mPanTro3    |     65 | `targets_chimp.txt`    |
+|   12 | Fruit bat      | mRouAeg1    |     44 | `targets_fruitbat.txt` |
+|   13 | Pig            | Sscrofa11.1 |    813 | `targets_pig.txt`      |
+|   14 | Horse          | TB-T2T      |    317 | `targets_horse.txt`    |
+|      | **Total**      |             |  18055 |                        |
+
+We additionally release a human-only GTEx splice-junction fine-tune
+(`params_junction.json`, `targets_human_junction.txt`, `--head 0`, 445 tracks:
+356 split-read donor and acceptor junction tracks plus 89 RNA-seq tracks).
 
 The full target lists are in `targets_*.txt`. The row
 order matches the head outputs. Predictions are in transformed units; invert the
@@ -37,11 +43,11 @@ Finally, see the collection of [notebooks](../../notebooks) for usage examples.
 
 The weights are released under the Apache License 2.0 ([LICENSE](../../LICENSE)).
 
-Mastiff is an ensemble of 6 replicate models, each trained with a different
-held-out fold. Each model predicts all 15 species, so `params.json` and the targets
-tables are shared by all folds. We additionally release a version of Mastiff fine-tuned
-on GTEx splice junction counts in addition to RNA-seq (`params_junction.json`). All model
-weights are available in a GCP bucket:
+Mastiff is an ensemble of 6 replicate models (folds `0, 1, 2, 3, 13, 14`), each
+trained with a different held-out fold. Each base model predicts all 15 species,
+so `params.json` and the targets tables are shared by all folds. The GTEx
+splice-junction fine-tune (`params_junction.json`) shares the same 6 folds. All
+model weights are available in a GCP bucket:
 
 ```
 gs://seqnn-share/mastiff/models/params.json
@@ -55,8 +61,14 @@ gs://seqnn-share/mastiff/models_junction/f*c0/model_best.pth
 The model weights can be obtained by using the download script (requires only `curl`):
 
 ```sh
-# all folds into ./
+# all folds (base + junction) into ./
 ./download.sh
+
+# base 15-species models only
+./download.sh all . base
+
+# junction fine-tune only
+./download.sh all . junction
 
 # specific fold / destination
 ./download.sh 0 /data/models
@@ -68,17 +80,19 @@ scoring scripts).
 
 ## Verify your download
 
-After downloading, confirm the weights load and reproduce the published forward
-pass. Run `download.sh` from inside this directory (the default) so the weights
-land at `models/f<n>c0/model_best.pth`, then:
+After downloading, confirm the base 15-species model weights under `models/`
+load and reproduce the published forward pass. Run `download.sh` from inside
+this directory (the default) so the weights land at
+`models/f<n>c0/model_best.pth`, then:
 
 ```sh
-python -m baskerville.scripts.hound_verify --family mastiff --allow_legacy
+python -m baskerville.scripts.hound_verify --family mastiff
 ```
 
-For every fold you downloaded, it runs a deterministic GPU forward pass through
-both heads. It checks each output against the committed reference using Pearson
-r and relative RMSE:
+For every downloaded base fold, it runs a deterministic GPU forward pass through
+the human and mouse heads (`params.json`). It checks each output against the
+committed reference using Pearson r and relative RMSE (`models_junction/` is not
+verified separately):
 
 ```
 verify: 100%|████████████████████| 12/12 [01:15<00:00]

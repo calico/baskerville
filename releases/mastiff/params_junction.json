@@ -1,6 +1,9 @@
 {
   "train": {
     "batch_size": 2,
+    "augment_rc": true,
+    "augment_shift": 1,
+    "augment_crop": true,
     "optimizer": "adamw",
     "beta1": 0.9,
     "beta2": 0.999,
@@ -41,9 +44,6 @@
   },
   "model": {
     "seq_length": 786432,
-    "augment_rc": true,
-    "augment_shift": 1,
-    "augment_crop": true,
     "trunk": [
       {
         "name": "ConvDNA",
