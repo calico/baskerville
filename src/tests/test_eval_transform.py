@@ -197,3 +197,67 @@ def test_seqnn_eval_runs_transforms_after_callback_and_skips_spec():
     # avg_pool (2) x step (3) does not divide target_length (8)
     with pytest.raises(ValueError, match="must evenly divide"):
         SeqNN.eval(_TinyEvalModel(preds), data, return_values=True, avg_pool=2, step=3)
+
+
+def test_hound_eval_forwards_train_model_di(tmp_path, monkeypatch):
+    """hound_eval copies params['train']['model_di'] onto seqnn_model when not set in params['model']."""
+    import json
+    from baskerville.scripts import hound_eval
+
+    params_file = tmp_path / "params.json"
+    params_file.write_text(
+        json.dumps({"train": {"model_di": 2}, "model": {"seq_length": 16}})
+    )
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+
+    fake_ds = SimpleNamespace(
+        has_coverage=False, targets_df=pd.DataFrame(), num_targets=0
+    )
+    created = []
+
+    class _FakeSeqNN:
+        def __init__(self, params_model, output_slice=None):
+            if "model_di" in params_model:
+                self.model_di = params_model["model_di"]
+            created.append(self)
+
+        def restore(self, path):
+            pass
+
+        def eval(self, *args, **kwargs):
+            return {}
+
+    monkeypatch.setattr(hound_eval.dataset, "SeqDataset", lambda *a, **kw: fake_ds)
+    monkeypatch.setattr(hound_eval.seqnn, "SeqNN", _FakeSeqNN)
+
+    hound_eval.main(
+        [
+            "-o",
+            str(tmp_path / "out"),
+            str(params_file),
+            str(tmp_path / "model.pth"),
+            str(data_dir),
+        ]
+    )
+    assert len(created) == 1
+    assert created[0].model_di == 2
+
+    # Explicit params["model"]["model_di"] = 0 (falsy) must be preserved over train fallback
+    params_file_zero = tmp_path / "params_zero.json"
+    params_file_zero.write_text(
+        json.dumps(
+            {"train": {"model_di": 2}, "model": {"seq_length": 16, "model_di": 0}}
+        )
+    )
+    hound_eval.main(
+        [
+            "-o",
+            str(tmp_path / "out_zero"),
+            str(params_file_zero),
+            str(tmp_path / "model.pth"),
+            str(data_dir),
+        ]
+    )
+    assert len(created) == 2
+    assert created[1].model_di == 0

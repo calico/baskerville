@@ -169,6 +169,8 @@ def main(argv=None):
         if not np.array_equal(targets_df.index, np.arange(eval_data.num_targets)):
             output_slice = targets_df.index.to_numpy(copy=True)
     seqnn_model = seqnn.SeqNN(params_model, output_slice=output_slice)
+    if getattr(seqnn_model, "model_di", None) is None:
+        seqnn_model.model_di = params_train.get("model_di")
     seqnn_model.restore(args.model_file)
     seqnn_model.ensemble_rc = args.rc
     seqnn_model.ensemble_shifts = args.shifts
