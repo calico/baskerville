@@ -204,7 +204,10 @@ def test_protocol_quantification(tmp_path, use_assay):
         saved, np.log2(expected + np.median(expected, axis=0) + 1), atol=5e-4
     )
     acc = pd.read_csv(tmp_path / "acc_covgene.txt", sep="\t")
-    np.testing.assert_allclose(acc.pearsonr.iloc[2], 1)
+    adjusted = expected + np.median(expected, axis=0)
+    for i, track in enumerate(adjusted.T):
+        r = np.corrcoef(np.log2(track + 1), np.log2(2 * track + 1))[0, 1]
+        np.testing.assert_allclose(acc.pearsonr.iloc[i], r)
 
 
 def test_cage_within_skips_flat_prediction_in_high_variance_genes(tmp_path):
