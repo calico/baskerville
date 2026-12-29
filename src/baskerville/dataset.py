@@ -846,6 +846,25 @@ def gene_targets(targets_df):
     return targets_df[mask]
 
 
+def gene_sum_tracks(targets_df) -> np.ndarray:
+    """Boolean mask over targets for assays summed across bins (RNA3, CAGE).
+
+    Uses ``assay`` when non-empty, falling back to the ``description`` prefix
+    before ``:``. All other tracks use density (RNA rule).
+    """
+    if "description" in targets_df.columns:
+        desc = targets_df["description"].fillna("").astype(str)
+        assay = desc.where(desc.str.contains(":", regex=False), "").str.partition(":")[
+            0
+        ]
+    else:
+        assay = pd.Series("", index=targets_df.index)
+    if "assay" in targets_df.columns:
+        col = targets_df["assay"].fillna("").astype(str).str.strip()
+        assay = col.where(col != "", assay)
+    return assay.str.strip().str.upper().isin({"RNA3", "CAGE"}).to_numpy(copy=True)
+
+
 def strand_pair_indices(targets_df):
     """Positional strand-partner index (0..N-1) for each target.
 

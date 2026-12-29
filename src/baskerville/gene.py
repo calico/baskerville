@@ -54,6 +54,33 @@ class Gene:
         exon_ends = [exon.end for exon in self.exons]
         return min(exon_starts), max(exon_ends)
 
+    def allele_intervals(self, span=False, indel_size=0, var_pos=0):
+        """Yield (start, end, offset) exon or span parts in allele coordinates."""
+        intervals = (
+            [self.span()] if span else ((e.begin, e.end) for e in self.get_exons())
+        )
+        down_start = var_pos + max(-indel_size, 0)
+        for start, end in intervals:
+            parts = (
+                [(start, end, 0)]
+                if indel_size == 0
+                else [
+                    (start, min(end, var_pos), 0),
+                    (max(start, down_start), end, indel_size),
+                ]
+            )
+            for part in parts:
+                if part[0] < part[1]:
+                    yield part
+
+    def observed_bases(self, seq_start, seq_len, span=False, indel_size=0, var_pos=0):
+        """Count exon or span bases overlapping [seq_start, seq_start + seq_len)."""
+        total = 0
+        for start, end, offset in self.allele_intervals(span, indel_size, var_pos):
+            win_start = seq_start - offset
+            total += max(0, min(end, win_start + seq_len) - max(start, win_start))
+        return total
+
     def output_slice(
         self,
         seq_start,

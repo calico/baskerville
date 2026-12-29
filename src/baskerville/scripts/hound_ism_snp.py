@@ -443,9 +443,13 @@ def main(argv=None):
                     seqnn_model.device,
                 )
                 gene_strands = [g.strand for g in genes]
+                gene_bins = [
+                    g.observed_bases(pstart, pred_length) / output_stride for g in genes
+                ]
             else:
                 gom = gp = None
                 gene_strands = None
+                gene_bins = None
 
             # Process reference sequence
             ref_1hot = np.expand_dims(ref_seq_1hot, axis=0)
@@ -461,6 +465,7 @@ def main(argv=None):
                     plus_mask=plus_mask,
                     minus_mask=minus_mask,
                     gene_strands=gene_strands,
+                    gene_bins=gene_bins,
                 )
                 for stat in cov_stats:
                     ref_group[stat][si] = ref_result.cov[stat]
@@ -488,6 +493,7 @@ def main(argv=None):
                     plus_mask=plus_mask,
                     minus_mask=minus_mask,
                     gene_strands=gene_strands,
+                    gene_bins=gene_bins,
                 )
                 for stat in cov_stats:
                     alt_group[stat][si] = alt_result.cov[stat]

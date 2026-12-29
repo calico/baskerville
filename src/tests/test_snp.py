@@ -934,3 +934,45 @@ def test_refalt_track_swap_keeps_original_labels(tmp_path):
         pd.testing.assert_frame_equal(
             pd.read_csv(path, sep="\t", index_col=0), targets.loc[indices]
         )
+
+
+def test_observed_bases():
+    from baskerville.gene import Gene
+
+    gene = Gene("chr1", "+", {})
+    gene.add_exon(10, 50)
+    gene.add_exon(100, 160)
+    assert gene.observed_bases(0, 200) == 100
+    assert gene.observed_bases(0, 200, span=True) == 150
+    assert gene.observed_bases(30, 90) == 40
+    assert gene.observed_bases(0, 200, indel_size=-20, var_pos=20) == 80
+    assert gene.observed_bases(0, 140, indel_size=-20, var_pos=20) == 80
+
+
+def test_compute_scores_cov_logfc_protocol():
+    from baskerville.snps import compute_scores_cov
+
+    ref = torch.tensor([[[1.0, 3.0], [1.0, 3.0], [1.0, 3.0]]])
+    alt = 2 * ref
+    scores = compute_scores_cov(
+        ref,
+        alt,
+        ["covgene/logFC", "covgene/logSED"],
+        exon_bins=4.0,
+        sum_tracks=[False, True, True],
+    )
+    expected = np.array(
+        [
+            np.log2(8.0 / 4.0 + 1) - np.log2(4.0 / 4.0 + 1),
+            np.log2(8.0 + 1) - np.log2(4.0 + 1),
+            np.log2(8.0 + 1) - np.log2(4.0 + 1),
+        ],
+        dtype=np.float16,
+    )
+    np.testing.assert_allclose(scores["covgene/logFC"], expected, rtol=1e-3)
+    np.testing.assert_allclose(scores["covgene/logSED"], expected, rtol=1e-3)
+
+    cov_scores = compute_scores_cov(ref, alt, ["cov/logFC"])
+    np.testing.assert_allclose(
+        cov_scores["cov/logFC"], np.full(3, expected[1], dtype=np.float16), rtol=1e-3
+    )

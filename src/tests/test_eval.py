@@ -702,9 +702,9 @@ class TestSeqNNEval:
             )
             return 1 / k
 
-        for gene, track, first, second in (
-            ("plus", 2, slice(1, 4), slice(2, 6)),
-            ("minus", 0, slice(3, 5), slice(5, 7)),
+        for gene, track, first, second, length in (
+            ("plus", 2, slice(1, 4), slice(2, 6), 92),
+            ("minus", 0, slice(3, 5), slice(5, 7), 36),
         ):
             bins = np.r_[
                 root["target"][0, track, first], root["target"][2, track, second]
@@ -712,7 +712,7 @@ class TestSeqNNEval:
             bins = untransform(bins[None], tracks.iloc[[track]])[0].astype(float)
             w = np.r_[weights(0, first), weights(2, second)]
             mean = np.average(bins, weights=w)
-            expected = np.log2(mean + 1)
+            expected = np.log2((bins @ w) / (length / width) + 1)
             assert targets.loc[gene, "RNA+"] == pytest.approx(expected, abs=5e-4)
             var = np.average((bins - mean) ** 2, weights=w)
             assert variance.loc[gene, "RNA+"] == pytest.approx(var, abs=5e-4)

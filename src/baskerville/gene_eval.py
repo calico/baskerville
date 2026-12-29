@@ -62,10 +62,7 @@ class GeneCoverage:
         self.metadata = gene_tracks.iloc[rep].copy()
         self.metadata["group"] = dataset.target_groups(self.metadata)
 
-        assay = self.metadata.description.str.split(":").str[0]
-        if "assay" in self.metadata:
-            assay = self.metadata.assay.fillna(assay)
-        self.sum_tracks = assay.str.upper().isin(["RNA3", "CAGE"]).to_numpy()
+        self.sum_tracks = dataset.gene_sum_tracks(self.metadata)
 
         seqs = pd.read_csv(
             Path(data.data_dir) / "sequences.bed",
@@ -128,7 +125,9 @@ class GeneCoverage:
                 (bases - window.Start) // width, return_inverse=True, return_counts=True
             )
             weights = np.bincount(index, 1 / k) / n
-            self.overlaps[row].append((gene, strand, bins, weights))
+            self.overlaps[row].append(
+                (gene, strand, bins, weights, (1 / k).sum() / width)
+            )
             sizes[gene] += len(bins)
         if not sizes:
             raise ValueError("No GTF intervals overlap the selected evaluation windows")
@@ -140,6 +139,7 @@ class GeneCoverage:
         shape = (len(self.ids), len(self.metadata))
         self.counts = np.zeros(len(self.ids), dtype=int)
         self.weights = np.zeros(len(self.ids))
+        self.exon_bins = np.zeros(len(self.ids))
         self.means = np.zeros((4, *shape))
         self.squares = np.zeros((4, *shape))
         self.cross = np.zeros(shape)
@@ -159,17 +159,18 @@ class GeneCoverage:
                 # Transfer and untransform each participating track/bin once per strand.
                 bins = np.unique(np.concatenate([p[2] for p in parts]))
                 tracks = self.tracks[strand][:, None]
-
-                def select(values):
-                    selected = values[i, tracks, bins].float().cpu().numpy()
-                    return self.untransform(selected, self.transforms[strand])
-
-                p, y = select(preds), select(targets)
-                for gene, _, gene_bins, weights in parts:
+                p, y = (
+                    self.untransform(
+                        v[i, tracks, bins].float().cpu().numpy(),
+                        self.transforms[strand],
+                    )
+                    for v in (preds, targets)
+                )
+                for gene, _, gene_bins, weights, exon_bins in parts:
                     cols = np.searchsorted(bins, gene_bins)
-                    self._add(gene, p[:, cols], y[:, cols], weights)
+                    self._add(gene, p[:, cols], y[:, cols], weights, exon_bins)
 
-    def _add(self, gene, preds, targets, weights):
+    def _add(self, gene, preds, targets, weights, exon_bins):
         g = self.index[gene]
         total = weights.sum()
         previous = self.weights[g]
@@ -186,13 +187,14 @@ class GeneCoverage:
         )
         self.means[:, g] += delta * (total / combined)
         self.weights[g] = combined
+        self.exon_bins[g] += exon_bins
         self.counts[g] += len(weights)
 
     def summaries(self):
         """Gene expression, within-gene log Pearson R and target variance."""
         n = self.weights[:, None]
-        # RNA measures density. For end tags, recover the observed weighted sum.
-        scale = np.where(self.sum_tracks, n, 1)
+        # Sum end tags over observed bins; divide RNA by observed exon length in bins.
+        scale = np.where(self.sum_tracks, n, n / self.exon_bins[:, None])
         preds, targets = self.means[0] * scale, self.means[1] * scale
         variance = self.squares[1] / n
         denom = np.sqrt(self.squares[2] * self.squares[3])
@@ -223,10 +225,11 @@ def _write_reports(
 ):
     if pseudo_qtl is not None:
         for ti in range(len(metadata)):
-            nonzero = targets[:, ti] != 0
-            if nonzero.any():
-                for matrix in (preds, targets):
-                    matrix[:, ti] += np.quantile(matrix[nonzero, ti], pseudo_qtl)
+            positive = targets[:, ti] > 0
+            if positive.any():
+                c = np.quantile(targets[positive, ti], pseudo_qtl)
+                preds[:, ti] /= c
+                targets[:, ti] /= c
     for matrix in (preds, targets):
         np.log2(matrix + 1, out=matrix)
 
@@ -242,13 +245,17 @@ def _write_reports(
         norm_targets[:, mask], norm_preds[:, mask] = y, p
 
         sd = y.std(axis=1)
-        valid = (sd >= 1e-5) & (p.std(axis=1) >= 1e-5)
-        r, r2 = np.zeros(len(y)), np.zeros(len(y))
+        variable = sd >= 1e-5
+        valid = variable & (p.std(axis=1) >= 1e-5)
+        r = np.where(variable, 0.0, np.nan)
+        r2 = np.where(variable, 0.0, np.nan)
         if valid.any():
             r[valid], r2[valid] = _accuracy(y[valid].T, p[valid].T)
         genes[f"{group}_r"], genes[f"{group}_r2"], genes[f"{group}_sd"] = r, r2, sd
-        print(f"{group} R: {r.mean():.4f}  R2: {r2.mean():.4f}")
-        high_sd = sd > np.median(sd)
+        print(
+            f"{group} R: {genes[f'{group}_r'].mean():.4f}  R2: {genes[f'{group}_r2'].mean():.4f}"
+        )
+        high_sd = variable & (sd > np.median(sd))
         if high_sd.any():
             print(
                 f"{group} R (sd50): {r[high_sd].mean():.4f}  R2 (sd50): {r2[high_sd].mean():.4f}"

@@ -209,9 +209,15 @@ def score_snps(args):
         else:
             gene_plus_mask = gene_minus_mask = gene_mask
         gene_mask_strand = gene_track_mask(targets_strand_df)
+        sum_tracks = torch.tensor(
+            dataset.gene_sum_tracks(targets_df),
+            dtype=torch.bool,
+            device=seqnn_model.device,
+        )
     else:
         gene_plus_mask = gene_minus_mask = None
         gene_mask_strand = None
+        sum_tracks = None
 
     #################################################################
     # load SNPs
@@ -474,9 +480,29 @@ def score_snps(args):
                                 rp_cov_gene = rp_cov_gene[:, track_mask, :]
                                 ap_cov_gene = ap_cov_gene[:, track_mask, :]
 
-                                cov_scores = compute_scores_cov(
-                                    rp_cov_gene, ap_cov_gene, covgene_stats
-                                )
+                                if covgene_stats:
+                                    score_indel = (
+                                        snp.indel_size()
+                                        if args.indel_stitch and snp.indel_size() < 0
+                                        else 0
+                                    )
+                                    exon_bins = (
+                                        gene.observed_bases(
+                                            gsc.pstart,
+                                            gsc.pend - gsc.pstart,
+                                            getattr(args, "span", False),
+                                            score_indel,
+                                            snp.pos,
+                                        )
+                                        / output_stride
+                                    )
+                                    cov_scores = compute_scores_cov(
+                                        rp_cov_gene,
+                                        ap_cov_gene,
+                                        covgene_stats,
+                                        exon_bins=exon_bins,
+                                        sum_tracks=sum_tracks[track_mask],
+                                    )
 
                             # gene head scores
                             gene_head_scores = {}
@@ -585,6 +611,11 @@ def score_gene_snps(args):
     plus_mask = torch.tensor(plus_mask, dtype=torch.bool, device=seqnn_model.device)
     minus_mask = (targets_df.strand != "+").values
     minus_mask = torch.tensor(minus_mask, dtype=torch.bool, device=seqnn_model.device)
+    sum_tracks = torch.tensor(
+        dataset.gene_sum_tracks(targets_df),
+        dtype=torch.bool,
+        device=seqnn_model.device,
+    )
 
     #################################################################
     # load SNPs
@@ -766,9 +797,29 @@ def score_gene_snps(args):
                             rp_cov_gene = rp_cov_gene[:, track_mask, :]
                             ap_cov_gene = ap_cov_gene[:, track_mask, :]
 
-                            cov_scores = compute_scores_cov(
-                                rp_cov_gene, ap_cov_gene, covgene_stats
-                            )
+                            if covgene_stats:
+                                score_indel = (
+                                    snp.indel_size()
+                                    if args.indel_stitch and snp.indel_size() < 0
+                                    else 0
+                                )
+                                exon_bins = (
+                                    gene.observed_bases(
+                                        gsc.pstart,
+                                        gsc.pend - gsc.pstart,
+                                        getattr(args, "span", False),
+                                        score_indel,
+                                        snp.pos,
+                                    )
+                                    / output_stride
+                                )
+                                cov_scores = compute_scores_cov(
+                                    rp_cov_gene,
+                                    ap_cov_gene,
+                                    covgene_stats,
+                                    exon_bins=exon_bins,
+                                    sum_tracks=sum_tracks[track_mask],
+                                )
 
                         # gene head scores
                         gene_head_scores = {}
@@ -927,6 +978,8 @@ def compute_scores_cov(
     local_mask=None,
     snp_seq_bin=None,
     window_bins=None,
+    exon_bins=None,
+    sum_tracks=None,
 ):
     """Compute SNP scores from reference and alternative predictions.
 
@@ -997,8 +1050,19 @@ def compute_scores_cov(
 
     # log fold change of summed predictions (logFC and logSED are synonymous)
     if "logFC" in bare_stats or "logSED" in bare_stats:
-        ref_sum_log = torch.log2(ref_preds_sum + 1)
-        alt_sum_log = torch.log2(alt_preds_sum + 1)
+        ref_expr, alt_expr = ref_preds_sum, alt_preds_sum
+        if exon_bins is not None:
+            if sum_tracks is None:
+                scale = 1.0 / exon_bins
+            else:
+                mask = torch.as_tensor(
+                    sum_tracks, dtype=torch.bool, device=ref_expr.device
+                )
+                scale = torch.where(mask, 1.0, 1.0 / exon_bins).to(ref_expr.dtype)
+            ref_expr = ref_expr * scale
+            alt_expr = alt_expr * scale
+        ref_sum_log = torch.log2(ref_expr + 1)
+        alt_sum_log = torch.log2(alt_expr + 1)
         score_logfc = alt_sum_log - ref_sum_log
         if "logFC" in bare_stats:
             strand_clip_save("logFC", score_logfc)
@@ -1526,31 +1590,20 @@ def frame_gene_masks(
         gene_presence: (1, num_genes) bool tensor.
     """
     seq_len = gsc.pend - gsc.pstart
-    down_start = var_pos + max(-indel_size, 0)
     gom = torch.zeros(1, len(gsc.genes), output_length, dtype=torch.bool, device=device)
     for gi, gene in enumerate(gsc.genes):
-        intervals = (
-            [gene.span()] if span else [(e.begin, e.end) for e in gene.get_exons()]
-        )
-        for start, end in intervals:
-            if indel_size == 0:
-                parts = [(start, end, 0)]
-            else:
-                parts = [
-                    (start, min(end, var_pos), 0),
-                    (max(start, down_start), end, indel_size),
-                ]
-            for part_start, part_end, offset in parts:
-                if part_start < part_end:
-                    slice_start, slice_end = interval_output_slice(
-                        part_start,
-                        part_end,
-                        gsc.pstart - shift - offset,
-                        seq_len,
-                        output_stride,
-                        majority_overlap=span,
-                    )
-                    gom[0, gi, slice_start:slice_end] = True
+        for part_start, part_end, offset in gene.allele_intervals(
+            span, indel_size, var_pos
+        ):
+            slice_start, slice_end = interval_output_slice(
+                part_start,
+                part_end,
+                gsc.pstart - shift - offset,
+                seq_len,
+                output_stride,
+                majority_overlap=span,
+            )
+            gom[0, gi, slice_start:slice_end] = True
     return gom, gom.any(dim=-1)
 
 

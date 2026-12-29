@@ -439,9 +439,13 @@ def main(argv=None):
                     seqnn_model.device,
                 )
                 gene_strands = [g.strand for g in genes]
+                gene_bins = [
+                    g.observed_bases(pstart, pred_length) / output_stride for g in genes
+                ]
             else:
                 gom = gp = None
                 gene_strands = None
+                gene_bins = None
 
             # compute ISM scores (ISM expects [channels, length])
             if gom is not None:
@@ -454,6 +458,7 @@ def main(argv=None):
                     plus_mask=plus_mask,
                     minus_mask=minus_mask,
                     gene_strands=gene_strands,
+                    gene_bins=gene_bins,
                 )
 
                 # write cov scores

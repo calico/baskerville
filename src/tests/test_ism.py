@@ -242,3 +242,48 @@ class TestISMClass:
         # at least one position/nucleotide/target)
         assert np.any(result.covgene[0]["logFC"] != 0)
         assert np.any(result.covgene[1]["logFC"] != 0)
+
+    def test_ism_score_genes_uses_assay_and_gene_bins(self):
+        """covgene/logFC divides RNA by gene_bins and sums RNA3/CAGE."""
+        targets = pd.DataFrame(
+            {
+                "identifier": ["RNA", "RNA3", "CAGE"],
+                "description": ["RNA:a", "RNA3:b", "CAGE:c"],
+                "assay": ["RNA", "RNA3", "CAGE"],
+                "gene": [1, 1, 1],
+            }
+        )
+        analyzer = ism.ISM(
+            seqnn_model=None,
+            targets_df=targets,
+            covgene_stats=["logFC"],
+        )
+        ref = torch.ones((3, 4))
+        alt = 2 * ref
+        gom = torch.zeros((1, 1, 4), dtype=torch.bool)
+        gom[0, 0, :2] = True
+        results = [{"logFC": np.zeros((1, 4, 3), dtype=np.float16)}]
+        analyzer._score_genes(
+            ref,
+            alt,
+            None,
+            None,
+            gom,
+            None,
+            None,
+            None,
+            results,
+            [{}],
+            0,
+            0,
+            gene_bins=[4.0],
+        )
+        expected = np.array(
+            [
+                np.log2(4.0 / 4.0 + 1) - np.log2(2.0 / 4.0 + 1),
+                np.log2(4.0 + 1) - np.log2(2.0 + 1),
+                np.log2(4.0 + 1) - np.log2(2.0 + 1),
+            ],
+            dtype=np.float16,
+        )
+        np.testing.assert_allclose(results[0]["logFC"][0, 0], expected, rtol=1e-3)
