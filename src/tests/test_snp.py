@@ -689,6 +689,88 @@ def test_snp_folds_passes_compile():
     assert "--compile" in build_snp_cmd(args, "m.pth", 0, 1).split()
 
 
+def test_snp_folds_passes_allow_tf32():
+    args = argparse.Namespace(allow_tf32=True, params_file="p.json", vcf_file="v.vcf")
+    assert "--allow_tf32" in build_snp_cmd(args, "m.pth", 0, 1).split()
+    args.allow_tf32 = False
+    assert "--allow_tf32" not in build_snp_cmd(args, "m.pth", 0, 1).split()
+
+
+@pytest.mark.parametrize(
+    "extra_flags,expected",
+    [
+        ([], [True]),
+        (["--allow_tf32"], [False]),
+        (["-m", "bfloat16"], []),
+    ],
+)
+def test_snp_cli_configures_float32_precision(
+    monkeypatch, tmp_path, extra_flags, expected
+):
+    """hound_snp enforces strict IEEE under float32 unless --allow_tf32 is passed."""
+    calls = []
+    monkeypatch.setattr(
+        hound_snp,
+        "configure_float32_precision",
+        lambda *, strict_ieee: calls.append(strict_ieee),
+    )
+    monkeypatch.setattr(hound_snp, "score_snps", lambda args: None)
+    hound_snp.main(
+        [
+            "-f",
+            "g.fa",
+            "-t",
+            "t.txt",
+            "-o",
+            str(tmp_path),
+            *extra_flags,
+            "p.json",
+            "m.pth",
+            "v.vcf",
+        ]
+    )
+    assert calls == expected
+
+
+def test_snp_warns_for_hydra3_under_float32(
+    static_model_dir, test_vcf_file, monkeypatch, tmp_path, capsys
+):
+    """Scoring a Hydra3 model with --mix_dtype float32 emits a stderr warning."""
+    from baskerville.layers import Hydra3
+    from baskerville import seqnn
+
+    class _DummyHydra3(Hydra3):
+        def __init__(self):
+            torch.nn.Module.__init__(self)
+
+    orig_init = seqnn.SeqNN.__init__
+
+    def _init_with_hydra3(self, *args, **kwargs):
+        orig_init(self, *args, **kwargs)
+        self.model._dummy_hydra3 = _DummyHydra3()
+
+    monkeypatch.setattr(seqnn.SeqNN, "__init__", _init_with_hydra3)
+    test_dir = str(pathlib.Path(__file__).parent)
+    hound_snp.main(
+        [
+            "-f",
+            f"{test_dir}/data/sc3.fa.gz",
+            "-t",
+            f"{test_dir}/data/targets_sc3_me.txt",
+            "-o",
+            str(tmp_path),
+            "--stats",
+            "logSUM",
+            f"{test_dir}/data/params_sc3.json",
+            f"{static_model_dir}/sc3_model.pth",
+            test_vcf_file,
+        ]
+    )
+    err = capsys.readouterr().err
+    assert "Hydra3" in err
+    assert "bfloat16" in err
+
+
 def test_snp_mix_dtype_takes_effect(static_model_dir, test_vcf_file, capsys):
     """-m bfloat16 must change the model's precision (it was once a silent no-op)."""
     test_dir = str(pathlib.Path(__file__).parent)

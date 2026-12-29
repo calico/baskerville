@@ -21,6 +21,7 @@ from baskerville.gene import (
     find_overlapping_genes,
     interval_output_slice,
 )
+from baskerville.hardware import configure_float32_precision, warn_if_hydra3_float32
 from baskerville import seqnn
 from baskerville.vcf import VCF, SNPCluster
 
@@ -161,6 +162,9 @@ def score_snps(args):
     #################################################################
     # setup model
 
+    if args.mix_dtype == torch.float32:
+        configure_float32_precision(strict_ieee=not getattr(args, "allow_tf32", False))
+
     # initialize model
     seqnn_model = seqnn.SeqNN(params_model, output_slice=targets_df.index)
     seqnn_model.restore(args.model_file)
@@ -168,6 +172,7 @@ def score_snps(args):
     seqnn_model.mix_dtype = args.mix_dtype
     seqnn_model.model.eval()
     seqnn_model.model_di = params.get("train", {}).get("model_di", None)
+    warn_if_hydra3_float32(seqnn_model.model, args.mix_dtype)
     if args.compile:
         seqnn_model.compile()
 
@@ -560,6 +565,9 @@ def score_gene_snps(args):
     #################################################################
     # setup model
 
+    if args.mix_dtype == torch.float32:
+        configure_float32_precision(strict_ieee=not getattr(args, "allow_tf32", False))
+
     # initialize model
     seqnn_model = seqnn.SeqNN(params_model, output_slice=targets_df.index)
     seqnn_model.restore(args.model_file)
@@ -567,6 +575,7 @@ def score_gene_snps(args):
     seqnn_model.mix_dtype = args.mix_dtype
     seqnn_model.model.eval()
     seqnn_model.model_di = params.get("train", {}).get("model_di", None)
+    warn_if_hydra3_float32(seqnn_model.model, args.mix_dtype)
     if args.compile:
         seqnn_model.compile()
 

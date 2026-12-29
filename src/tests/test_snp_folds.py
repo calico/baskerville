@@ -516,8 +516,11 @@ def _gcp_output_dir(monkeypatch, tmp_path, script, *options):
     [
         ("hound_snp_folds", ["-j", "2"]),
         ("hound_snp_folds", ["-m", "bfloat16"]),
+        ("hound_snp_folds", ["--allow_tf32"]),
         ("hound_ism_snp_folds", ["-m", "bfloat16"]),
+        ("hound_ism_snp_folds", ["--allow_tf32"]),
         ("hound_ism_bed_folds", ["-m", "bfloat16"]),
+        ("hound_ism_bed_folds", ["--allow_tf32"]),
     ],
 )
 def test_folds_gcp_output_dir_keyed_on_command(monkeypatch, tmp_path, script, option):

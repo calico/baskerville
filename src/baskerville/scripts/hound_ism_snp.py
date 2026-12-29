@@ -23,6 +23,7 @@ import pandas as pd
 import torch
 
 from baskerville import dataset
+from baskerville.hardware import configure_float32_precision, warn_if_hydra3_float32
 from baskerville import ism
 from baskerville import seqnn
 from baskerville import snps
@@ -91,6 +92,12 @@ def main(argv=None):
         help="Mixed precision dtype",
     )
     parser.add_argument(
+        "--allow_tf32",
+        default=False,
+        action="store_true",
+        help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
+    )
+    parser.add_argument(
         "--compile",
         default=False,
         action="store_true",
@@ -146,6 +153,8 @@ def main(argv=None):
 
     # parse options
     args.mix_dtype = snps.parse_mix_dtype(args.mix_dtype)
+    if args.mix_dtype == torch.float32:
+        configure_float32_precision(strict_ieee=not args.allow_tf32)
     args.shifts = [int(shift) for shift in args.shifts.split(",")]
     args.snp_stats = args.snp_stats.split(",")
 
@@ -205,6 +214,7 @@ def main(argv=None):
     seqnn_model.ensemble_shifts = args.shifts
     seqnn_model.mix_dtype = args.mix_dtype
     seqnn_model.model.eval()
+    warn_if_hydra3_float32(seqnn_model.model, args.mix_dtype)
     if args.compile:
         seqnn_model.compile()
 

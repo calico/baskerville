@@ -18,6 +18,9 @@ import os
 import tempfile
 import shutil
 
+import torch
+
+from baskerville.hardware import configure_float32_precision
 from baskerville.snps import parse_mix_dtype, score_snps, score_gene_snps
 from baskerville.helpers.gcs_utils import (
     upload_folder_gcs,
@@ -104,6 +107,12 @@ def main(argv=None):
         default="float32",
         choices=["float32", "bfloat16", "float16"],
         help="Mixed precision dtype",
+    )
+    parser.add_argument(
+        "--allow_tf32",
+        default=False,
+        action="store_true",
+        help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
     )
     parser.add_argument(
         "--compile",
@@ -213,6 +222,8 @@ def main(argv=None):
 
     # parse options
     args.mix_dtype = parse_mix_dtype(args.mix_dtype)
+    if args.mix_dtype == torch.float32:
+        configure_float32_precision(strict_ieee=not args.allow_tf32)
     args.shifts = [int(shift) for shift in args.shifts.split(",")]
     args.snp_stats = args.snp_stats.split(",")
 
