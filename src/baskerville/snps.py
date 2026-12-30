@@ -197,21 +197,22 @@ def score_snps(args):
     else:
         plus_mask = minus_mask = None
 
-    # gene-track masks for covgene/ slicing
+    # gene-track strand indices for covgene/ slicing (aligned to targets_strand_df)
     if score_genes:
-        gene_mask_np = gene_track_mask(targets_df)
-        gene_mask = torch.tensor(
-            gene_mask_np, dtype=torch.bool, device=seqnn_model.device
+        gene_plus_mask, gene_minus_mask = (
+            torch.tensor(idx, dtype=torch.long, device=seqnn_model.device)
+            for idx in dataset.gene_strand_indices(targets_df)
         )
-        if plus_mask is not None:
-            gene_plus_mask = plus_mask & gene_mask
-            gene_minus_mask = minus_mask & gene_mask
-        else:
-            gene_plus_mask = gene_minus_mask = gene_mask
         gene_mask_strand = gene_track_mask(targets_strand_df)
+        sum_tracks = torch.tensor(
+            dataset.gene_sum_tracks(targets_df),
+            dtype=torch.bool,
+            device=seqnn_model.device,
+        )
     else:
         gene_plus_mask = gene_minus_mask = None
         gene_mask_strand = None
+        sum_tracks = None
 
     #################################################################
     # load SNPs
@@ -459,30 +460,32 @@ def score_snps(args):
 
                     # gene-sliced scores (when GTF provided and SNP overlaps genes)
                     if gsc is not None and (covgene_stats or gene_stats):
+                        score_indel = (
+                            snp.indel_size()
+                            if args.indel_stitch and snp.indel_size() < 0
+                            else 0
+                        )
                         for gi, gene in enumerate(gsc.genes):
-                            # coverage-based gene-sliced scores; empty when exons fall outside
-                            # the window or a stitched deletion removes them
-                            gene_mask = score_gom[0, gi]
-                            cov_scores = {}
-                            if not gene_mask.any():
-                                print(
-                                    f"WARNING: {gene.kv['gene_id']} has no exon bins in the scored coordinates."
-                                )
-                            else:
-                                rp_cov_gene = rp_cov[:, :, gene_mask]
-                                ap_cov_gene = ap_cov[:, :, gene_mask]
-
-                                # filter by strand AND gene-track membership
-                                if gene.strand == "-":
-                                    track_mask = gene_minus_mask
-                                else:
-                                    track_mask = gene_plus_mask
-                                rp_cov_gene = rp_cov_gene[:, track_mask, :]
-                                ap_cov_gene = ap_cov_gene[:, track_mask, :]
-
-                                cov_scores = compute_scores_cov(
-                                    rp_cov_gene, ap_cov_gene, covgene_stats
-                                )
+                            track_idx = (
+                                gene_minus_mask
+                                if gene.strand == "-"
+                                else gene_plus_mask
+                            )
+                            cov_scores = score_gene_cov(
+                                rp_cov,
+                                ap_cov,
+                                gene,
+                                score_gom[0, gi],
+                                gsc.pstart,
+                                gsc.pend - gsc.pstart,
+                                output_stride,
+                                track_idx,
+                                covgene_stats,
+                                sum_tracks,
+                                span=getattr(args, "span", False),
+                                indel_size=score_indel,
+                                var_pos=snp.pos,
+                            )
 
                             # gene head scores
                             gene_head_scores = {}
@@ -586,11 +589,16 @@ def score_gene_snps(args):
     gene_depth = seqnn_model.output_depth(args.head, head_type="gene")
     has_gene_head = gene_depth > 0
 
-    # construct strand masks
-    plus_mask = (targets_df.strand != "-").values
-    plus_mask = torch.tensor(plus_mask, dtype=torch.bool, device=seqnn_model.device)
-    minus_mask = (targets_df.strand != "+").values
-    minus_mask = torch.tensor(minus_mask, dtype=torch.bool, device=seqnn_model.device)
+    # construct aligned strand indices
+    plus_mask, minus_mask = (
+        torch.tensor(idx, dtype=torch.long, device=seqnn_model.device)
+        for idx in dataset.gene_strand_indices(targets_df)
+    )
+    sum_tracks = torch.tensor(
+        dataset.gene_sum_tracks(targets_df),
+        dtype=torch.bool,
+        device=seqnn_model.device,
+    )
 
     #################################################################
     # load SNPs
@@ -751,30 +759,28 @@ def score_gene_snps(args):
                         output_stride,
                     )
 
+                    score_indel = (
+                        snp.indel_size()
+                        if args.indel_stitch and snp.indel_size() < 0
+                        else 0
+                    )
                     for gi, gene in enumerate(gsc.genes):
-                        # coverage-based gene-sliced scores; empty when exons fall outside
-                        # the window or a stitched deletion removes them
-                        gene_mask = score_gom[0, gi]
-                        cov_scores = {}
-                        if not gene_mask.any():
-                            print(
-                                f"WARNING: {gene.kv['gene_id']} has no exon bins in the scored coordinates."
-                            )
-                        else:
-                            rp_cov_gene = rp_cov[:, :, gene_mask]
-                            ap_cov_gene = ap_cov[:, :, gene_mask]
-
-                            # slice gene strand
-                            if gene.strand == "+":
-                                track_mask = plus_mask
-                            else:
-                                track_mask = minus_mask
-                            rp_cov_gene = rp_cov_gene[:, track_mask, :]
-                            ap_cov_gene = ap_cov_gene[:, track_mask, :]
-
-                            cov_scores = compute_scores_cov(
-                                rp_cov_gene, ap_cov_gene, covgene_stats
-                            )
+                        track_idx = plus_mask if gene.strand == "+" else minus_mask
+                        cov_scores = score_gene_cov(
+                            rp_cov,
+                            ap_cov,
+                            gene,
+                            score_gom[0, gi],
+                            gsc.pstart,
+                            gsc.pend - gsc.pstart,
+                            output_stride,
+                            track_idx,
+                            covgene_stats,
+                            sum_tracks,
+                            span=getattr(args, "span", False),
+                            indel_size=score_indel,
+                            var_pos=snp.pos,
+                        )
 
                         # gene head scores
                         gene_head_scores = {}
@@ -933,6 +939,8 @@ def compute_scores_cov(
     local_mask=None,
     snp_seq_bin=None,
     window_bins=None,
+    exon_bins=None,
+    sum_tracks=None,
 ):
     """Compute SNP scores from reference and alternative predictions.
 
@@ -1003,8 +1011,19 @@ def compute_scores_cov(
 
     # log fold change of summed predictions (logFC and logSED are synonymous)
     if "logFC" in bare_stats or "logSED" in bare_stats:
-        ref_sum_log = torch.log2(ref_preds_sum + 1)
-        alt_sum_log = torch.log2(alt_preds_sum + 1)
+        ref_expr, alt_expr = ref_preds_sum, alt_preds_sum
+        if exon_bins is not None:
+            if sum_tracks is None:
+                scale = 1.0 / exon_bins
+            else:
+                mask = torch.as_tensor(
+                    sum_tracks, dtype=torch.bool, device=ref_expr.device
+                )
+                scale = torch.where(mask, 1.0, 1.0 / exon_bins).to(ref_expr.dtype)
+            ref_expr = ref_expr * scale
+            alt_expr = alt_expr * scale
+        ref_sum_log = torch.log2(ref_expr + 1)
+        alt_sum_log = torch.log2(alt_expr + 1)
         score_logfc = alt_sum_log - ref_sum_log
         if "logFC" in bare_stats:
             strand_clip_save("logFC", score_logfc)
@@ -1503,6 +1522,72 @@ def predict_variant(
     return torch.stack(ref_cov), torch.stack(alt_cov), rp_gene, ap_gene, score_gom
 
 
+def _allele_intervals(gene, span=False, indel_size=0, var_pos=0):
+    """Yield (start, end, offset) exon or span parts in allele coordinates."""
+    down_start = var_pos + max(-indel_size, 0)
+    for start, end in gene.intervals(span):
+        parts = (
+            [(start, end, 0)]
+            if indel_size == 0
+            else [
+                (start, min(end, var_pos), 0),
+                (max(start, down_start), end, indel_size),
+            ]
+        )
+        for part in parts:
+            if part[0] < part[1]:
+                yield part
+
+
+def allele_observed_bases(
+    gene, seq_start, seq_len, span=False, indel_size=0, var_pos=0
+):
+    """Count exon or span bases overlapping [seq_start, seq_start + seq_len)."""
+    total = 0
+    for start, end, offset in _allele_intervals(gene, span, indel_size, var_pos):
+        win_start = seq_start - offset
+        total += max(0, min(end, win_start + seq_len) - max(start, win_start))
+    return total
+
+
+def score_gene_cov(
+    rp_cov,
+    ap_cov,
+    gene,
+    gene_mask,
+    pstart,
+    pred_length,
+    output_stride,
+    track_idx,
+    covgene_stats,
+    sum_tracks,
+    span=False,
+    indel_size=0,
+    var_pos=0,
+):
+    """Compute coverage-based gene scores for one gene."""
+    if not gene_mask.any():
+        print(
+            f"WARNING: {gene.kv['gene_id']} has no exon bins in the scored coordinates."
+        )
+        return {}
+    if not covgene_stats:
+        return {}
+    rp_cov_gene = rp_cov[:, :, gene_mask][:, track_idx, :]
+    ap_cov_gene = ap_cov[:, :, gene_mask][:, track_idx, :]
+    exon_bins = (
+        allele_observed_bases(gene, pstart, pred_length, span, indel_size, var_pos)
+        / output_stride
+    )
+    return compute_scores_cov(
+        rp_cov_gene,
+        ap_cov_gene,
+        covgene_stats,
+        exon_bins=exon_bins,
+        sum_tracks=sum_tracks[track_idx],
+    )
+
+
 def frame_gene_masks(
     gsc,
     output_stride,
@@ -1513,51 +1598,19 @@ def frame_gene_masks(
     indel_size=0,
     var_pos=0,
 ):
-    """Gene output masks in the coordinates of a shifted allele sequence.
-
-    Shifting a sequence by shift moves every genomic position shift nt. An
-    alternate allele also moves positions downstream of the variant by
-    indel_size nt, and deleted positions have no coordinates. Exons are split
-    at the variant and each part is mapped with its own offset.
-
-    Args:
-        gsc (GeneSNPCluster): Genes and prediction start.
-        shift (int): Sequence shift.
-        indel_size (int): Alternate allele indel size, or 0 for the reference.
-        var_pos (int): Variant VCF position (1-based anchor), i.e. the 0-based
-          start of sequence downstream of the anchor.
-
-    Returns:
-        gene_out_mask: (1, num_genes, output_length) bool tensor.
-        gene_presence: (1, num_genes) bool tensor.
-    """
-    seq_len = gsc.pend - gsc.pstart
-    down_start = var_pos + max(-indel_size, 0)
-    gom = torch.zeros(1, len(gsc.genes), output_length, dtype=torch.bool, device=device)
-    for gi, gene in enumerate(gsc.genes):
-        intervals = (
-            [gene.span()] if span else [(e.begin, e.end) for e in gene.get_exons()]
-        )
-        for start, end in intervals:
-            if indel_size == 0:
-                parts = [(start, end, 0)]
-            else:
-                parts = [
-                    (start, min(end, var_pos), 0),
-                    (max(start, down_start), end, indel_size),
-                ]
-            for part_start, part_end, offset in parts:
-                if part_start < part_end:
-                    slice_start, slice_end = interval_output_slice(
-                        part_start,
-                        part_end,
-                        gsc.pstart - shift - offset,
-                        seq_len,
-                        output_stride,
-                        majority_overlap=span,
-                    )
-                    gom[0, gi, slice_start:slice_end] = True
-    return gom, gom.any(dim=-1)
+    """Gene output masks in the coordinates of a shifted allele sequence."""
+    return build_gene_masks(
+        gsc.genes,
+        gsc.pstart,
+        gsc.pend - gsc.pstart,
+        output_stride,
+        output_length,
+        device,
+        span=span,
+        shift=shift,
+        indel_size=indel_size,
+        var_pos=var_pos,
+    )
 
 
 def write_quantiles(scores_out, snp_stats, norm_file=None):
@@ -1635,13 +1688,24 @@ class GeneSNPCluster(SNPCluster):
 
 
 def build_gene_masks(
-    genes, pred_start, pred_length, output_stride, output_length, device, span=False
+    genes,
+    pred_start,
+    pred_length,
+    output_stride,
+    output_length,
+    device,
+    span=False,
+    shift=0,
+    indel_size=0,
+    var_pos=0,
 ):
     """Construct gene_out_mask and gene_presence tensors.
 
     Masks index into the prediction region (post-crop), where bin 0
-    corresponds to pred_start. Used for both gene head inference and
-    coverage gene-slicing.
+    corresponds to pred_start. Shifting a sequence by shift moves every genomic
+    position shift nt. An alternate allele also moves positions downstream of
+    the variant by indel_size nt, and deleted positions have no coordinates.
+    Used for both gene head inference and coverage gene-slicing.
 
     Args:
         genes (list[Gene]): Gene objects overlapping the sequence.
@@ -1651,6 +1715,10 @@ def build_gene_masks(
         output_length (int): Number of output bins.
         device: Torch device.
         span (bool): Use gene span instead of exons.
+        shift (int): Sequence shift.
+        indel_size (int): Alternate allele indel size, or 0 for the reference.
+        var_pos (int): Variant VCF position (1-based anchor), i.e. the 0-based
+          start of sequence downstream of the anchor.
 
     Returns:
         gene_out_mask: (1, num_genes, output_length) bool tensor.
@@ -1660,15 +1728,17 @@ def build_gene_masks(
     gene_out_mask = torch.zeros(
         1, num_genes, output_length, dtype=torch.bool, device=device
     )
-    gene_presence = torch.ones(1, num_genes, dtype=torch.bool, device=device)
-
     for gi, gene in enumerate(genes):
-        gene_slice = gene.output_slice(
-            pred_start, pred_length, output_stride, span=span
-        )
-        if len(gene_slice) > 0:
-            gene_out_mask[0, gi, gene_slice] = True
-        else:
-            gene_presence[0, gi] = False
-
-    return gene_out_mask, gene_presence
+        for part_start, part_end, offset in _allele_intervals(
+            gene, span, indel_size, var_pos
+        ):
+            slice_start, slice_end = interval_output_slice(
+                part_start,
+                part_end,
+                pred_start - shift - offset,
+                pred_length,
+                output_stride,
+                majority_overlap=False,
+            )
+            gene_out_mask[0, gi, slice_start:slice_end] = True
+    return gene_out_mask, gene_out_mask.any(dim=-1)
