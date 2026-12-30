@@ -129,7 +129,12 @@ class ISM:
             cov_results[stat] = np.zeros((mut_len, 4, cov_targets), dtype=np.float16)
 
         # gene-track width for covgene/ results
-        covgene_targets = int(plus_mask.sum()) if plus_mask is not None else cov_targets
+        if plus_mask is None:
+            covgene_targets = cov_targets
+        elif plus_mask.dtype == torch.bool:
+            covgene_targets = int(plus_mask.sum())
+        else:
+            covgene_targets = len(plus_mask)
 
         # initialize gene results
         covgene_results = []

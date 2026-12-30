@@ -241,32 +241,12 @@ def main(argv=None):
         )
         gene_stats = []
 
-    # gene-track masks for covgene/ slicing
+    # gene-track strand indices for covgene/ slicing (aligned to targets_strand_df)
     if score_genes and covgene_stats:
-        gene_mask = torch.tensor(
-            dataset.gene_track_mask(targets_df),
-            dtype=torch.bool,
-            device=seqnn_model.device,
+        plus_mask, minus_mask = (
+            torch.tensor(idx, dtype=torch.long, device=seqnn_model.device)
+            for idx in dataset.gene_strand_indices(targets_df)
         )
-        if "strand_pair" in targets_df.columns:
-            plus_mask = (
-                torch.tensor(
-                    (targets_df.strand != "-").values,
-                    dtype=torch.bool,
-                    device=seqnn_model.device,
-                )
-                & gene_mask
-            )
-            minus_mask = (
-                torch.tensor(
-                    (targets_df.strand != "+").values,
-                    dtype=torch.bool,
-                    device=seqnn_model.device,
-                )
-                & gene_mask
-            )
-        else:
-            plus_mask = minus_mask = gene_mask
         gene_mask_strand = dataset.gene_track_mask(targets_strand_df)
     else:
         plus_mask = minus_mask = None

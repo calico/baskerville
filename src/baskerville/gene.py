@@ -78,9 +78,9 @@ class Gene:
     ):
         """Return sorted, unique output bins for the gene span or exon union.
 
-        Spans always round boundaries to the nearest bin (ties to even).
-        Exons use that rule only with majority_overlap=True; otherwise any
-        overlap counts. Bins are clipped to the prediction window.
+        Boundaries use any overlap when majority_overlap=False, or nearest-bin
+        rounding (ties to even) when True. Bins are clipped to the prediction
+        window.
         """
         gene_slice = []
         for start, end in self.intervals(span):
@@ -90,7 +90,7 @@ class Gene:
                 seq_start,
                 seq_len,
                 model_stride,
-                majority_overlap=span or majority_overlap,
+                majority_overlap=majority_overlap,
             )
             gene_slice.extend(range(slice_start, slice_end))
         return np.unique(gene_slice)

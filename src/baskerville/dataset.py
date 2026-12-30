@@ -852,6 +852,8 @@ def gene_sum_tracks(targets_df) -> np.ndarray:
     Uses ``assay`` when non-empty, falling back to the ``description`` prefix
     before ``:``. All other tracks use density (RNA rule).
     """
+    if targets_df.empty:
+        return np.zeros(0, dtype=bool)
     if "description" in targets_df.columns:
         desc = targets_df["description"].fillna("").astype(str)
         assay = desc.where(desc.str.contains(":", regex=False), "").str.partition(":")[
@@ -934,6 +936,21 @@ def strand_collapse(targets_df):
             "identifiers must end in +/- (annotate_strand convention)"
         )
     return rep_pos, pair_pos
+
+
+def gene_strand_indices(targets_df):
+    """Aligned (plus_idx, minus_idx) positional indices for gene coverage tracks."""
+    if targets_df.empty:
+        return np.zeros(0, dtype=int), np.zeros(0, dtype=int)
+    mask = gene_track_mask(targets_df)
+    if (
+        "strand_pair" in targets_df.columns
+        and (mask != mask[strand_pair_indices(targets_df)]).any()
+    ):
+        raise ValueError("gene tracks must include both strands of each strand pair")
+    rep, pair = strand_collapse(targets_df)
+    keep = mask[rep]
+    return rep[keep], pair[keep]
 
 
 def target_groups(targets_df):

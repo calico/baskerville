@@ -184,6 +184,10 @@ def test_protocol_quantification(tmp_path, use_assay):
     assert gene_sum_tracks(
         pd.DataFrame({"assay": [" ", None], "description": ["CAGE", "RNA3:x"]})
     ).tolist() == [False, True]
+    empty_sum = gene_sum_tracks(
+        pd.DataFrame(columns=["identifier", "description", "assay", "strand_pair"])
+    )
+    assert empty_sum.dtype == bool and empty_sum.size == 0
     scorer = _scorer(
         tmp_path,
         "chr1\t0\t16\ttest\nchr1\t8\t24\ttest\n",

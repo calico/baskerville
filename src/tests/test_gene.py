@@ -53,3 +53,13 @@ def test_gene_observed_bases():
     assert gene.observed_bases(0, 200) == 100
     assert gene.observed_bases(0, 200, span=True) == 150
     assert gene.observed_bases(30, 90) == 40
+
+
+def test_gene_output_slice_span_any_overlap():
+    gene = Gene("chr1", "+", {})
+    gene.add_exon(3, 5)
+    gene.add_exon(7, 9)
+    np.testing.assert_array_equal(gene.output_slice(0, 12, 4, span=True), [0, 1, 2])
+    np.testing.assert_array_equal(
+        gene.output_slice(0, 12, 4, span=True, majority_overlap=True), [1]
+    )

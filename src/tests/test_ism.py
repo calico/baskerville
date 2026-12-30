@@ -287,3 +287,53 @@ class TestISMClass:
             dtype=np.float16,
         )
         np.testing.assert_allclose(results[0]["logFC"][0, 0], expected, rtol=1e-3)
+
+    def test_ism_score_genes_minus_strand_nonadjacent_pairs(self):
+        """Minus-strand covgene scores align to targets_strand_df order."""
+        from baskerville import dataset
+
+        targets = pd.DataFrame(
+            {
+                "identifier": ["RNA+", "RNA3+", "RNA3-", "RNA-"],
+                "description": ["RNA:a", "RNA3:b", "RNA3:b", "RNA:a"],
+                "assay": ["RNA", "RNA3", "RNA3", "RNA"],
+                "strand_pair": [3, 2, 1, 0],
+                "gene": [1, 1, 1, 1],
+            }
+        )
+        plus_idx, minus_idx = (
+            torch.tensor(idx, dtype=torch.long)
+            for idx in dataset.gene_strand_indices(targets)
+        )
+        analyzer = ism.ISM(
+            seqnn_model=None,
+            targets_df=targets,
+            covgene_stats=["logFC"],
+        )
+        ref = torch.tensor([1.0, 2.0, 5.0, 3.0]).view(4, 1).repeat(1, 4)
+        alt = 2 * ref
+        gom = torch.ones((1, 1, 4), dtype=torch.bool)
+        results = [{"logFC": np.zeros((1, 4, 2), dtype=np.float16)}]
+        analyzer._score_genes(
+            ref,
+            alt,
+            None,
+            None,
+            gom,
+            plus_idx,
+            minus_idx,
+            ["-"],
+            results,
+            [{}],
+            0,
+            0,
+            gene_bins=[4.0],
+        )
+        expected = np.array(
+            [
+                np.log2(24.0 / 4.0 + 1) - np.log2(12.0 / 4.0 + 1),
+                np.log2(40.0 + 1) - np.log2(20.0 + 1),
+            ],
+            dtype=np.float16,
+        )
+        np.testing.assert_allclose(results[0]["logFC"][0, 0], expected, rtol=1e-3)
