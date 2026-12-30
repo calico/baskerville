@@ -294,6 +294,11 @@ def score_snps(args):
                 genesnp_clusters.append(gsc)
                 sc_to_gsc[ci] = gsc
 
+        # without cov/ stats, gene-less clusters produce nothing
+        if not cov_stats:
+            snp_clusters = genesnp_clusters
+            sc_to_gsc = dict(enumerate(genesnp_clusters))
+
     # open genome FASTA
     genome_open = pysam.Fastafile(args.genome_fasta)
 
@@ -365,10 +370,11 @@ def score_snps(args):
             torch.autocast(device_type=seqnn_model.device, dtype=args.mix_dtype),
         ):
             # initialize 1 hot encoding
-            sc0 = snp_clusters[0]
-            s1l = executor.submit(
-                sc0.get_1hots, genome_open, seq_flank(sc0, args.shifts)
-            )
+            if snp_clusters:
+                sc0 = snp_clusters[0]
+                s1l = executor.submit(
+                    sc0.get_1hots, genome_open, seq_flank(sc0, args.shifts)
+                )
 
             for ci, sc in enumerate(
                 tqdm(snp_clusters, unit=" cluster", desc="SNP clusters")

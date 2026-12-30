@@ -20,6 +20,7 @@ from baskerville.snps import (
     realign_preds,
     stitch_preds,
     frame_gene_masks,
+    SNPCluster,
 )
 
 
@@ -383,6 +384,43 @@ def test_snp_covgene_only_gene_tracks(static_model_dir, test_vcf_file, center_ge
         for name in ["targets_cov.txt", "targets_covgene.txt"]:
             out_df = pd.read_csv(f"{temp_dir}/{name}", sep="\t", index_col=0)
             assert list(out_df.identifier) == ["H3K4ME3_S0"]
+
+
+def test_snp_covgene_gene_desert(static_model_dir, test_vcf_file, monkeypatch):
+    """covgene/-only runs skip clusters without genes and finish with empty outputs."""
+
+    def no_predict(*args):
+        raise AssertionError("gene-less cluster was scored")
+
+    monkeypatch.setattr(SNPCluster, "get_1hots", no_predict)
+    test_dir = str(pathlib.Path(__file__).parent)
+    with tempfile.TemporaryDirectory() as temp_dir:
+        gtf_file = f"{temp_dir}/desert.gtf"
+        with open(gtf_file, "w") as gtf_out:
+            gtf_out.write('chrZ\tSGD\texon\t335\t649\t.\t+\t.\tgene_id "Z1";\n')
+
+        hound_snp.main(
+            [
+                "-f",
+                f"{test_dir}/data/sc3.fa.gz",
+                "-t",
+                f"{test_dir}/data/targets_sc3_me.txt",
+                "-o",
+                temp_dir,
+                "-g",
+                gtf_file,
+                "--stats",
+                "covgene/logSUM",
+                f"{test_dir}/data/params_sc3.json",
+                f"{static_model_dir}/sc3_model.pth",
+                test_vcf_file,
+            ]
+        )
+
+        with h5py.File(f"{temp_dir}/scores.h5", "r") as h5f:
+            assert h5f["covgene/logSUM"].shape[0] == 0
+            assert np.isnan(h5f["covgene/logSUM_quantiles"][:]).all()
+            assert h5f["progress_status"][()] == b"completed"
 
 
 def test_snp_cov_model_gene_scoring(static_model_dir, test_vcf_file):
