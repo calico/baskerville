@@ -938,15 +938,16 @@ def test_refalt_track_swap_keeps_original_labels(tmp_path):
 
 def test_observed_bases():
     from baskerville.gene import Gene
+    from baskerville.snps import _allele_observed_bases
 
     gene = Gene("chr1", "+", {})
     gene.add_exon(10, 50)
     gene.add_exon(100, 160)
-    assert gene.observed_bases(0, 200) == 100
-    assert gene.observed_bases(0, 200, span=True) == 150
-    assert gene.observed_bases(30, 90) == 40
-    assert gene.observed_bases(0, 200, indel_size=-20, var_pos=20) == 80
-    assert gene.observed_bases(0, 140, indel_size=-20, var_pos=20) == 80
+    assert _allele_observed_bases(gene, 0, 200) == 100
+    assert _allele_observed_bases(gene, 0, 200, span=True) == 150
+    assert _allele_observed_bases(gene, 30, 90) == 40
+    assert _allele_observed_bases(gene, 0, 200, indel_size=-20, var_pos=20) == 80
+    assert _allele_observed_bases(gene, 0, 140, indel_size=-20, var_pos=20) == 80
 
 
 def test_compute_scores_cov_logfc_protocol():

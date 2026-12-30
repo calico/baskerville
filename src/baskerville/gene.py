@@ -54,32 +54,19 @@ class Gene:
         exon_ends = [exon.end for exon in self.exons]
         return min(exon_starts), max(exon_ends)
 
-    def allele_intervals(self, span=False, indel_size=0, var_pos=0):
-        """Yield (start, end, offset) exon or span parts in allele coordinates."""
-        intervals = (
-            [self.span()] if span else ((e.begin, e.end) for e in self.get_exons())
-        )
-        down_start = var_pos + max(-indel_size, 0)
-        for start, end in intervals:
-            parts = (
-                [(start, end, 0)]
-                if indel_size == 0
-                else [
-                    (start, min(end, var_pos), 0),
-                    (max(start, down_start), end, indel_size),
-                ]
-            )
-            for part in parts:
-                if part[0] < part[1]:
-                    yield part
+    def intervals(self, span=False):
+        """Return merged exon or span (start, end) tuples."""
+        if span:
+            return [self.span()]
+        return [(e.begin, e.end) for e in self.get_exons()]
 
-    def observed_bases(self, seq_start, seq_len, span=False, indel_size=0, var_pos=0):
+    def observed_bases(self, seq_start, seq_len, span=False):
         """Count exon or span bases overlapping [seq_start, seq_start + seq_len)."""
-        total = 0
-        for start, end, offset in self.allele_intervals(span, indel_size, var_pos):
-            win_start = seq_start - offset
-            total += max(0, min(end, win_start + seq_len) - max(start, win_start))
-        return total
+        seq_end = seq_start + seq_len
+        return sum(
+            max(0, min(end, seq_end) - max(start, seq_start))
+            for start, end in self.intervals(span)
+        )
 
     def output_slice(
         self,
@@ -95,11 +82,8 @@ class Gene:
         Exons use that rule only with majority_overlap=True; otherwise any
         overlap counts. Bins are clipped to the prediction window.
         """
-        intervals = (
-            [self.span()] if span else ((e.begin, e.end) for e in self.get_exons())
-        )
         gene_slice = []
-        for start, end in intervals:
+        for start, end in self.intervals(span):
             slice_start, slice_end = interval_output_slice(
                 start,
                 end,

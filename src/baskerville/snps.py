@@ -487,7 +487,8 @@ def score_snps(args):
                                         else 0
                                     )
                                     exon_bins = (
-                                        gene.observed_bases(
+                                        _allele_observed_bases(
+                                            gene,
                                             gsc.pstart,
                                             gsc.pend - gsc.pstart,
                                             getattr(args, "span", False),
@@ -804,7 +805,8 @@ def score_gene_snps(args):
                                     else 0
                                 )
                                 exon_bins = (
-                                    gene.observed_bases(
+                                    _allele_observed_bases(
+                                        gene,
                                         gsc.pstart,
                                         gsc.pend - gsc.pstart,
                                         getattr(args, "span", False),
@@ -1561,6 +1563,34 @@ def predict_variant(
     return torch.stack(ref_cov), torch.stack(alt_cov), rp_gene, ap_gene, score_gom
 
 
+def _allele_intervals(gene, span=False, indel_size=0, var_pos=0):
+    """Yield (start, end, offset) exon or span parts in allele coordinates."""
+    down_start = var_pos + max(-indel_size, 0)
+    for start, end in gene.intervals(span):
+        parts = (
+            [(start, end, 0)]
+            if indel_size == 0
+            else [
+                (start, min(end, var_pos), 0),
+                (max(start, down_start), end, indel_size),
+            ]
+        )
+        for part in parts:
+            if part[0] < part[1]:
+                yield part
+
+
+def _allele_observed_bases(
+    gene, seq_start, seq_len, span=False, indel_size=0, var_pos=0
+):
+    """Count exon or span bases overlapping [seq_start, seq_start + seq_len)."""
+    total = 0
+    for start, end, offset in _allele_intervals(gene, span, indel_size, var_pos):
+        win_start = seq_start - offset
+        total += max(0, min(end, win_start + seq_len) - max(start, win_start))
+    return total
+
+
 def frame_gene_masks(
     gsc,
     output_stride,
@@ -1592,8 +1622,8 @@ def frame_gene_masks(
     seq_len = gsc.pend - gsc.pstart
     gom = torch.zeros(1, len(gsc.genes), output_length, dtype=torch.bool, device=device)
     for gi, gene in enumerate(gsc.genes):
-        for part_start, part_end, offset in gene.allele_intervals(
-            span, indel_size, var_pos
+        for part_start, part_end, offset in _allele_intervals(
+            gene, span, indel_size, var_pos
         ):
             slice_start, slice_end = interval_output_slice(
                 part_start,
