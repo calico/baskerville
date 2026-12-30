@@ -186,6 +186,10 @@ hound_eval -o eval_out --rc params.json train_out/model_best.pth data_me
 
 `eval_out/acc.txt` contains the coverage accuracy metrics for each track.
 
-Add `--genes_gtf genes.gtf` to score gene expression from the same coverage predictions. The targets table selects tracks with its binary `gene` column, or by `assay` (RNA, RNA3, CAGE). Include both members of each strand pair. GTF scoring uses full-resolution exon bins. Use `--span` for whole genes and `--seq_step N` to score genes on every Nth window.
+Add `--genes_gtf genes.gtf` to score expression from full-resolution coverage. Select both strands of each pair with the binary `gene` column, or omit it to select RNA, RNA3 and CAGE by `assay`.
+
+RNA divides observed exon coverage by observed exon length in bins (`observed_exon_bp / pool_width`). RNA3 and CAGE sum coverage over observed exon bins without extrapolating to unobserved regions. Both rules apply before log₂(x + 1), or log₂(x / c + 1) when `--pseudo_qtl` sets each track's offset `c` from that quantile of positive measured targets. For tracks selected by `gene` without an assay label, the `description` prefix before `:` identifies RNA3 and CAGE. Other tracks use the RNA rule.
+
+Eligible intervals are written to `genes.bed`. Intervals overlapping another gene on the same strand are excluded. Overlapping windows downweight shared bins by base coverage multiplicity. Use `--span` to replace exons with gene spans for all assays and `--seq_step N` to score every Nth window.
 
 GTF scoring writes `covgene_*` outputs, following the `covgene/` variant scores: per-track `acc_covgene.txt`, per-gene `covgene_metrics.tsv`, and `covgene_*.tsv.gz` matrices. A native gene head writes `gene_*` outputs: `acc_gene.txt`, and with `--save`, `gene_preds.tsv.gz` and `gene_targets.tsv.gz`.

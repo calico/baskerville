@@ -30,7 +30,7 @@ from baskerville import snps
 from baskerville import vcf
 from baskerville.vcf import SNPCluster
 from baskerville.gene import Transcriptome, find_overlapping_genes
-from baskerville.snps import build_gene_masks
+from baskerville.snps import allele_observed_bases, build_gene_masks
 import pysam
 
 """
@@ -235,32 +235,12 @@ def main(argv=None):
         )
         gene_stats = []
 
-    # gene-track masks for covgene/ slicing
+    # gene-track strand indices for covgene/ slicing (aligned to targets_strand_df)
     if score_genes and covgene_stats:
-        gene_mask = torch.tensor(
-            dataset.gene_track_mask(targets_df),
-            dtype=torch.bool,
-            device=seqnn_model.device,
+        plus_mask, minus_mask = (
+            torch.tensor(idx, dtype=torch.long, device=seqnn_model.device)
+            for idx in dataset.gene_strand_indices(targets_df)
         )
-        if "strand_pair" in targets_df.columns:
-            plus_mask = (
-                torch.tensor(
-                    (targets_df.strand != "-").values,
-                    dtype=torch.bool,
-                    device=seqnn_model.device,
-                )
-                & gene_mask
-            )
-            minus_mask = (
-                torch.tensor(
-                    (targets_df.strand != "+").values,
-                    dtype=torch.bool,
-                    device=seqnn_model.device,
-                )
-                & gene_mask
-            )
-        else:
-            plus_mask = minus_mask = gene_mask
         gene_mask_strand = dataset.gene_track_mask(targets_strand_df)
     else:
         plus_mask = minus_mask = None
@@ -453,9 +433,13 @@ def main(argv=None):
                     seqnn_model.device,
                 )
                 gene_strands = [g.strand for g in genes]
+                gene_bins = [
+                    g.observed_bases(pstart, pred_length) / output_stride for g in genes
+                ]
             else:
                 gom = gp = None
                 gene_strands = None
+                gene_bins = None
 
             # Process reference sequence
             ref_1hot = np.expand_dims(ref_seq_1hot, axis=0)
@@ -471,6 +455,7 @@ def main(argv=None):
                     plus_mask=plus_mask,
                     minus_mask=minus_mask,
                     gene_strands=gene_strands,
+                    gene_bins=gene_bins,
                 )
                 for stat in cov_stats:
                     ref_group[stat][si] = ref_result.cov[stat]
@@ -489,15 +474,42 @@ def main(argv=None):
             alt_group["seqs"][si] = alt_1hot[0, :, mut_start:mut_end].astype("bool")
 
             if gom is not None:
+                variant = variants[si]
+                indel_size = variant.indel_size()
+                if indel_size != 0:
+                    alt_gom, alt_gp = build_gene_masks(
+                        genes,
+                        pstart,
+                        pred_length,
+                        output_stride,
+                        output_length,
+                        seqnn_model.device,
+                        indel_size=indel_size,
+                        var_pos=variant.pos,
+                    )
+                    alt_gene_bins = [
+                        allele_observed_bases(
+                            g,
+                            pstart,
+                            pred_length,
+                            indel_size=indel_size,
+                            var_pos=variant.pos,
+                        )
+                        / output_stride
+                        for g in genes
+                    ]
+                else:
+                    alt_gom, alt_gp, alt_gene_bins = gom, gp, gene_bins
                 alt_result = ism_analyzer.compute(
                     alt_seq_1hot,
                     mut_start,
                     mut_end,
-                    gene_out_mask=gom,
-                    gene_presence=gp,
+                    gene_out_mask=alt_gom,
+                    gene_presence=alt_gp,
                     plus_mask=plus_mask,
                     minus_mask=minus_mask,
                     gene_strands=gene_strands,
+                    gene_bins=alt_gene_bins,
                 )
                 for stat in cov_stats:
                     alt_group[stat][si] = alt_result.cov[stat]

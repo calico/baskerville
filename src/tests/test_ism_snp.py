@@ -312,6 +312,77 @@ def test_ism_snp_bfloat16(static_model_dir, capsys):
         assert "WARNING: --mix_dtype bfloat16" in capsys.readouterr().err
 
 
+def test_ism_snp_indel_uses_allele_mask_and_bins(static_model_dir, monkeypatch):
+    """Alternate-allele ISM adjusts both gene_out_mask and gene_bins for indels."""
+    import gzip
+
+    from baskerville import ism
+
+    test_dir = str(pathlib.Path(__file__).parent)
+    with tempfile.TemporaryDirectory() as temp_dir:
+        with gzip.open(f"{test_dir}/data/sc3.fa.gz", "rt") as fin:
+            lines = [line.strip() for line in fin]
+        chrom = lines[0][1:].split()[0]
+        seq = "".join(lines[1:])
+        # Anchor at 1-based pos 8001 (0-based 8000): delete 32 bases overlapping an exon.
+        ref_allele = seq[8000:8033]
+        alt_allele = ref_allele[0]
+        vcf_file = f"{temp_dir}/del.vcf"
+        with open(vcf_file, "w") as fout:
+            fout.write("##fileformat=VCFv4.2\n")
+            fout.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n")
+            fout.write(f"{chrom}\t8001\tdel32\t{ref_allele}\t{alt_allele}\t.\t.\t.\n")
+
+        gtf_file = f"{temp_dir}/exon.gtf"
+        # 64-bp exon [8001, 8065) -> 2 bins on ref, 1 bin (32 bp) after 32-bp deletion.
+        with open(gtf_file, "w") as fout:
+            fout.write(f'{chrom}\tt\texon\t8002\t8065\t.\t+\t.\tgene_id "g1";\n')
+
+        calls = []
+        orig_compute = ism.ISM.compute
+
+        def spy(self, *args, **kwargs):
+            calls.append(
+                (
+                    kwargs["gene_out_mask"].clone(),
+                    kwargs["gene_presence"].clone(),
+                    list(kwargs["gene_bins"]),
+                )
+            )
+            return orig_compute(self, *args, **kwargs)
+
+        monkeypatch.setattr(ism.ISM, "compute", spy)
+
+        hound_ism_snp.main(
+            [
+                "-f",
+                f"{test_dir}/data/sc3.fa.gz",
+                "-t",
+                f"{test_dir}/data/targets_sc3_me.txt",
+                "-o",
+                temp_dir,
+                "-g",
+                gtf_file,
+                "-l",
+                "2",
+                "--stats",
+                "covgene/logFC",
+                f"{test_dir}/data/params_sc3.json",
+                f"{static_model_dir}/sc3_model.pth",
+                vcf_file,
+            ]
+        )
+
+        assert len(calls) == 2
+        ref_gom, ref_gp, ref_bins = calls[0]
+        alt_gom, alt_gp, alt_bins = calls[1]
+        assert ref_gp.tolist() == [[True]]
+        assert alt_gp.tolist() == [[True]]
+        assert ref_bins[0] == pytest.approx(2.0)
+        assert alt_bins[0] == pytest.approx(1.0)
+        assert alt_gom[0, 0].sum().item() == ref_gom[0, 0].sum().item() - 1
+
+
 @pytest.mark.parametrize(
     "extra_flags,expected",
     [
