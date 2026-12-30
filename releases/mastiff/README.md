@@ -1,5 +1,7 @@
 # Mastiff — Pan-mammalian Gene-regulatory State Space Models
 
+<img src="mastiff_logo.png" width="200" />
+
 Mastiff predicts functional genomics coverage at **16 bp resolution** from
 **786 kb** input sequences. Mastiff builds on the Cerberus architecture but
 runs the Hydra blocks at 128 bp resolution followed by a U-Net decoder for
