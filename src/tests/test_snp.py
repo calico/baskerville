@@ -14,6 +14,7 @@ import torch
 from baskerville.scripts import hound_snp
 from baskerville.scripts.hound_snp_folds import build_snp_cmd
 from baskerville import dna
+from baskerville import snps
 from baskerville.snps import (
     parse_mix_dtype,
     partition_snp_stats,
@@ -728,9 +729,14 @@ def test_snp_folds_passes_compile():
 
 
 def test_snp_folds_passes_allow_tf32():
-    args = argparse.Namespace(allow_tf32=True, params_file="p.json", vcf_file="v.vcf")
+    args = argparse.Namespace(
+        mix_dtype="float32", allow_tf32=True, params_file="p.json", vcf_file="v.vcf"
+    )
     assert "--allow_tf32" in build_snp_cmd(args, "m.pth", 0, 1).split()
     args.allow_tf32 = False
+    assert "--allow_tf32" not in build_snp_cmd(args, "m.pth", 0, 1).split()
+    args.allow_tf32 = True
+    args.mix_dtype = "bfloat16"
     assert "--allow_tf32" not in build_snp_cmd(args, "m.pth", 0, 1).split()
 
 
@@ -743,28 +749,30 @@ def test_snp_folds_passes_allow_tf32():
     ],
 )
 def test_snp_cli_configures_float32_precision(
-    monkeypatch, tmp_path, extra_flags, expected
+    static_model_dir, test_vcf_file, monkeypatch, tmp_path, extra_flags, expected
 ):
     """hound_snp enforces strict IEEE under float32 unless --allow_tf32 is passed."""
+    test_dir = str(pathlib.Path(__file__).parent)
     calls = []
     monkeypatch.setattr(
-        hound_snp,
+        snps,
         "configure_float32_precision",
         lambda *, strict_ieee: calls.append(strict_ieee),
     )
-    monkeypatch.setattr(hound_snp, "score_snps", lambda args: None)
     hound_snp.main(
         [
             "-f",
-            "g.fa",
+            f"{test_dir}/data/sc3.fa.gz",
             "-t",
-            "t.txt",
+            f"{test_dir}/data/targets_sc3_me.txt",
             "-o",
             str(tmp_path),
+            "--stats",
+            "logSUM",
             *extra_flags,
-            "p.json",
-            "m.pth",
-            "v.vcf",
+            f"{test_dir}/data/params_sc3.json",
+            f"{static_model_dir}/sc3_model.pth",
+            test_vcf_file,
         ]
     )
     assert calls == expected
@@ -787,6 +795,9 @@ def test_snp_warns_for_hydra3_under_float32(
         orig_init(self, *args, **kwargs)
         self.model._dummy_hydra3 = _DummyHydra3()
 
+    monkeypatch.setattr(
+        snps, "configure_float32_precision", lambda *, strict_ieee: None
+    )
     monkeypatch.setattr(seqnn.SeqNN, "__init__", _init_with_hydra3)
     test_dir = str(pathlib.Path(__file__).parent)
     hound_snp.main(

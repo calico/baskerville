@@ -42,8 +42,9 @@ def configure_float32_precision(strict_ieee: bool = True) -> None:
     torch.set_float32_matmul_precision("highest" if strict_ieee else "high")
 
     os.environ["TRITON_F32_DEFAULT"] = precision
+    triton_home = Path(os.environ.get("TRITON_HOME") or Path.home())
     cache_dir = Path(
-        os.environ.get("TRITON_CACHE_DIR") or (Path.home() / ".triton" / "cache")
+        os.environ.get("TRITON_CACHE_DIR") or (triton_home / ".triton" / "cache")
     )
     if cache_dir.name in ("ieee", "tf32"):
         cache_dir = cache_dir.parent

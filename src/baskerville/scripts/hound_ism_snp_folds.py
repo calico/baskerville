@@ -557,7 +557,9 @@ def build_ism_snp_cmd(args, model_file, out_dir):
     if args.mix_dtype != "float32":
         cmd_parts.extend(["-m", args.mix_dtype])
 
-    if getattr(args, "allow_tf32", False):
+    if getattr(args, "mix_dtype", "float32") == "float32" and getattr(
+        args, "allow_tf32", False
+    ):
         cmd_parts.append("--allow_tf32")
 
     if args.compile:

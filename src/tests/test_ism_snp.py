@@ -448,3 +448,6 @@ def test_ism_snp_folds_passes_allow_tf32():
     assert "--allow_tf32" in build_ism_snp_cmd(args, "m.pth", "out").split()
     args.allow_tf32 = False
     assert "--allow_tf32" not in build_ism_snp_cmd(args, "m.pth", "out").split()
+    args.allow_tf32 = True
+    args.mix_dtype = "bfloat16"
+    assert "--allow_tf32" not in build_ism_snp_cmd(args, "m.pth", "out").split()

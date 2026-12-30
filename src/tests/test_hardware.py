@@ -17,11 +17,21 @@ from baskerville.layers import Hydra3
 def restore_tf32_flags():
     """Snapshot and restore global PyTorch TF32 flags around precision tests."""
     cudnn_allow = torch.backends.cudnn.allow_tf32
+    cudnn_fp32 = {
+        attr: getattr(torch.backends.cudnn, attr).fp32_precision
+        for attr in ("conv", "rnn")
+        if hasattr(getattr(torch.backends.cudnn, attr, None), "fp32_precision")
+    }
     matmul_allow = torch.backends.cuda.matmul.allow_tf32
+    matmul_fp32 = getattr(torch.backends.cuda.matmul, "fp32_precision", None)
     matmul_prec = torch.get_float32_matmul_precision()
     yield
     torch.backends.cudnn.allow_tf32 = cudnn_allow
+    for attr, val in cudnn_fp32.items():
+        getattr(torch.backends.cudnn, attr).fp32_precision = val
     torch.backends.cuda.matmul.allow_tf32 = matmul_allow
+    if matmul_fp32 is not None:
+        torch.backends.cuda.matmul.fp32_precision = matmul_fp32
     torch.set_float32_matmul_precision(matmul_prec)
 
 
@@ -67,8 +77,9 @@ def test_configure_float32_precision_strict_ieee_and_tf32(
 def test_configure_float32_precision_triton_cache_scoping(
     monkeypatch, tmp_path, restore_tf32_flags
 ):
-    """TRITON_CACHE_DIR defaults under ~/.triton/cache and does not nest on repeated calls."""
+    """TRITON_CACHE_DIR honors TRITON_HOME, defaults under ~/.triton/cache, and does not nest."""
     monkeypatch.delenv("TRITON_CACHE_DIR", raising=False)
+    monkeypatch.delenv("TRITON_HOME", raising=False)
     monkeypatch.delenv("TRITON_F32_DEFAULT", raising=False)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
 
@@ -86,6 +97,22 @@ def test_configure_float32_precision_triton_cache_scoping(
         Path(os.environ["TRITON_CACHE_DIR"]) == tmp_path / ".triton" / "cache" / "tf32"
     )
 
+    # TRITON_HOME overrides Path.home() when TRITON_CACHE_DIR is unset.
+    monkeypatch.delenv("TRITON_CACHE_DIR", raising=False)
+    triton_home = tmp_path / "custom_home"
+    monkeypatch.setenv("TRITON_HOME", str(triton_home))
+    configure_float32_precision(strict_ieee=True)
+    assert (
+        Path(os.environ["TRITON_CACHE_DIR"])
+        == triton_home / ".triton" / "cache" / "ieee"
+    )
+
+    # Explicit TRITON_CACHE_DIR takes precedence over TRITON_HOME.
+    explicit_cache = tmp_path / "explicit_cache"
+    monkeypatch.setenv("TRITON_CACHE_DIR", str(explicit_cache))
+    configure_float32_precision(strict_ieee=True)
+    assert Path(os.environ["TRITON_CACHE_DIR"]) == explicit_cache / "ieee"
+
 
 def test_configure_float32_precision_legacy_pytorch_fallback(monkeypatch, tmp_path):
     """Falls back cleanly to allow_tf32 when fp32_precision attrs are absent."""
@@ -100,6 +127,7 @@ def test_configure_float32_precision_legacy_pytorch_fallback(monkeypatch, tmp_pa
         torch, "set_float32_matmul_precision", recorded_matmul_prec.append
     )
     monkeypatch.setenv("TRITON_CACHE_DIR", str(tmp_path))
+    monkeypatch.delenv("TRITON_F32_DEFAULT", raising=False)
 
     configure_float32_precision(strict_ieee=True)
     assert fake_cudnn.allow_tf32 is False

@@ -684,7 +684,9 @@ def build_snp_cmd(args, model_file, start_i, end_i, out_dir=None, fold_cross=Non
     if hasattr(args, "mix_dtype") and args.mix_dtype != "float32":
         cmd_parts.extend(["-m", args.mix_dtype])
 
-    if getattr(args, "allow_tf32", False):
+    if getattr(args, "mix_dtype", "float32") == "float32" and getattr(
+        args, "allow_tf32", False
+    ):
         cmd_parts.append("--allow_tf32")
 
     if hasattr(args, "compile") and args.compile:
