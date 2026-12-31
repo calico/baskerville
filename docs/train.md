@@ -108,7 +108,7 @@ Three keys under `train` configure sequence augmentation during training:
 - `augment_shift` (int, default `1`): randomly shift sequences by up to this many base pairs.
 - `augment_crop` (bool, default `false`): randomly jitter the crop position across whole pooled bins when the stored dataset is wider than `model.seq_length`.
 
-To train with crop jitter, generate the dataset with `hound_data -l` set wider than `model.seq_length` so the difference is divisible by `2 * pool_width`, and set `"augment_crop": true` under `train`. `SeqDataset` derives the margin automatically from `statistics.json["seq_length"]` and `model.seq_length`, center-cropping during evaluation and BatchNorm refreshes and sampling random whole-bin crops during training. Existing legacy datasets that carry a nonzero `"pad_bp"` in `statistics.json` migrate in metadata by expanding `sequences.bed` intervals by `+/- pad_bp` and removing `"pad_bp"` from `statistics.json`.
+To train with crop jitter, generate the dataset with `hound_data -l` set wider than `model.seq_length` so the difference is divisible by `2 * pool_width`, and set `"augment_crop": true` under `train`. `SeqDataset` derives the margin automatically from `statistics.json["seq_length"]` and `model.seq_length`, center-cropping during evaluation and quantile-map calibration and sampling random whole-bin crops during training. Existing legacy datasets that carry a nonzero `"pad_bp"` in `statistics.json` migrate in metadata by expanding `sequences.bed` intervals by `+/- pad_bp` and removing `"pad_bp"` from `statistics.json`.
 
 ### Per-track loss weights
 

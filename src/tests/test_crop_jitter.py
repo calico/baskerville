@@ -350,6 +350,19 @@ def test_seq_dataset_crop_validation_guards(tmp_path):
     )
     assert ds_explicit.seq_length == 24
     assert ds_explicit.target_length == 6
+    # Explicit extra_crop_bp=0 suppresses seq_length auto-cropping
+    ds_zero_override = SeqDataset(
+        str(tmp_path),
+        split_label="fold0",
+        mode="eval",
+        seq_length=16,
+        extra_crop_bp=0,
+        extra_crop_bins=0,
+    )
+    assert ds_zero_override.extra_crop_bp == 0
+    assert ds_zero_override.extra_crop_bins == 0
+    assert ds_zero_override.seq_length == 32
+    assert ds_zero_override.target_length == 8
     with pytest.raises(ValueError, match="divisible"):
         SeqDataset(
             str(tmp_path),
@@ -370,10 +383,89 @@ def test_seq_dataset_crop_validation_guards(tmp_path):
         )
 
 
+def test_seq_dataset_data_crop_bp_and_cropping1d_alignment(tmp_path):
+    """Wider dataset with stored data_crop_bp > 0 and Cropping1D extra_crop_bins stays base-pair aligned."""
+    # Stored DNA: 64 bp (bins 0..15, pool_width=4); data_crop_bp=8 (2 bins/side) ->
+    # stored targets cover genomic bins 2..13 (12 bins, target values 0..11).
+    # Model seq_length=48 -> auto_crop_bp=8 (2 bins/side); extra_crop_bins=3 adds
+    # 1 extra internal model crop bin/side -> target_length=6.
+    # For genomic seq start s_bin = 2 - shift_bin (shift_bin in [-2, 2]):
+    #   model input covers genomic bins [s_bin, s_bin + 12)
+    #   after data_crop_bp (2 bins) + extra internal crop (1 bin) = 3 bins/side,
+    #   predicted targets cover genomic bins [s_bin + 3, s_bin + 9), which equals
+    #   stored target bins [s_bin + 1, s_bin + 7) = [3 - shift_bin, 9 - shift_bin).
+    _write_synthetic_dataset(tmp_path, stored_seq_len=64, pool_width=4, crop_bp=8)
+
+    ds_eval = SeqDataset(
+        str(tmp_path),
+        split_label="fold0",
+        mode="eval",
+        seq_length=48,
+        extra_crop_bins=3,
+    )
+    assert ds_eval.seq_length == 48
+    assert ds_eval.extra_crop_bp == 8
+    assert ds_eval.extra_crop_bins == 3
+    assert ds_eval.target_length == 6
+    item_eval = ds_eval[0]
+    assert int(item_eval.sequence[:, 0].argmax().item()) == 2 % 4
+    np.testing.assert_array_equal(
+        item_eval.coverage_targets[0].numpy(), np.arange(3, 9, dtype=np.float16)
+    )
+
+    ds_train = SeqDataset(
+        str(tmp_path),
+        split_label="fold0",
+        mode="train",
+        seq_length=48,
+        extra_crop_bins=3,
+        augment_rc=False,
+        augment_shift=0,
+        augment_crop=True,
+    )
+    np.random.seed(11)
+    seen_shifts = set()
+    for _ in range(80):
+        item = ds_train[0]
+        first_tgt_bin = int(item.coverage_targets[0, 0].item())
+        shift_bin = 3 - first_tgt_bin
+        seen_shifts.add(shift_bin)
+        expected_seq_bin = 2 - shift_bin
+        assert int(item.sequence[:, 0].argmax().item()) == expected_seq_bin % 4
+        np.testing.assert_array_equal(
+            item.coverage_targets[0].numpy(),
+            np.arange(first_tgt_bin, first_tgt_bin + 6, dtype=np.float16),
+        )
+    assert seen_shifts == {-2, -1, 0, 1, 2}
+
+
 def test_seq_dataset_gene_only_checks_empty_genes_after_crop(tmp_path):
-    """A gene-only sequence whose exons lie solely in cropped flanks raises ValueError."""
+    """Gene-only auto-crop preserves interior genes and rejects sequences whose exons lie solely in cropped flanks."""
+    # Valid interior gene survives auto-crop and slices gene_out_mask accurately
+    interior_dir = tmp_path / "interior"
+    interior_dir.mkdir()
     _write_synthetic_dataset(
-        tmp_path,
+        interior_dir,
+        stored_seq_len=32,
+        pool_width=4,
+        num_targets=0,
+        include_genes=True,
+        gene_bin=4,
+    )
+    ds_ok = SeqDataset(
+        str(interior_dir), split_label="fold0", mode="eval", seq_length=16
+    )
+    item_ok = ds_ok[0]
+    assert item_ok.sequence.shape == (4, 16)
+    assert item_ok.gene_out_mask.shape == (1, 4)
+    assert item_ok.gene_out_mask[0, 2].item() is True
+    assert item_ok.gene_presence[0].item() is True
+
+    # Flank-only gene raises ValueError after cropping
+    flank_dir = tmp_path / "flank"
+    flank_dir.mkdir()
+    _write_synthetic_dataset(
+        flank_dir,
         stored_seq_len=32,
         pool_width=4,
         num_targets=0,
@@ -382,13 +474,15 @@ def test_seq_dataset_gene_only_checks_empty_genes_after_crop(tmp_path):
     )
 
     # Auto-cropped via seq_length (center crop [2:6] removes bin 0)
-    ds_auto = SeqDataset(str(tmp_path), split_label="fold0", mode="eval", seq_length=16)
+    ds_auto = SeqDataset(
+        str(flank_dir), split_label="fold0", mode="eval", seq_length=16
+    )
     with pytest.raises(ValueError, match="Sequence 0 has no valid genes"):
         _ = ds_auto[0]
 
     # Explicit extra_crop_bins (center crop [1:7] removes bin 0)
     ds_extra = SeqDataset(
-        str(tmp_path), split_label="fold0", mode="eval", extra_crop_bins=1
+        str(flank_dir), split_label="fold0", mode="eval", extra_crop_bins=1
     )
     with pytest.raises(ValueError, match="Sequence 0 has no valid genes"):
         _ = ds_extra[0]
