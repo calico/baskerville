@@ -54,6 +54,20 @@ class Gene:
         exon_ends = [exon.end for exon in self.exons]
         return min(exon_starts), max(exon_ends)
 
+    def intervals(self, span=False):
+        """Return merged exon or span (start, end) tuples."""
+        if span:
+            return [self.span()]
+        return [(e.begin, e.end) for e in self.get_exons()]
+
+    def observed_bases(self, seq_start, seq_len, span=False):
+        """Count exon or span bases overlapping [seq_start, seq_start + seq_len)."""
+        seq_end = seq_start + seq_len
+        return sum(
+            max(0, min(end, seq_end) - max(start, seq_start))
+            for start, end in self.intervals(span)
+        )
+
     def output_slice(
         self,
         seq_start,
@@ -64,22 +78,19 @@ class Gene:
     ):
         """Return sorted, unique output bins for the gene span or exon union.
 
-        Spans always round boundaries to the nearest bin (ties to even).
-        Exons use that rule only with majority_overlap=True; otherwise any
-        overlap counts. Bins are clipped to the prediction window.
+        Boundaries use any overlap when majority_overlap=False, or nearest-bin
+        rounding (ties to even) when True. Bins are clipped to the prediction
+        window.
         """
-        intervals = (
-            [self.span()] if span else ((e.begin, e.end) for e in self.get_exons())
-        )
         gene_slice = []
-        for start, end in intervals:
+        for start, end in self.intervals(span):
             slice_start, slice_end = interval_output_slice(
                 start,
                 end,
                 seq_start,
                 seq_len,
                 model_stride,
-                majority_overlap=span or majority_overlap,
+                majority_overlap=majority_overlap,
             )
             gene_slice.extend(range(slice_start, slice_end))
         return np.unique(gene_slice)
