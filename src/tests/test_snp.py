@@ -20,6 +20,7 @@ from baskerville.snps import (
     realign_preds,
     stitch_preds,
     frame_gene_masks,
+    SNPCluster,
 )
 
 
@@ -383,6 +384,43 @@ def test_snp_covgene_only_gene_tracks(static_model_dir, test_vcf_file, center_ge
         for name in ["targets_cov.txt", "targets_covgene.txt"]:
             out_df = pd.read_csv(f"{temp_dir}/{name}", sep="\t", index_col=0)
             assert list(out_df.identifier) == ["H3K4ME3_S0"]
+
+
+def test_snp_covgene_gene_desert(static_model_dir, test_vcf_file, monkeypatch):
+    """covgene/-only runs skip clusters without genes and finish with empty outputs."""
+
+    def no_predict(*args):
+        raise AssertionError("gene-less cluster was scored")
+
+    monkeypatch.setattr(SNPCluster, "get_1hots", no_predict)
+    test_dir = str(pathlib.Path(__file__).parent)
+    with tempfile.TemporaryDirectory() as temp_dir:
+        gtf_file = f"{temp_dir}/desert.gtf"
+        with open(gtf_file, "w") as gtf_out:
+            gtf_out.write('chrZ\tSGD\texon\t335\t649\t.\t+\t.\tgene_id "Z1";\n')
+
+        hound_snp.main(
+            [
+                "-f",
+                f"{test_dir}/data/sc3.fa.gz",
+                "-t",
+                f"{test_dir}/data/targets_sc3_me.txt",
+                "-o",
+                temp_dir,
+                "-g",
+                gtf_file,
+                "--stats",
+                "covgene/logSUM",
+                f"{test_dir}/data/params_sc3.json",
+                f"{static_model_dir}/sc3_model.pth",
+                test_vcf_file,
+            ]
+        )
+
+        with h5py.File(f"{temp_dir}/scores.h5", "r") as h5f:
+            assert h5f["covgene/logSUM"].shape[0] == 0
+            assert np.isnan(h5f["covgene/logSUM_quantiles"][:]).all()
+            assert h5f["progress_status"][()] == b"completed"
 
 
 def test_snp_cov_model_gene_scoring(static_model_dir, test_vcf_file):
@@ -934,3 +972,146 @@ def test_refalt_track_swap_keeps_original_labels(tmp_path):
         pd.testing.assert_frame_equal(
             pd.read_csv(path, sep="\t", index_col=0), targets.loc[indices]
         )
+
+
+def test_observed_bases():
+    from baskerville.gene import Gene
+    from baskerville.snps import allele_observed_bases
+
+    gene = Gene("chr1", "+", {})
+    gene.add_exon(10, 50)
+    gene.add_exon(100, 160)
+    assert allele_observed_bases(gene, 0, 200) == 100
+    assert allele_observed_bases(gene, 0, 200, span=True) == 150
+    assert allele_observed_bases(gene, 30, 90) == 40
+    assert allele_observed_bases(gene, 0, 200, indel_size=-20, var_pos=20) == 80
+    assert allele_observed_bases(gene, 0, 140, indel_size=-20, var_pos=20) == 80
+
+
+def test_gene_strand_indices_and_score_gene_cov_nonadjacent_pairs():
+    from baskerville import dataset
+    from baskerville.gene import Gene
+    from baskerville.snps import score_gene_cov
+
+    targets = pd.DataFrame(
+        {
+            "identifier": ["RNA+", "RNA3+", "RNA3-", "RNA-"],
+            "description": ["RNA:a", "RNA3:b", "RNA3:b", "RNA:a"],
+            "assay": ["RNA", "RNA3", "RNA3", "RNA"],
+            "strand_pair": [3, 2, 1, 0],
+            "gene": [1, 1, 1, 1],
+        }
+    )
+    plus_idx, minus_idx = dataset.gene_strand_indices(targets)
+    assert plus_idx.tolist() == [0, 1]
+    assert minus_idx.tolist() == [3, 2]
+    sum_tracks = torch.tensor(dataset.gene_sum_tracks(targets), dtype=torch.bool)
+
+    gene = Gene("chr1", "-", {"gene_id": "g"})
+    gene.add_exon(0, 16)
+    gene_mask = torch.ones(4, dtype=torch.bool)
+    # Give each track a distinct constant value so any column swap is obvious.
+    ref = torch.tensor([1.0, 2.0, 5.0, 3.0]).view(1, 4, 1).repeat(1, 1, 4)
+    alt = 2 * ref
+    scores = score_gene_cov(
+        ref,
+        alt,
+        gene,
+        gene_mask,
+        0,
+        16,
+        4,
+        torch.tensor(minus_idx, dtype=torch.long),
+        ["covgene/logFC"],
+        sum_tracks,
+    )
+    # Slot 0 is RNA- (value 3, density over 4 bins); slot 1 is RNA3- (value 5, sum).
+    expected = np.array(
+        [
+            np.log2(24.0 / 4.0 + 1) - np.log2(12.0 / 4.0 + 1),
+            np.log2(40.0 + 1) - np.log2(20.0 + 1),
+        ],
+        dtype=np.float16,
+    )
+    np.testing.assert_allclose(scores["covgene/logFC"], expected, rtol=1e-3)
+
+
+def test_snp_gene_head_only_without_gene_coverage_tracks(model_gene_dir, test_vcf_file):
+    """gene/logFC succeeds when no coverage tracks have gene=1."""
+    test_dir = str(pathlib.Path(__file__).parent)
+    params_file = f"{test_dir}/data/params_sc3_gene.json"
+    model_file = f"{model_gene_dir}/model_best.pth"
+    fasta_file = f"{test_dir}/data/sc3.fa.gz"
+    gtf_file = f"{test_dir}/data/sc3_genes.gtf"
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        targets_df = pd.read_csv(
+            f"{test_dir}/data/targets_sc3_me.txt", sep="\t", index_col=0
+        )
+        targets_df["gene"] = 0
+        targets_file = f"{temp_dir}/targets.txt"
+        targets_df.to_csv(targets_file, sep="\t")
+
+        hound_snp.main(
+            [
+                "-f",
+                fasta_file,
+                "-t",
+                targets_file,
+                "-o",
+                temp_dir,
+                "-g",
+                gtf_file,
+                "--stats",
+                "gene/logFC",
+                params_file,
+                model_file,
+                test_vcf_file,
+            ]
+        )
+
+        with h5py.File(f"{temp_dir}/scores.h5", "r") as h5f:
+            assert "gene/logFC" in h5f
+            assert len(h5f["snp_idx"]) > 0
+            assert h5f["gene/logFC"].shape[1] == 2
+
+
+def test_build_gene_masks_span_uses_any_overlap():
+    from baskerville.gene import Gene
+    from baskerville.snps import build_gene_masks
+
+    gene = Gene("chr1", "+", {"gene_id": "g"})
+    gene.add_exon(3, 5)
+    gene.add_exon(7, 9)
+    gom, gp = build_gene_masks([gene], 0, 12, 4, 3, "cpu", span=True)
+    assert gp.tolist() == [[True]]
+    assert gom[0, 0].tolist() == [True, True, True]
+
+
+def test_compute_scores_cov_logfc_protocol():
+    from baskerville.snps import compute_scores_cov
+
+    ref = torch.tensor([[[1.0, 3.0], [1.0, 3.0], [1.0, 3.0]]])
+    alt = 2 * ref
+    scores = compute_scores_cov(
+        ref,
+        alt,
+        ["covgene/logFC", "covgene/logSED"],
+        exon_bins=4.0,
+        sum_tracks=[False, True, True],
+    )
+    expected = np.array(
+        [
+            np.log2(8.0 / 4.0 + 1) - np.log2(4.0 / 4.0 + 1),
+            np.log2(8.0 + 1) - np.log2(4.0 + 1),
+            np.log2(8.0 + 1) - np.log2(4.0 + 1),
+        ],
+        dtype=np.float16,
+    )
+    np.testing.assert_allclose(scores["covgene/logFC"], expected, rtol=1e-3)
+    np.testing.assert_allclose(scores["covgene/logSED"], expected, rtol=1e-3)
+
+    cov_scores = compute_scores_cov(ref, alt, ["cov/logFC"])
+    np.testing.assert_allclose(
+        cov_scores["cov/logFC"], np.full(3, expected[1], dtype=np.float16), rtol=1e-3
+    )
