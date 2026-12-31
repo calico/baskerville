@@ -176,5 +176,6 @@ DECISIONS.md
 .claude/
 .codex
 
-# downloaded model weights (only releases/*/verify/ is tracked)
+# downloaded model weights and notebook genomes (only releases/*/verify/ is tracked)
 releases/*/models*/
+releases/*/genomes/
