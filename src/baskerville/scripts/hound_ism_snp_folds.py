@@ -109,6 +109,18 @@ def main():
         help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
     )
     ism_group.add_argument(
+        "--delta_hydra",
+        default=False,
+        action="store_true",
+        help="Exact dual-stream BF16 delta scoring for Hydra (d_state=1) models (strict IEEE FP32 ref + batched BF16 deltas)",
+    )
+    ism_group.add_argument(
+        "--delta_batch_size",
+        default=4,
+        type=int,
+        help="Number of alternate alleles to batch per window under --delta_hydra",
+    )
+    ism_group.add_argument(
         "--compile",
         default=False,
         action="store_true",
@@ -562,6 +574,12 @@ def build_ism_snp_cmd(args, model_file, out_dir):
     ):
         cmd_parts.append("--allow_tf32")
 
+    if getattr(args, "delta_hydra", False):
+        cmd_parts.append("--delta_hydra")
+        delta_batch_size = getattr(args, "delta_batch_size", 4)
+        if delta_batch_size != 4:
+            cmd_parts.extend(["--delta_batch_size", str(delta_batch_size)])
+
     if args.compile:
         cmd_parts.append("--compile")
 
@@ -571,7 +589,7 @@ def build_ism_snp_cmd(args, model_file, out_dir):
         cmd_parts.append("--rc")
 
     if args.shifts != "0":
-        cmd_parts.extend(["--shifts", args.shifts])
+        cmd_parts.append(f"--shifts={args.shifts}")
 
     if args.snp_stats != "logSUM":
         cmd_parts.extend(["--stats", args.snp_stats])

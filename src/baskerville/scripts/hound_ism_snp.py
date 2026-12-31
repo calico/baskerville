@@ -23,7 +23,7 @@ import pandas as pd
 import torch
 
 from baskerville import dataset
-from baskerville.hardware import configure_float32_precision, warn_if_hydra3_float32
+from baskerville.hardware import warn_if_hydra3_float32
 from baskerville import ism
 from baskerville import seqnn
 from baskerville import snps
@@ -98,6 +98,18 @@ def main(argv=None):
         help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
     )
     parser.add_argument(
+        "--delta_hydra",
+        default=False,
+        action="store_true",
+        help="Exact dual-stream BF16 delta scoring for Hydra (d_state=1) models (strict IEEE FP32 ref + batched BF16 deltas)",
+    )
+    parser.add_argument(
+        "--delta_batch_size",
+        default=4,
+        type=int,
+        help="Number of alternate alleles to batch per window under --delta_hydra",
+    )
+    parser.add_argument(
         "--compile",
         default=False,
         action="store_true",
@@ -153,10 +165,12 @@ def main(argv=None):
 
     # parse options
     args.mix_dtype = snps.parse_mix_dtype(args.mix_dtype)
-    if args.mix_dtype == torch.float32:
-        configure_float32_precision(strict_ieee=not args.allow_tf32)
     args.shifts = [int(shift) for shift in args.shifts.split(",")]
     args.snp_stats = args.snp_stats.split(",")
+
+    # partition stats by prefix
+    cov_stats, covgene_stats, gene_stats = snps.partition_snp_stats(args.snp_stats)
+    snps.configure_scoring_precision(args, gene_stats)
 
     if args.mut_up > 0 or args.mut_down > 0:
         args.mut_len = args.mut_up + args.mut_down
@@ -180,9 +194,6 @@ def main(argv=None):
 
     # gene-level scoring
     score_genes = args.genes_gtf is not None
-
-    # partition stats by prefix
-    cov_stats, covgene_stats, gene_stats = snps.partition_snp_stats(args.snp_stats)
 
     # covgene/ only: predict gene tracks only
     if score_genes and covgene_stats and not cov_stats:
@@ -345,6 +356,8 @@ def main(argv=None):
         gene_stats=gene_stats,
         strand_transform=strand_transform,
         head=args.head,
+        delta_hydra=args.delta_hydra,
+        delta_batch_size=args.delta_batch_size,
     )
 
     #################################################################

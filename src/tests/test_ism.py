@@ -337,3 +337,92 @@ class TestISMClass:
             dtype=np.float16,
         )
         np.testing.assert_allclose(results[0]["logFC"][0, 0], expected, rtol=1e-3)
+
+    def test_ism_delta_hydra_parity(self, targets_df):
+        """ISM(..., delta_hydra=True) matches standard strict FP32 with RC, shifts, and covgene."""
+        from baskerville import layers
+
+        params = json.loads(
+            (pathlib.Path(__file__).parent / "data" / "params_sc3.json").read_text()
+        )["model"]
+        params["seq_length"] = 4096
+        params["trunk"].append(
+            dict(
+                name="HydraTower",
+                channels=32,
+                repeat=1,
+                d_state=1,
+                headdim=8,
+                chunk_size=16,
+            )
+        )
+        torch.manual_seed(0)
+        model = seqnn.SeqNN(params)
+        model.set_device("cpu")
+        model.model.eval()
+        with torch.no_grad():
+            for m in model.model.modules():
+                if isinstance(m, layers.Hydra):
+                    m.A_log.uniform_(-1.0, 1.0)
+        model.ensemble_rc = True
+        model.ensemble_shifts = [-1, 0, 1]
+
+        rng = np.random.default_rng(0)
+        seq_1hot = np.eye(4, dtype=np.float32)[rng.integers(0, 4, size=4096)].T
+        gom = torch.zeros((1, 1, model.output_length()), dtype=torch.bool)
+        gom[0, 0, 20:40] = True
+        gp = torch.ones((1, 1), dtype=torch.bool)
+        gmask = torch.tensor([True, False], dtype=torch.bool)
+
+        ref = ism.ISM(
+            model,
+            targets_df,
+            cov_stats=["cov/logSUM", "cov/logD2"],
+            covgene_stats=["covgene/logFC"],
+            delta_hydra=False,
+        ).compute(
+            seq_1hot,
+            2000,
+            2003,
+            gene_out_mask=gom,
+            gene_presence=gp,
+            plus_mask=gmask,
+            minus_mask=gmask,
+            gene_strands=["+"],
+        )
+        got = ism.ISM(
+            model,
+            targets_df,
+            cov_stats=["cov/logSUM", "cov/logD2"],
+            covgene_stats=["covgene/logFC"],
+            delta_hydra=True,
+            delta_batch_size=3,
+        ).compute(
+            seq_1hot,
+            2000,
+            2003,
+            gene_out_mask=gom,
+            gene_presence=gp,
+            plus_mask=gmask,
+            minus_mask=gmask,
+            gene_strands=["+"],
+        )
+        for stat in ("cov/logSUM", "cov/logD2"):
+            np.testing.assert_allclose(
+                got.cov[stat], ref.cov[stat], atol=1e-3, rtol=1e-3
+            )
+        np.testing.assert_allclose(
+            got.covgene[0]["covgene/logFC"],
+            ref.covgene[0]["covgene/logFC"],
+            atol=1e-3,
+            rtol=1e-3,
+        )
+
+    def test_ism_delta_hydra_rejects_gene_stats(self, targets_df):
+        with pytest.raises(ValueError, match="gene/"):
+            ism.ISM(
+                seqnn_model=None,
+                targets_df=targets_df,
+                gene_stats=["gene/logFC"],
+                delta_hydra=True,
+            )

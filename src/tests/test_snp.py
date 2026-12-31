@@ -1208,3 +1208,162 @@ def test_compute_scores_cov_logfc_protocol():
     np.testing.assert_allclose(
         cov_scores["cov/logFC"], np.full(3, expected[1], dtype=np.float16), rtol=1e-3
     )
+
+
+def test_snp_folds_passes_delta_hydra():
+    args = argparse.Namespace(
+        delta_hydra=True,
+        delta_batch_size=8,
+        shifts="-1,0,1",
+        params_file="p.json",
+        vcf_file="v.vcf",
+    )
+    cmd = build_snp_cmd(args, "m.pth", 0, 1).split()
+    assert "--shifts=-1,0,1" in cmd
+    assert "--delta_hydra" in cmd
+    assert cmd[cmd.index("--delta_batch_size") + 1] == "8"
+    args.delta_batch_size = 4
+    assert "--delta_batch_size" not in build_snp_cmd(args, "m.pth", 0, 1).split()
+    args.delta_hydra = False
+    assert "--delta_hydra" not in build_snp_cmd(args, "m.pth", 0, 1).split()
+
+
+def test_snp_delta_hydra_rejects_allow_tf32(static_model_dir, test_vcf_file, tmp_path):
+    test_dir = str(pathlib.Path(__file__).parent)
+    with pytest.raises(ValueError, match="--allow_tf32"):
+        hound_snp.main(
+            [
+                "-f",
+                f"{test_dir}/data/sc3.fa.gz",
+                "-t",
+                f"{test_dir}/data/targets_sc3_me.txt",
+                "-o",
+                str(tmp_path),
+                "--delta_hydra",
+                "--allow_tf32",
+                f"{test_dir}/data/params_sc3.json",
+                f"{static_model_dir}/sc3_model.pth",
+                test_vcf_file,
+            ]
+        )
+
+
+@pytest.mark.parametrize("center_gene", [False, True])
+def test_snp_delta_hydra_mixed_vcf_parity(tmp_path, center_gene):
+    """hound_snp --delta_hydra matches strict IEEE FP32 on clustered SNVs, MNV, flipped SNP, and indels."""
+    import pysam
+    from baskerville import layers, seqnn
+
+    test_dir = str(pathlib.Path(__file__).parent)
+    fasta_file = f"{test_dir}/data/sc3.fa.gz"
+    gtf_file = f"{test_dir}/data/sc3_genes.gtf"
+    targets_file = f"{test_dir}/data/targets_sc3_me.txt"
+
+    params = json.loads(pathlib.Path(f"{test_dir}/data/params_sc3.json").read_text())
+    params["model"]["trunk"].append(
+        dict(
+            name="HydraTower",
+            channels=32,
+            repeat=1,
+            d_state=1,
+            headdim=8,
+            chunk_size=16,
+        )
+    )
+    torch.manual_seed(0)
+    model = seqnn.SeqNN(params["model"])
+    with torch.no_grad():
+        for m in model.model.modules():
+            if isinstance(m, layers.Hydra):
+                m.A_log.uniform_(-1.0, 1.0)
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(params))
+    model_file = tmp_path / "model.pth"
+    torch.save(model.model.state_dict(), model_file)
+
+    # Pick a locus overlapping a real gene in sc3_genes.gtf.
+    with open(gtf_file) as gtf_in:
+        for line in gtf_in:
+            if line.startswith("#"):
+                continue
+            fields = line.split("\t")
+            chrom, base_pos = fields[0], int(fields[3]) + 50
+            break
+
+    def _alt_base(b):
+        return "G" if b != "G" else "C"
+
+    with pysam.Fastafile(fasta_file) as fa:
+        b1 = fa.fetch(chrom, base_pos - 1, base_pos).upper()
+        b2 = fa.fetch(chrom, base_pos + 9, base_pos + 10).upper()
+        mnv_ref = fa.fetch(chrom, base_pos + 19, base_pos + 21).upper()
+        del_ref = fa.fetch(chrom, base_pos + 29, base_pos + 33).upper()
+        ins_ref = fa.fetch(chrom, base_pos + 39, base_pos + 40).upper()
+        b6 = fa.fetch(chrom, base_pos + 49, base_pos + 50).upper()
+
+    mnv_alt = "".join(_alt_base(c) for c in mnv_ref)
+    records = [
+        (base_pos, "snv1", b1, _alt_base(b1)),
+        # score_gene_snps disables flip_ref, so only flip in variant-centered mode.
+        (
+            base_pos + 10,
+            "snv_flip",
+            b2 if center_gene else _alt_base(b2),
+            _alt_base(b2) if center_gene else b2,
+        ),
+        (base_pos + 20, "mnv1", mnv_ref, mnv_alt),
+        (base_pos + 30, "del3", del_ref, del_ref[0]),
+        (base_pos + 40, "ins2", ins_ref, ins_ref + "AT"),
+        (base_pos + 50, "snv2", b6, _alt_base(b6)),
+    ]
+    vcf_file = tmp_path / "mixed.vcf"
+    with open(vcf_file, "w") as fout:
+        fout.write("##fileformat=VCFv4.2\n")
+        fout.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n")
+        for pos, rsid, ref, alt in records:
+            fout.write(f"{chrom}\t{pos}\t{rsid}\t{ref}\t{alt}\t.\t.\t.\n")
+
+    stats = (
+        "covgene/logSUM,covgene/logD2"
+        if center_gene
+        else "logSUM,logD2,covgene/logSUM,covgene/logD2"
+    )
+    expected_keys = (
+        ["covgene/logSUM", "covgene/logD2"]
+        if center_gene
+        else ["cov/logSUM", "cov/logD2", "covgene/logSUM", "covgene/logD2"]
+    )
+    extra_mode = ["--center_gene"] if center_gene else ["-c", "0.25", "--shifts=-1,0,1"]
+    scores = {}
+    for label, delta_flags in [
+        ("ref", []),
+        ("delta", ["--delta_hydra", "--delta_batch_size", "2"]),
+    ]:
+        out_dir = tmp_path / label
+        hound_snp.main(
+            [
+                "-f",
+                fasta_file,
+                "-t",
+                targets_file,
+                "-g",
+                gtf_file,
+                "-o",
+                str(out_dir),
+                "--rc",
+                "--stats",
+                stats,
+                *extra_mode,
+                *delta_flags,
+                str(params_file),
+                str(model_file),
+                str(vcf_file),
+            ]
+        )
+        with h5py.File(out_dir / "scores.h5", "r") as h5f:
+            scores[label] = {k: h5f[k][:] for k in expected_keys}
+            assert list(h5f["snp"][:]) == [r[1].encode() for r in records]
+    for key in expected_keys:
+        np.testing.assert_allclose(
+            scores["delta"][key], scores["ref"][key], atol=1e-3, rtol=1e-3
+        )

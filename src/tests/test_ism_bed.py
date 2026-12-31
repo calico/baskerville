@@ -624,7 +624,7 @@ def test_ism_bed_cli_configures_float32_precision(
     bed_file.write_text("chrI\t990\t1010\tregion1\t0\t+\n")
     calls = []
     monkeypatch.setattr(
-        hound_ism_bed,
+        hound_ism_bed.snps,
         "configure_float32_precision",
         lambda *, strict_ieee: calls.append(strict_ieee),
     )
@@ -677,3 +677,99 @@ def test_ism_bed_folds_passes_allow_tf32():
     args.allow_tf32 = True
     args.mix_dtype = "bfloat16"
     assert "--allow_tf32" not in build_ism_bed_cmd(args, "m.pth", "out").split()
+
+
+def test_ism_bed_folds_passes_delta_hydra():
+    import argparse
+    from baskerville.scripts.hound_ism_bed_folds import build_ism_bed_cmd
+
+    args = argparse.Namespace(
+        mut_down=0,
+        genome_fasta="g.fa",
+        genes_gtf=None,
+        head=0,
+        mut_len=128,
+        mix_dtype="float32",
+        allow_tf32=False,
+        delta_hydra=True,
+        delta_batch_size=8,
+        compile=False,
+        rc=False,
+        shifts="-1,0,1",
+        snp_stats="logSUM",
+        targets_file="t.txt",
+        targets_gene_file=None,
+        mut_up=0,
+        params_file="p.json",
+        bed_file="b.bed",
+    )
+    cmd = build_ism_bed_cmd(args, "m.pth", "out").split()
+    assert "--shifts=-1,0,1" in cmd
+    assert "--delta_hydra" in cmd
+    assert cmd[cmd.index("--delta_batch_size") + 1] == "8"
+    args.delta_batch_size = 4
+    assert "--delta_batch_size" not in build_ism_bed_cmd(args, "m.pth", "out").split()
+    args.delta_hydra = False
+    assert "--delta_hydra" not in build_ism_bed_cmd(args, "m.pth", "out").split()
+
+
+def test_ism_bed_delta_hydra_cli_parity(tmp_path):
+    """hound_ism_bed --delta_hydra matches strict IEEE FP32 on a Hydra model."""
+    from baskerville import layers
+
+    test_dir = str(pathlib.Path(__file__).parent)
+    params = json.loads(pathlib.Path(f"{test_dir}/data/params_sc3.json").read_text())
+    params["model"]["trunk"].append(
+        dict(
+            name="HydraTower",
+            channels=32,
+            repeat=1,
+            d_state=1,
+            headdim=8,
+            chunk_size=16,
+        )
+    )
+    torch.manual_seed(0)
+    model = seqnn.SeqNN(params["model"])
+    with torch.no_grad():
+        for m in model.model.modules():
+            if isinstance(m, layers.Hydra):
+                m.A_log.uniform_(-1.0, 1.0)
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(params))
+    model_file = tmp_path / "model.pth"
+    torch.save(model.model.state_dict(), model_file)
+    bed_file = tmp_path / "regions.bed"
+    bed_file.write_text("chrI\t10000\t10020\tregion1\t0\t+\n")
+
+    scores = {}
+    for label, extra in [
+        ("ref", []),
+        ("delta", ["--delta_hydra", "--delta_batch_size", "3"]),
+    ]:
+        out_dir = tmp_path / label
+        hound_ism_bed.main(
+            [
+                "-f",
+                f"{test_dir}/data/sc3.fa.gz",
+                "-t",
+                f"{test_dir}/data/targets_sc3_me.txt",
+                "-o",
+                str(out_dir),
+                "-l",
+                "3",
+                "--stats",
+                "logSUM,logD2",
+                "--rc",
+                *extra,
+                str(params_file),
+                str(model_file),
+                str(bed_file),
+            ]
+        )
+        with h5py.File(out_dir / "scores.h5", "r") as h5f:
+            scores[label] = {stat: h5f[stat][:] for stat in ("cov/logSUM", "cov/logD2")}
+    for key in scores["ref"]:
+        np.testing.assert_allclose(
+            scores["delta"][key], scores["ref"][key], atol=1e-3, rtol=1e-3
+        )

@@ -30,6 +30,7 @@ import torch
 from tqdm import tqdm
 
 from baskerville import dataset
+from baskerville import delta_hydra as delta_hydra_mod
 from baskerville import snps
 
 
@@ -70,6 +71,8 @@ class ISM:
         gene_stats=None,
         strand_transform=None,
         head=0,
+        delta_hydra=False,
+        delta_batch_size=4,
     ):
         self.seqnn_model = seqnn_model
         self.targets_df = targets_df
@@ -78,6 +81,23 @@ class ISM:
         self.cov_stats = cov_stats or []
         self.covgene_stats = covgene_stats or []
         self.gene_stats = gene_stats or []
+        self.delta_hydra = delta_hydra
+        self.delta_batch_size = delta_batch_size
+        self.delta_model = None
+        if self.delta_hydra:
+            if self.delta_batch_size < 1:
+                raise ValueError(
+                    f"delta_batch_size must be >= 1, got {self.delta_batch_size}."
+                )
+            if self.gene_stats:
+                raise ValueError(
+                    f"delta_hydra does not support gene/ head stats ({self.gene_stats})."
+                )
+            if self.seqnn_model is None:
+                raise ValueError("delta_hydra requires a seqnn_model.")
+            self.delta_model = delta_hydra_mod.ExactDeltaHydra(
+                self.seqnn_model, hi=self.head
+            )
         self.sum_tracks = (
             dataset.gene_sum_tracks(targets_df) if targets_df is not None else None
         )
@@ -164,6 +184,67 @@ class ISM:
             dtype=torch.float32,
         )
 
+        def _record_alt(pos_idx, ni, ref_cov, alt_cov, ref_gene=None, alt_gene=None):
+            if self.cov_stats:
+                scores = snps.compute_scores_cov(
+                    ref_cov.unsqueeze(0),
+                    alt_cov.unsqueeze(0),
+                    self.cov_stats,
+                    self.strand_transform,
+                )
+                for stat in self.cov_stats:
+                    cov_results[stat][pos_idx, ni] = scores[stat]
+
+            if score_genes:
+                self._score_genes(
+                    ref_cov,
+                    alt_cov,
+                    ref_gene,
+                    alt_gene,
+                    gene_out_mask,
+                    plus_mask,
+                    minus_mask,
+                    gene_strands,
+                    covgene_results,
+                    gene_results,
+                    pos_idx,
+                    ni,
+                    gene_bins=gene_bins,
+                )
+
+        if self.delta_hydra:
+            win = self.delta_model.prepare_window(
+                self.seqnn_model,
+                ref_1hot,
+                head=self.head,
+                shifts=self.seqnn_model.ensemble_shifts,
+                targets_df=self.targets_df,
+                slice_from_flanks=False,
+            )
+            ref_cov = win.ref_cov
+            mutations = [
+                (mi, ni)
+                for mi in range(mut_start, mut_end)
+                for ni in range(4)
+                if ref_1hot[0, ni, mi] == 0
+            ]
+            step = self.delta_batch_size
+            for start in tqdm(range(0, len(mutations), step), desc="ISM"):
+                chunk = mutations[start : start + step]
+                alt_batch = ref_1hot.repeat(len(chunk), 1, 1)
+                rel_bps = []
+                for k, (mi, ni) in enumerate(chunk):
+                    alt_batch[k, :, mi] = 0
+                    alt_batch[k, ni, mi] = 1
+                    rel_bps.append(mi)
+                for (mi, ni), alt_cov in zip(
+                    chunk, win.iter_alt_covs(alt_batch, rel_bps=rel_bps)
+                ):
+                    _record_alt(mi - mut_start, ni, ref_cov, alt_cov)
+            return ISMResult(
+                cov=cov_results, covgene=covgene_results, gene=gene_results
+            )
+
         # predict reference
         model_gom = gene_out_mask if score_genes else None
         model_gp = gene_presence if score_genes else None
@@ -196,38 +277,14 @@ class ISM:
                     alt_cov = self.seqnn_model.untransform_fn(
                         alt_output.coverage.squeeze(0), self.targets_df
                     )
-
-                    # coverage stats
-                    if self.cov_stats:
-                        scores = snps.compute_scores_cov(
-                            ref_cov.unsqueeze(0),
-                            alt_cov.unsqueeze(0),
-                            self.cov_stats,
-                            self.strand_transform,
-                        )
-                        for stat in self.cov_stats:
-                            cov_results[stat][mi - mut_start, ni] = scores[stat]
-
-                    # gene-level scores
-                    if score_genes:
-                        alt_gene = (
-                            alt_output.gene.squeeze(0) if alt_output.has_gene else None
-                        )
-                        self._score_genes(
-                            ref_cov,
-                            alt_cov,
-                            ref_gene,
-                            alt_gene,
-                            gene_out_mask,
-                            plus_mask,
-                            minus_mask,
-                            gene_strands,
-                            covgene_results,
-                            gene_results,
-                            mi - mut_start,
-                            ni,
-                            gene_bins=gene_bins,
-                        )
+                    alt_gene = (
+                        alt_output.gene.squeeze(0)
+                        if score_genes and alt_output.has_gene
+                        else None
+                    )
+                    _record_alt(
+                        mi - mut_start, ni, ref_cov, alt_cov, ref_gene, alt_gene
+                    )
 
         return ISMResult(cov=cov_results, covgene=covgene_results, gene=gene_results)
 

@@ -16,6 +16,7 @@ import torch
 
 from baskerville import dataset
 from baskerville.dataset import gene_track_mask, gene_targets
+from baskerville.delta_hydra import ExactDeltaHydra, validate_delta_hydra_options
 from baskerville.gene import (
     Transcriptome,
     find_overlapping_genes,
@@ -106,6 +107,148 @@ def compute_score_quantiles(scores, quantile_thresholds, quantiles):
     return result
 
 
+def configure_scoring_precision(args, gene_stats):
+    """Validate scoring options and set precision before model construction."""
+    allow_tf32 = getattr(args, "allow_tf32", False)
+    if getattr(args, "delta_hydra", False):
+        validate_delta_hydra_options(
+            mix_dtype=args.mix_dtype,
+            allow_tf32=allow_tf32,
+            delta_batch_size=getattr(args, "delta_batch_size", 4),
+            gene_stats=gene_stats,
+        )
+        configure_float32_precision(strict_ieee=True)
+    elif args.mix_dtype == torch.float32:
+        configure_float32_precision(strict_ieee=not allow_tf32)
+
+
+def _load_snp_model(args, params, targets_df, gene_stats):
+    configure_scoring_precision(args, gene_stats)
+    seqnn_model = seqnn.SeqNN(params["model"], output_slice=targets_df.index)
+    seqnn_model.restore(args.model_file)
+    seqnn_model.ensemble_rc = args.rc
+    seqnn_model.mix_dtype = args.mix_dtype
+    seqnn_model.model.eval()
+    seqnn_model.model_di = params.get("train", {}).get("model_di", None)
+    warn_if_hydra3_float32(seqnn_model.model, args.mix_dtype)
+    if args.compile:
+        seqnn_model.compile()
+
+    delta_model = None
+    if getattr(args, "delta_hydra", False):
+        seqnn_model.mix_dtype = torch.float32  # indel fallback
+        delta_model = ExactDeltaHydra(seqnn_model, hi=args.head)
+    return seqnn_model, delta_model
+
+
+def _iter_cluster_variants(
+    delta_model,
+    seqnn_model,
+    sc,
+    ref_1hot,
+    alt_1hot_list,
+    predict,
+    args,
+    targets_df,
+    output_crop,
+    output_stride,
+    gene_masks,
+    gom,
+):
+    """Yield (ai, snp, snp_seq_bin, rp_cov, ap_cov, rp_gene, ap_gene, score_gom)."""
+    if delta_model is None:
+        ref_cov_preds, ref_gene_preds = predict(ref_1hot, args.shifts)
+        for ai, alt_np in enumerate(alt_1hot_list):
+            alt_1hot = torch.tensor(
+                np.expand_dims(alt_np, axis=0),
+                device=seqnn_model.device,
+                dtype=torch.float32,
+            )
+            snp = sc.snps[ai]
+            snp_seq_bin = (snp.pos - sc.start - output_crop) // output_stride
+            rp_cov, ap_cov, rp_gene, ap_gene, score_gom = predict_variant(
+                predict,
+                ref_1hot,
+                alt_1hot,
+                ref_cov_preds,
+                ref_gene_preds,
+                snp,
+                snp_seq_bin,
+                args.shifts,
+                args.indel_stitch,
+                gene_masks,
+                gom,
+                output_stride,
+            )
+            yield ai, snp, snp_seq_bin, rp_cov, ap_cov, rp_gene, ap_gene, score_gom
+        return
+
+    win = delta_model.prepare_window(
+        seqnn_model,
+        ref_1hot,
+        head=args.head,
+        shifts=args.shifts,
+        targets_df=targets_df,
+        slice_from_flanks=True,
+    )
+    ref_cov_preds = win.ref_cov
+    ref_cov_stacked = torch.stack(ref_cov_preds)
+    batch_size = getattr(args, "delta_batch_size", 4)
+    pending = []
+
+    def _flush():
+        x_alts = torch.cat([item[2] for item in pending], dim=0)
+        rel_bps = [item[3] for item in pending]
+        for (ai, snp, _, _), alt_cov in zip(
+            pending, win.iter_alt_covs(x_alts, rel_bps=rel_bps)
+        ):
+            alt_cov_stacked = torch.stack(alt_cov)
+            if snp.flipped:
+                rp_cov, ap_cov = alt_cov_stacked, ref_cov_stacked
+            else:
+                rp_cov, ap_cov = ref_cov_stacked, alt_cov_stacked
+            snp_seq_bin = (snp.pos - sc.start - output_crop) // output_stride
+            yield ai, snp, snp_seq_bin, rp_cov, ap_cov, None, None, gom
+        pending.clear()
+
+    for ai, alt_np in enumerate(alt_1hot_list):
+        alt_1hot = torch.tensor(
+            np.expand_dims(alt_np, axis=0),
+            device=seqnn_model.device,
+            dtype=torch.float32,
+        )
+        snp = sc.snps[ai]
+        if snp.indel_size() == 0:
+            is_snv = len(snp.ref_allele) == 1 and len(snp.alt_allele) == 1
+            rel_bp = snp.pos - 1 - sc.start if is_snv else None
+            pending.append((ai, snp, alt_1hot, rel_bp))
+            if len(pending) == batch_size:
+                yield from _flush()
+        else:
+            if pending:
+                yield from _flush()
+            snp_seq_bin = (snp.pos - sc.start - output_crop) // output_stride
+            with torch.autocast(device_type=seqnn_model.device, enabled=False):
+                rp_cov, ap_cov, rp_gene, ap_gene, score_gom = predict_variant(
+                    predict,
+                    ref_1hot,
+                    alt_1hot,
+                    ref_cov_preds,
+                    [],
+                    snp,
+                    snp_seq_bin,
+                    args.shifts,
+                    args.indel_stitch,
+                    gene_masks,
+                    gom,
+                    output_stride,
+                )
+            yield ai, snp, snp_seq_bin, rp_cov, ap_cov, rp_gene, ap_gene, score_gom
+
+    if pending:
+        yield from _flush()
+
+
 def score_snps(args):
     """Score SNPs in a VCF file with a SeqNN model.
 
@@ -162,19 +305,7 @@ def score_snps(args):
     #################################################################
     # setup model
 
-    if args.mix_dtype == torch.float32:
-        configure_float32_precision(strict_ieee=not getattr(args, "allow_tf32", False))
-
-    # initialize model
-    seqnn_model = seqnn.SeqNN(params_model, output_slice=targets_df.index)
-    seqnn_model.restore(args.model_file)
-    seqnn_model.ensemble_rc = args.rc
-    seqnn_model.mix_dtype = args.mix_dtype
-    seqnn_model.model.eval()
-    seqnn_model.model_di = params.get("train", {}).get("model_di", None)
-    warn_if_hydra3_float32(seqnn_model.model, args.mix_dtype)
-    if args.compile:
-        seqnn_model.compile()
+    seqnn_model, delta_model = _load_snp_model(args, params, targets_df, gene_stats)
 
     # shift outside seqnn
     num_shifts = len(args.shifts)
@@ -423,31 +554,29 @@ def score_snps(args):
                         seqnn_model, x_1hot, shifts, args.head, targets_df, masks
                     )
 
-                ref_cov_preds, ref_gene_preds = predict(ref_1hot, args.shifts)
-
-                for ai, alt_1hot in enumerate(snp_1hot_list[1:]):
-                    alt_1hot = np.expand_dims(alt_1hot, axis=0)
-                    alt_1hot = torch.tensor(
-                        alt_1hot, device=seqnn_model.device, dtype=torch.float32
-                    )
-
-                    snp = sc.snps[ai]
-                    snp_seq_bin = (snp.pos - sc.start - output_crop) // output_stride
-                    rp_cov, ap_cov, rp_gene, ap_gene, score_gom = predict_variant(
-                        predict,
-                        ref_1hot,
-                        alt_1hot,
-                        ref_cov_preds,
-                        ref_gene_preds,
-                        snp,
-                        snp_seq_bin,
-                        args.shifts,
-                        args.indel_stitch,
-                        gene_masks,
-                        gom,
-                        output_stride,
-                    )
-
+                for (
+                    ai,
+                    snp,
+                    snp_seq_bin,
+                    rp_cov,
+                    ap_cov,
+                    rp_gene,
+                    ap_gene,
+                    score_gom,
+                ) in _iter_cluster_variants(
+                    delta_model,
+                    seqnn_model,
+                    sc,
+                    ref_1hot,
+                    snp_1hot_list[1:],
+                    predict,
+                    args,
+                    targets_df,
+                    output_crop,
+                    output_stride,
+                    gene_masks,
+                    gom,
+                ):
                     # full-sequence coverage scores (always)
                     if cov_stats:
                         scores = compute_scores_cov(
@@ -494,7 +623,7 @@ def score_snps(args):
 
                             # gene head scores
                             gene_head_scores = {}
-                            if gene_stats and ref_gene_preds:
+                            if gene_stats and rp_gene is not None:
                                 gene_head_scores = compute_scores_gene(
                                     rp_gene[:, :, gi],
                                     ap_gene[:, :, gi],
@@ -507,11 +636,8 @@ def score_snps(args):
 
                             sgi += 1
 
-                    del ap_cov
+                    del rp_cov, ap_cov
                     si += 1
-
-                # clean reference
-                del rp_cov, ref_cov_preds
 
     # surface any cov-write exceptions (executor swallows them otherwise)
     for f in cov_write_futures:
@@ -574,19 +700,10 @@ def score_gene_snps(args):
     #################################################################
     # setup model
 
-    if args.mix_dtype == torch.float32:
-        configure_float32_precision(strict_ieee=not getattr(args, "allow_tf32", False))
+    # Full-sequence coverage stats are ignored on gene-centered sequences.
+    _, covgene_stats, gene_stats = partition_snp_stats(args.snp_stats)
 
-    # initialize model
-    seqnn_model = seqnn.SeqNN(params_model, output_slice=targets_df.index)
-    seqnn_model.restore(args.model_file)
-    seqnn_model.ensemble_rc = args.rc
-    seqnn_model.mix_dtype = args.mix_dtype
-    seqnn_model.model.eval()
-    seqnn_model.model_di = params.get("train", {}).get("model_di", None)
-    warn_if_hydra3_float32(seqnn_model.model, args.mix_dtype)
-    if args.compile:
-        seqnn_model.compile()
+    seqnn_model, delta_model = _load_snp_model(args, params, targets_df, gene_stats)
 
     # shift outside seqnn
     num_shifts = len(args.shifts)
@@ -670,9 +787,6 @@ def score_gene_snps(args):
     targets_out_df = targets_strand_df.reset_index(drop=True)
     targets_out_df.to_csv(f"{args.out_dir}/targets_cov.txt", sep="\t")
 
-    # Full-sequence coverage stats are ignored on gene-centered sequences.
-    _, covgene_stats, gene_stats = partition_snp_stats(args.snp_stats)
-
     # validate: gene/ stats require gene head
     if gene_stats and not has_gene_head:
         print(
@@ -743,31 +857,29 @@ def score_gene_snps(args):
                         seqnn_model, x_1hot, shifts, args.head, targets_df, masks
                     )
 
-                ref_cov_preds, ref_gene_preds = predict(ref_1hot, args.shifts)
-
-                for ai, alt_1hot in enumerate(snp_1hot_list[1:]):
-                    alt_1hot = np.expand_dims(alt_1hot, axis=0)
-                    alt_1hot = torch.tensor(
-                        alt_1hot, device=seqnn_model.device, dtype=torch.float32
-                    )
-
-                    snp = gsc.snps[ai]
-                    snp_seq_bin = (snp.pos - gsc.start - output_crop) // output_stride
-                    rp_cov, ap_cov, rp_gene, ap_gene, score_gom = predict_variant(
-                        predict,
-                        ref_1hot,
-                        alt_1hot,
-                        ref_cov_preds,
-                        ref_gene_preds,
-                        snp,
-                        snp_seq_bin,
-                        args.shifts,
-                        args.indel_stitch,
-                        gene_masks,
-                        gom,
-                        output_stride,
-                    )
-
+                for (
+                    ai,
+                    snp,
+                    snp_seq_bin,
+                    rp_cov,
+                    ap_cov,
+                    rp_gene,
+                    ap_gene,
+                    score_gom,
+                ) in _iter_cluster_variants(
+                    delta_model,
+                    seqnn_model,
+                    gsc,
+                    ref_1hot,
+                    snp_1hot_list[1:],
+                    predict,
+                    args,
+                    targets_df,
+                    output_crop,
+                    output_stride,
+                    gene_masks,
+                    gom,
+                ):
                     score_indel = (
                         snp.indel_size()
                         if args.indel_stitch and snp.indel_size() < 0
@@ -793,7 +905,7 @@ def score_gene_snps(args):
 
                         # gene head scores
                         gene_head_scores = {}
-                        if gene_stats and has_gene_head and ref_gene_preds:
+                        if gene_stats and has_gene_head and rp_gene is not None:
                             gene_head_scores = compute_scores_gene(
                                 rp_gene[:, :, gi],
                                 ap_gene[:, :, gi],
@@ -808,9 +920,7 @@ def score_gene_snps(args):
                         # update SNP-gene index
                         sgi += 1
 
-                # clean up memory
-                del rp_cov, ref_cov_preds
-                del ap_cov
+                    del rp_cov, ap_cov
 
     # close open files
     genome_open.close()
