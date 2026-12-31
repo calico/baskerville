@@ -1039,11 +1039,24 @@ def test_make_strand_transform_handles_minus_before_plus():
 
 
 def test_gene_track_mask_junction_and_description_prefix():
-    """gene_track_mask includes JUNCTION assays and falls back to ASSAY: descriptions."""
-    from baskerville.dataset import gene_track_mask
+    """gene_track_mask and gene_sum_tracks include JUNCTION and fall back to ASSAY: descriptions."""
+    from baskerville.dataset import gene_sum_tracks, gene_track_mask
 
     junc = pd.DataFrame({"assay": ["junction", "rna", "chip"]})
     assert gene_track_mask(junc).tolist() == [True, True, False]
+    assert gene_sum_tracks(junc).tolist() == [True, False, False]
+
+    junc_desc = pd.DataFrame(
+        {
+            "assay": ["JUNCTION", "", "RNA"],
+            "description": [
+                "JUNCTION:donor:adipose",
+                "JUNCTION:acceptor:adipose",
+                "RNA:Brain",
+            ],
+        }
+    )
+    assert gene_sum_tracks(junc_desc).tolist() == [True, True, False]
 
     desc = pd.DataFrame(
         {"description": ["RNA:Opossum.Brain", "CHIP:H3K27ac", "CAGE:Liver", "ATAC:Gut"]}
