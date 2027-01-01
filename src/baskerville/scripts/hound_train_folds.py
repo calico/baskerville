@@ -98,6 +98,12 @@ def main():
         help="Run a subset of folds [Default: %(default)s]",
     )
     parser.add_argument(
+        "--f_list",
+        dest="fold_subset_list",
+        default=None,
+        help="Subset of folds to train (comma-separated, e.g. 0,1,2,3,13,14)",
+    )
+    parser.add_argument(
         "--name",
         default="fold",
         help="SLURM name prefix [Default: %(default)s]",
@@ -317,10 +323,21 @@ def main():
     args.num_folds_total = num_folds
 
     # subset folds
-    if args.fold_subset is not None:
-        num_folds = min(args.fold_subset, num_folds)
-
-    fold_index = [fold_i for fold_i in range(num_folds)]
+    if args.fold_subset_list is not None:
+        parts = [s.strip() for s in args.fold_subset_list.split(",") if s.strip()]
+        if not parts:
+            raise ValueError("--f_list must specify at least one fold index.")
+        fold_index = [int(s) for s in parts]
+        if num_folds > 0 and any(fi < 0 or fi >= num_folds for fi in fold_index):
+            raise ValueError(
+                f"--f_list fold index out of range [0, {num_folds}): {fold_index}"
+            )
+        if len(set(fold_index)) != len(fold_index):
+            raise ValueError(f"--f_list contains duplicate fold indices: {fold_index}")
+    else:
+        if args.fold_subset is not None:
+            num_folds = min(args.fold_subset, num_folds)
+        fold_index = [fold_i for fold_i in range(num_folds)]
 
     # arrange replicate output dirs (no per-rep data dirs anymore;
     # fold/cross are passed to hound_train, which resolves the splits).
@@ -334,9 +351,7 @@ def main():
 
                 # write params.json (inject pretrained path under --transfer)
                 if args.transfer:
-                    pretrained_model = (
-                        f"{args.transfer}/{fold_cross}/train/model_best.pth"
-                    )
+                    pretrained_model = f"{args.transfer}/{_transfer_relpath(args.transfer, fold_cross)}"
                 else:
                     pretrained_model = None
                 make_rep_params(args.params_file, rep_dir, pretrained_model)
@@ -775,9 +790,8 @@ def _stage_train_params(args, fold_crosses, container_transfer_dir):
     mapping = {}
     with tempfile.TemporaryDirectory() as scratch:
         for fold_cross in fold_crosses:
-            pretrained_model = (
-                f"{container_transfer_dir}/{fold_cross}/train/model_best.pth"
-            )
+            rel = _transfer_relpath(args.transfer, fold_cross)
+            pretrained_model = f"{container_transfer_dir}/{rel}"
             rep_dir = os.path.join(scratch, fold_cross)
             os.makedirs(rep_dir, exist_ok=True)
             make_rep_params(args.params_file, rep_dir, pretrained_model)
@@ -1017,24 +1031,27 @@ def _test_eval_cmd(args, evals, params_file, model_file, data_dirs, out_root):
     return cmd
 
 
-def make_rep_params(params_file, rep_dir, pretrained_model):
-    """Copy params file, including pretained model path.
+def _transfer_relpath(transfer_dir, fold_cross):
+    """Relative model_best.pth path under transfer_dir (supports train/ and flat release layouts)."""
+    nested = f"{fold_cross}/train/model_best.pth"
+    flat = f"{fold_cross}/model_best.pth"
+    if not os.path.isfile(f"{transfer_dir}/{nested}") and os.path.isfile(
+        f"{transfer_dir}/{flat}"
+    ):
+        return flat
+    return nested
 
-    Args:
-        params_file (str): Path to the original params file.
-        rep_dir (str): Directory where the new params file will be created.
-        pretrained_model (str): Path to the pretrained model, if any.
-    """
+
+def make_rep_params(params_file, rep_dir, pretrained_model):
+    """Copy params file, injecting ``model.pretrained_model`` when given."""
     rep_params_file = f"{rep_dir}/params.json"
-    with open(rep_params_file, "w") as rep_params_open:
-        for line in open(params_file):
-            print(line, file=rep_params_open, end="")
-            if line.strip() == '"model": {':
-                if pretrained_model is not None:
-                    print(
-                        f'        "pretrained_model": "{pretrained_model}",',
-                        file=rep_params_open,
-                    )
+    with open(params_file) as f:
+        params = json.load(f)
+    if pretrained_model is not None:
+        params["model"]["pretrained_model"] = pretrained_model
+    with open(rep_params_file, "w") as f:
+        json.dump(params, f, indent=2)
+        f.write("\n")
 
 
 ################################################################################

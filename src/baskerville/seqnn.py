@@ -14,6 +14,18 @@ from baskerville import metrics
 from baskerville.types import BatchData, ModelOutput
 
 
+def remap_legacy_heads(state_dict: dict) -> dict:
+    """Rename legacy 'heads.<i>' checkpoint keys to 'heads_cov.<i>'."""
+    if not any(k.startswith("heads.") for k in state_dict):
+        return state_dict
+    if any(k.startswith(("heads_cov.", "heads_gene.")) for k in state_dict):
+        return state_dict
+    return {
+        (k.replace("heads.", "heads_cov.", 1) if k.startswith("heads.") else k): v
+        for k, v in state_dict.items()
+    }
+
+
 def _float_output(out: ModelOutput, keep_gradients: bool) -> ModelOutput:
     """Cast predictions to float32 (autocast may leave them reduced), detaching unless kept."""
 
@@ -684,28 +696,7 @@ class SeqNN:
             else:
                 clean_state_dict = checkpoint
 
-            # Backward compatibility: translate old "heads." keys to new format
-            # Check if checkpoint uses old format (has "heads." keys) and model uses new format
-            has_old_heads = any(k.startswith("heads.") for k in clean_state_dict.keys())
-            has_new_heads_cov = any(
-                k.startswith("heads_cov.") for k in clean_state_dict.keys()
-            )
-            has_new_heads_gene = any(
-                k.startswith("heads_gene.") for k in clean_state_dict.keys()
-            )
-
-            # If checkpoint has old format and current model has new format, translate
-            if has_old_heads and not (has_new_heads_cov or has_new_heads_gene):
-                translated_state_dict = {}
-                for k, v in clean_state_dict.items():
-                    if k.startswith("heads."):
-                        # Translate old "heads." to "heads_cov." (assume coverage heads)
-                        new_key = k.replace("heads.", "heads_cov.", 1)
-                        translated_state_dict[new_key] = v
-                    else:
-                        translated_state_dict[k] = v
-                clean_state_dict = translated_state_dict
-
+            clean_state_dict = remap_legacy_heads(clean_state_dict)
             self.model.load_state_dict(clean_state_dict, strict=strict)
             print(f"Model restored from {model_path}")
 
