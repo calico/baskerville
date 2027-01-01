@@ -114,41 +114,23 @@ def main(argv=None):
     train_data = []
     eval_data = []
     for data_dir in args.data_dirs:
-        if args.whole:
-            train_data.append(
-                dataset.SeqDataset(
-                    data_dir,
-                    split_label="*",
-                    mode="train",
-                    extra_crop_bp=extra_crop_bp,
-                    extra_crop_bins=extra_crop_bins,
-                    fold=args.fold,
-                    cross=args.cross,
-                    seq_length=model_seq_length,
-                    augment_rc=augment_rc,
-                    augment_shift=augment_shift,
-                    augment_crop=augment_crop,
-                )
+        train_data.append(
+            dataset.SeqDataset(
+                data_dir,
+                split_label="*" if args.whole else "train",
+                mode="train",
+                extra_crop_bp=extra_crop_bp,
+                extra_crop_bins=extra_crop_bins,
+                fold=args.fold,
+                cross=args.cross,
+                seq_length=model_seq_length,
+                augment_rc=augment_rc,
+                augment_shift=augment_shift,
+                augment_crop=augment_crop,
             )
-        else:
-            # load train data
-            train_data.append(
-                dataset.SeqDataset(
-                    data_dir,
-                    split_label="train",
-                    mode="train",
-                    extra_crop_bp=extra_crop_bp,
-                    extra_crop_bins=extra_crop_bins,
-                    fold=args.fold,
-                    cross=args.cross,
-                    seq_length=model_seq_length,
-                    augment_rc=augment_rc,
-                    augment_shift=augment_shift,
-                    augment_crop=augment_crop,
-                )
-            )
+        )
 
-            # load eval data
+        if not args.whole:
             eval_data.append(
                 dataset.SeqDataset(
                     data_dir,

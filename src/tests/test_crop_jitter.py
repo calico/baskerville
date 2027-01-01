@@ -311,14 +311,39 @@ def test_seq_dataset_crop_validation_guards(tmp_path):
         SeqDataset(str(tmp_path), split_label="fold0", mode="eval", seq_length=31)
     with pytest.raises(ValueError, match="divisible"):
         SeqDataset(str(tmp_path), split_label="fold0", mode="eval", seq_length=28)
-    # Auto-crop with explicit extra_crop_bins smaller than auto_crop_bp // pool_width fails even in eval mode
+    # Pre-cropped targets (crop_bp > 0) allow explicit extra_crop_bins=0 under auto-crop
+    # when jitter is disabled; enabling augment_crop still enforces the minimum target crop.
+    precrop_dir = tmp_path / "precrop"
+    precrop_dir.mkdir()
+    _write_synthetic_dataset(precrop_dir, stored_seq_len=48, crop_bp=8, pool_width=4)
+    ds_auto_precrop = SeqDataset(
+        str(precrop_dir),
+        split_label="fold0",
+        mode="eval",
+        seq_length=32,
+        extra_crop_bins=0,
+    )
+    ds_exp_precrop = SeqDataset(
+        str(precrop_dir),
+        split_label="fold0",
+        mode="eval",
+        extra_crop_bp=8,
+        extra_crop_bins=0,
+    )
+    assert ds_auto_precrop.extra_crop_bp == 8
+    assert ds_auto_precrop.extra_crop_bins == 0
+    assert ds_auto_precrop.target_length == 8
+    assert torch.equal(
+        ds_auto_precrop[0].coverage_targets, ds_exp_precrop[0].coverage_targets
+    )
     with pytest.raises(ValueError, match="extra_crop_bins"):
         SeqDataset(
-            str(tmp_path),
+            str(precrop_dir),
             split_label="fold0",
-            mode="eval",
-            seq_length=16,
-            extra_crop_bins=1,
+            mode="train",
+            seq_length=32,
+            extra_crop_bins=0,
+            augment_crop=True,
         )
     # Auto-crop with explicit extra_crop_bins >= auto_crop_bp // pool_width (e.g. Cropping1D) succeeds
     ds_autocrop_extra = SeqDataset(
@@ -486,6 +511,65 @@ def test_seq_dataset_gene_only_checks_empty_genes_after_crop(tmp_path):
     )
     with pytest.raises(ValueError, match="Sequence 0 has no valid genes"):
         _ = ds_extra[0]
+
+
+def test_seq_dataset_gene_only_jitter_samples_valid_crops(tmp_path):
+    """Gene-only crop jitter samples only crops retaining an active gene; raises if none exist."""
+    # 8 stored bins, 4 model bins, single gene at bin 2 -> valid starts [0, 1, 2]
+    # place the gene at local bins {2, 1, 0}; starts [3, 4] are empty and skipped.
+    valid_dir = tmp_path / "valid_jitter"
+    valid_dir.mkdir()
+    _write_synthetic_dataset(
+        valid_dir,
+        stored_seq_len=32,
+        pool_width=4,
+        num_targets=0,
+        include_genes=True,
+        gene_bin=2,
+    )
+    ds_jitter = SeqDataset(
+        str(valid_dir),
+        split_label="fold0",
+        mode="train",
+        seq_length=16,
+        augment_rc=False,
+        augment_shift=0,
+        augment_crop=True,
+    )
+    np.random.seed(0)
+    gene_positions = set()
+    for _ in range(40):
+        item = ds_jitter[0]
+        assert item.gene_presence.any().item() is True
+        pos = torch.nonzero(item.gene_out_mask[0], as_tuple=False).flatten().tolist()
+        assert len(pos) == 1
+        gene_positions.add(pos[0])
+    assert gene_positions == {0, 1, 2}
+
+    # No candidate crop covers bin 0 (extra_crop_bp=4 -> max_shift_bin=1,
+    # extra_crop_bins=3 -> candidate starts [2, 3, 4] all miss bin 0).
+    empty_dir = tmp_path / "empty_jitter"
+    empty_dir.mkdir()
+    _write_synthetic_dataset(
+        empty_dir,
+        stored_seq_len=48,
+        pool_width=4,
+        num_targets=0,
+        include_genes=True,
+        gene_bin=0,
+    )
+    ds_empty = SeqDataset(
+        str(empty_dir),
+        split_label="fold0",
+        mode="train",
+        extra_crop_bp=4,
+        extra_crop_bins=3,
+        augment_rc=False,
+        augment_shift=0,
+        augment_crop=True,
+    )
+    with pytest.raises(ValueError, match="Sequence 0 has no valid genes"):
+        _ = ds_empty[0]
 
 
 def test_scripts_forward_seq_length_and_train_augment_flags(tmp_path, monkeypatch):

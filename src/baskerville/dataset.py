@@ -212,20 +212,13 @@ class SeqDataset(Dataset):
                 )
             if diff_bp > 0:
                 auto_crop_bp = diff_bp // 2
-                if self.target_length > 0:
+                if self.target_length > 0 and self.extra_crop_bins is None:
                     if auto_crop_bp % self.pool_width != 0:
                         raise ValueError(
                             f"Auto-derived extra_crop_bp ({auto_crop_bp}) must be "
                             f"divisible by pool_width ({self.pool_width})."
                         )
-                    if self.extra_crop_bins is None:
-                        self.extra_crop_bins = auto_crop_bp // self.pool_width
-                    elif self.extra_crop_bins < auto_crop_bp // self.pool_width:
-                        raise ValueError(
-                            f"extra_crop_bins ({self.extra_crop_bins}) must be at least "
-                            f"auto-derived extra_crop_bp // pool_width "
-                            f"({auto_crop_bp // self.pool_width})."
-                        )
+                    self.extra_crop_bins = auto_crop_bp // self.pool_width
                 self.extra_crop_bp = auto_crop_bp
 
         # update sequence statistics based on optional cropping
@@ -381,7 +374,19 @@ class SeqDataset(Dataset):
         if self.mode == "train" and self.augment_crop and seq_crop_bp > 0:
             max_shift_bin = seq_crop_bp // self.pool_width
             if max_shift_bin > 0:
-                shift_bin = int(np.random.randint(-max_shift_bin, max_shift_bin + 1))
+                if self.has_genes and not self.has_coverage:
+                    active = gene_out_mask[gene_presence].any(axis=0)
+                    cs = np.concatenate(([0], np.cumsum(active)))
+                    starts = np.arange(
+                        bin_crop - max_shift_bin, bin_crop + max_shift_bin + 1
+                    )
+                    valid = (cs[starts + self.target_length] - cs[starts]) > 0
+                    if valid.any():
+                        shift_bin = int(bin_crop - np.random.choice(starts[valid]))
+                else:
+                    shift_bin = int(
+                        np.random.randint(-max_shift_bin, max_shift_bin + 1)
+                    )
 
         if seq_crop_bp > 0:
             seq_start = seq_crop_bp - shift_bin * self.pool_width
