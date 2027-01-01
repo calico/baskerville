@@ -374,7 +374,7 @@ def test_train_folds_rejects_invalid_f_list(tmp_path, monkeypatch):
     params_file.write_text(
         '{\n    "train": {},\n    "model": {\n        "seq_length": 16\n    }\n}\n'
     )
-    for bad in ("0,99", " , "):
+    for bad in ("0,99", " , ", "1,1"):
         out_dir = tmp_path / f"out_{bad.strip()}"
         monkeypatch.setattr(
             "sys.argv",
@@ -446,28 +446,52 @@ def test_build_bn_loaders_forwards_seq_length_and_augment_crop_default(
         }
     ]
 
-    # Legacy SeqDataset signature (without seq_length / augment_crop kwargs) still succeeds
-    seen_legacy = []
 
-    class _LegacyDataset(torch.utils.data.Dataset):
-        def __init__(
-            self,
-            data_dir,
-            split_label="train",
-            mode="train",
-            extra_crop_bp=None,
-            extra_crop_bins=None,
-            fold=None,
-            cross=0,
-        ):
-            seen_legacy.append((data_dir, split_label, mode))
+def test_updatenorm_head_minus_one_updates_each_species_bn(tmp_path):
+    """With --head -1, each dataset updates its own species CondBatchNorm stats (unless model_di overrides)."""
+    from baskerville.scripts import hound_updatenorm
 
-        def __len__(self):
-            return 2
+    d0 = tmp_path / "d0"
+    d1 = tmp_path / "d1"
+    _make_tiny_dataset(d0, num_seqs=4)
+    _make_tiny_dataset(d1, num_seqs=4)
+    params = _tiny_params(num_species=2)
+    loaders = hound_updatenorm.build_bn_loaders(params, [str(d0), str(d1)])
+    trk_k = "trunk.1.layers.0.norm.layer.num_batches_tracked"
 
-        def __getitem__(self, idx):
-            return idx
+    snn = seqnn.SeqNN(params["model"])
+    hound_updatenorm.update_bn_stats(snn, loaders, model_heads=-1, num_batches=2)
+    assert snn.model.state_dict()[trk_k].tolist() == [2, 2]
 
-    monkeypatch.setattr(hound_updatenorm.dataset, "SeqDataset", _LegacyDataset)
-    hound_updatenorm.build_bn_loaders(params, [str(tmp_path)])
-    assert seen_legacy == [(str(tmp_path), "train", "train")]
+    snn_override = seqnn.SeqNN(params["model"])
+    hound_updatenorm.update_bn_stats(
+        snn_override, loaders, model_heads=-1, num_batches=2, model_di=1
+    )
+    assert snn_override.model.state_dict()[trk_k].tolist() == [0, 4]
+
+
+def test_hound_swa_ignores_stale_pretrained_model(tmp_path):
+    """SWA validates and saves checkpoints even when params['model']['pretrained_model'] does not exist."""
+    params = _tiny_params(num_species=1)
+    model = seqnn.SeqNN(params["model"])
+    ckpt = tmp_path / "model_best0.pth"
+    torch.save(model.model.state_dict(), ckpt)
+
+    params["model"]["pretrained_model"] = str(tmp_path / "missing_foundation.pth")
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(params))
+
+    out = tmp_path / "swa.pth"
+    hound_swa.main(["-o", str(out), str(params_file), str(ckpt)])
+    assert out.is_file()
+
+
+def test_make_rep_params_handles_compact_json(tmp_path):
+    """make_rep_params injects model.pretrained_model regardless of JSON formatting."""
+    params_file = tmp_path / "params.json"
+    params_file.write_text('{"train":{},"model":{"seq_length":16}}')
+    rep_dir = tmp_path / "rep"
+    rep_dir.mkdir()
+    htf.make_rep_params(str(params_file), str(rep_dir), "/weights/model_best.pth")
+    got = json.loads((rep_dir / "params.json").read_text())
+    assert got["model"]["pretrained_model"] == "/weights/model_best.pth"

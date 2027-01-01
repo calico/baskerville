@@ -15,7 +15,6 @@
 # =========================================================================
 import argparse
 import contextlib
-import inspect
 import json
 import os
 import shutil
@@ -99,8 +98,9 @@ def main():
     ################################################################
     # Initialize model and restore weights
 
-    # Initialize model
-    seqnn_model = seqnn.SeqNN(params["model"])
+    # Initialize model (ignore any pretrained_model path before restoring model_file)
+    model_params = {k: v for k, v in params["model"].items() if k != "pretrained_model"}
+    seqnn_model = seqnn.SeqNN(model_params)
 
     # Restore trained weights
     seqnn_model.restore(args.model_file)
@@ -170,18 +170,11 @@ def build_bn_loaders(params, data_dirs, fold=None, cross=0, whole=False):
     extra_crop_bp = params_train.get("extra_crop_bp", None)
     extra_crop_bins = params_train.get("extra_crop_bins", None)
 
-    seq_kwargs = {}
-    sig_params = inspect.signature(dataset.SeqDataset).parameters
-    if "seq_length" in sig_params:
-        seq_kwargs["seq_length"] = (params.get("model") or {}).get("seq_length")
-    if "augment_crop" in sig_params:
-        seq_kwargs.update(
-            augment_rc=params_train.get("augment_rc", True),
-            augment_shift=params_train.get("augment_shift", 1),
-            augment_crop=params_train.get("augment_crop", False),
-        )
-
     split_label = "*" if whole else "train"
+    model_seq_length = (params.get("model") or {}).get("seq_length")
+    augment_rc = params_train.get("augment_rc", True)
+    augment_shift = params_train.get("augment_shift", 1)
+    augment_crop = params_train.get("augment_crop", False)
     loaders = []
     for data_dir in data_dirs:
         ds = dataset.SeqDataset(
@@ -192,7 +185,10 @@ def build_bn_loaders(params, data_dirs, fold=None, cross=0, whole=False):
             extra_crop_bins=extra_crop_bins,
             fold=fold,
             cross=cross,
-            **seq_kwargs,
+            seq_length=model_seq_length,
+            augment_rc=augment_rc,
+            augment_shift=augment_shift,
+            augment_crop=augment_crop,
         )
         loaders.append(
             torch.utils.data.DataLoader(
@@ -283,6 +279,9 @@ def update_bn_stats(
             m.momentum = None
             m.num_batches_tracked.zero_()
 
+    eff_model_di = (
+        model_di if model_di is not None else getattr(seqnn_model, "model_di", None)
+    )
     seqnn_model.model.train()
     use_autocast = seqnn_model.mix_dtype != torch.float32
 
@@ -291,12 +290,17 @@ def update_bn_stats(
             if per_dataset:
                 for di, loader in active:
                     hi = di if model_heads is None else model_heads
+                    batch_di = (
+                        eff_model_di
+                        if eff_model_di is not None
+                        else (di if (hi == -1 or isinstance(hi, list)) else None)
+                    )
                     ds_total = num_batches if num_batches is not None else len(loader)
                     batch_count = 0
                     while batch_count < ds_total:
                         for example in loader:
                             _run_bn_batch(
-                                seqnn_model, example, hi, model_di, use_autocast
+                                seqnn_model, example, hi, batch_di, use_autocast
                             )
                             batch_count += 1
                             pbar.update(1)
@@ -308,7 +312,14 @@ def update_bn_stats(
                     for di, example in data_loaders:
                         di_val = int(di[0].item()) if torch.is_tensor(di) else int(di)
                         hi = di_val if model_heads is None else model_heads
-                        _run_bn_batch(seqnn_model, example, hi, model_di, use_autocast)
+                        batch_di = (
+                            eff_model_di
+                            if eff_model_di is not None
+                            else (
+                                di_val if (hi == -1 or isinstance(hi, list)) else None
+                            )
+                        )
+                        _run_bn_batch(seqnn_model, example, hi, batch_di, use_autocast)
                         batch_count += 1
                         pbar.update(1)
                         if batch_count >= total:

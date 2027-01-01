@@ -210,7 +210,9 @@ def main(argv=None):
         params = json.load(params_open)
 
     # Always validate and normalize (incl. legacy heads.* remapping) via SeqNN.
-    seqnn_model = seqnn.SeqNN(params["model"])
+    # Strip pretrained_model so fine-tuned runs don't require the original base checkpoint.
+    model_params = {k: v for k, v in params["model"].items() if k != "pretrained_model"}
+    seqnn_model = seqnn.SeqNN(model_params)
     seqnn_model.model.load_state_dict(seqnn.remap_legacy_heads(avg_sd), strict=True)
 
     if run_bn:

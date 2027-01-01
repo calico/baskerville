@@ -332,6 +332,8 @@ def main():
             raise ValueError(
                 f"--f_list fold index out of range [0, {num_folds}): {fold_index}"
             )
+        if len(set(fold_index)) != len(fold_index):
+            raise ValueError(f"--f_list contains duplicate fold indices: {fold_index}")
     else:
         if args.fold_subset is not None:
             num_folds = min(args.fold_subset, num_folds)
@@ -1041,23 +1043,15 @@ def _transfer_relpath(transfer_dir, fold_cross):
 
 
 def make_rep_params(params_file, rep_dir, pretrained_model):
-    """Copy params file, including pretained model path.
-
-    Args:
-        params_file (str): Path to the original params file.
-        rep_dir (str): Directory where the new params file will be created.
-        pretrained_model (str): Path to the pretrained model, if any.
-    """
+    """Copy params file, injecting ``model.pretrained_model`` when given."""
     rep_params_file = f"{rep_dir}/params.json"
-    with open(rep_params_file, "w") as rep_params_open:
-        for line in open(params_file):
-            print(line, file=rep_params_open, end="")
-            if line.strip() == '"model": {':
-                if pretrained_model is not None:
-                    print(
-                        f'        "pretrained_model": "{pretrained_model}",',
-                        file=rep_params_open,
-                    )
+    with open(params_file) as f:
+        params = json.load(f)
+    if pretrained_model is not None:
+        params["model"]["pretrained_model"] = pretrained_model
+    with open(rep_params_file, "w") as f:
+        json.dump(params, f, indent=2)
+        f.write("\n")
 
 
 ################################################################################
