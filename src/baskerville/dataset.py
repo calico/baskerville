@@ -1162,51 +1162,57 @@ def untransform_preds(preds, targets_df, unscale=False, unclip=True):
     """Undo the squashing transformations performed for the tasks.
 
     Args:
-      preds (torch.Tensor/numpy.array): Predictions TxL
+      preds (torch.Tensor/numpy.array): Predictions with shape ``(..., T, L)``.
       targets_df (pd.DataFrame): Targets information table.
 
     Returns:
-      preds (torch.Tensor/numpy.array): Untransformed predictions TxL.
+      preds (torch.Tensor/numpy.array): Untransformed predictions, same shape.
     """
     if targets_df is not None:
+        if "sum_stat" not in targets_df.columns:
+            raise ValueError("untransform_preds requires targets_df column: sum_stat")
+
         preds_np = isinstance(preds, np.ndarray)
         if preds_np:
             preds = torch.from_numpy(preds)
 
-        # stick to existing device
         device = preds.device
+        dtype = preds.dtype if preds.dtype == torch.float64 else torch.float32
+        preds = preds.to(dtype).clone()
 
         # clip soft
         if unclip and "clip_soft" in targets_df.columns:
-            cs = torch.tensor(targets_df.clip_soft.values, device=device)
-            cs = cs.unsqueeze(1)
+            cs = torch.as_tensor(
+                np.asarray(targets_df.clip_soft.values, dtype=np.float32),
+                dtype=dtype,
+                device=device,
+            ).unsqueeze(-1)
             preds_unclip = cs - 1 + (preds - cs + 1) ** 2
             preds = torch.where(preds > cs, preds_unclip, preds)
 
-        # sqrt
-        sqrt_mask = [ss.find("_sqrt") != -1 for ss in targets_df.sum_stat.values]
-        sqrt_mask = torch.tensor(sqrt_mask, dtype=torch.bool, device=device)
+        sum_stat = targets_df.sum_stat.astype(str)
 
-        if sqrt_mask.any():
-            sqrt_indices = sqrt_mask.nonzero().squeeze(1)
-            preds_sqrt = preds[sqrt_indices]
-            preds_sqrt = -1 + (preds_sqrt + 1) ** 2
-            preds[sqrt_indices] = preds_sqrt
+        # sqrt
+        sqrt_idx = np.flatnonzero(sum_stat.str.contains("_sqrt").to_numpy())
+        if len(sqrt_idx):
+            idx = torch.as_tensor(sqrt_idx, dtype=torch.long, device=device)
+            preds_sqrt = preds[..., idx, :]
+            preds[..., idx, :] = -1 + (preds_sqrt + 1) ** 2
 
         # exp75
-        exp75_mask = [ss.find("_exp75") != -1 for ss in targets_df.sum_stat.values]
-        exp75_mask = torch.tensor(exp75_mask, dtype=torch.bool, device=device)
-
-        if exp75_mask.any():
-            exp75_indices = exp75_mask.nonzero().squeeze(1)
-            preds_exp75 = preds[exp75_indices]
-            preds_exp75 = -1 + (preds_exp75 + 1) ** (4 / 3)
-            preds[exp75_indices] = preds_exp75
+        exp75_idx = np.flatnonzero(sum_stat.str.contains("_exp75").to_numpy())
+        if len(exp75_idx):
+            idx = torch.as_tensor(exp75_idx, dtype=torch.long, device=device)
+            preds_exp75 = preds[..., idx, :]
+            preds[..., idx, :] = -1 + (preds_exp75 + 1) ** (4 / 3)
 
         # scale
         if unscale:
-            scale = torch.tensor(targets_df.scale.values, device=device)
-            scale = scale.unsqueeze(1)
+            scale = torch.as_tensor(
+                np.asarray(targets_df.scale.values, dtype=np.float32),
+                dtype=dtype,
+                device=device,
+            ).unsqueeze(-1)
             preds = preds / scale
 
         if preds_np:
@@ -1219,13 +1225,13 @@ def untransform_preds_borzoi(preds, targets_df, unscale=False, unclip=True):
     """Undo the Borzoi squashing transformations (scale -> clip -> sqrt order).
 
     Args:
-        preds (torch.Tensor/numpy.array): Predictions TxL
+        preds (torch.Tensor/numpy.array): Predictions with shape ``(..., T, L)``.
         targets_df (pd.DataFrame): Targets information table.
             Required columns: "scale" and "sum_stat".
             Optional column: "clip_soft" (only used when present and unclip=True).
 
     Returns:
-      preds (torch.Tensor/numpy.array): Untransformed predictions TxL.
+      preds (torch.Tensor/numpy.array): Untransformed predictions, same shape.
     """
     if targets_df is not None:
         required_columns = {"scale", "sum_stat"}
@@ -1241,26 +1247,34 @@ def untransform_preds_borzoi(preds, targets_df, unscale=False, unclip=True):
             preds = torch.from_numpy(preds)
 
         device = preds.device
+        dtype = preds.dtype if preds.dtype == torch.float64 else torch.float32
+        preds = preds.to(dtype).clone()
 
         # scale
-        scale = torch.tensor(targets_df.scale.values, device=device).unsqueeze(1)
+        scale = torch.as_tensor(
+            np.asarray(targets_df.scale.values, dtype=np.float32),
+            dtype=dtype,
+            device=device,
+        ).unsqueeze(-1)
         preds = preds / scale
 
         # clip soft
         if unclip and "clip_soft" in targets_df.columns:
-            cs = torch.tensor(targets_df.clip_soft.values, device=device).unsqueeze(1)
+            cs = torch.as_tensor(
+                np.asarray(targets_df.clip_soft.values, dtype=np.float32),
+                dtype=dtype,
+                device=device,
+            ).unsqueeze(-1)
             preds_unclip = cs + (preds - cs) ** 2
             preds = torch.where(preds > cs, preds_unclip, preds)
 
         # sqrt meant ** (4/3)
-        sqrt_mask = torch.tensor(
-            [ss.find("_sqrt") != -1 for ss in targets_df.sum_stat.values],
-            dtype=torch.bool,
-            device=device,
+        sqrt_idx = np.flatnonzero(
+            targets_df.sum_stat.astype(str).str.contains("_sqrt").to_numpy()
         )
-        if sqrt_mask.any():
-            sqrt_indices = sqrt_mask.nonzero().squeeze(1)
-            preds[sqrt_indices] = preds[sqrt_indices] ** (4 / 3)
+        if len(sqrt_idx):
+            idx = torch.as_tensor(sqrt_idx, dtype=torch.long, device=device)
+            preds[..., idx, :] = preds[..., idx, :] ** (4 / 3)
 
         # undo the scale division if caller did not want unscaling
         if not unscale:
