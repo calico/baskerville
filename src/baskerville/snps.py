@@ -965,9 +965,16 @@ def compute_scores_cov(
 
     # precompute windowed slices for local targets
     if local_mask is not None and local_mask.any():
+        if window_bins <= 0:
+            raise ValueError(f"window_bins ({window_bins}) must be positive.")
         lm = torch.tensor(local_mask, device=ref_preds.device)
         ws = max(0, snp_seq_bin - window_bins // 2)
-        we = min(seq_len, snp_seq_bin + window_bins // 2)
+        we = min(seq_len, snp_seq_bin + (window_bins + 1) // 2)
+        if ws >= we:
+            raise ValueError(
+                f"Empty local window [{ws}, {we}) for snp_seq_bin={snp_seq_bin}, "
+                f"window_bins={window_bins}, seq_len={seq_len}."
+            )
         ref_win = ref_preds[:, lm, ws:we]
         alt_win = alt_preds[:, lm, ws:we]
     else:

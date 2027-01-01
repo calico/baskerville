@@ -212,3 +212,11 @@ def test_discover_model_folds_gcs(monkeypatch):
         2,
         13,
     ]
+    assert stage_cache.discover_model_checkpoints_gcs(
+        "gs://my-bucket/out/run1", crosses=2
+    ) == [
+        (0, 0, "f0c0/train/model_best.pth"),
+        (0, 2, "f2c0/train/model_best.pth"),
+        (0, 13, "f13c0/model_best.pth"),
+        (1, 1, "f1c1/train/model_best.pth"),
+    ]

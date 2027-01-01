@@ -15,6 +15,7 @@
 # =========================================================================
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 import os
+from pathlib import Path
 import shutil
 
 import h5py
@@ -37,7 +38,7 @@ from gcprunner.batch_spec import DataMount
 
 from baskerville.multi import check_progress_h5
 from baskerville import utils
-from baskerville.helpers import gcp_output, stage_cache
+from baskerville.helpers import fold_utils, gcp_output, stage_cache
 
 """
 hound_ism_snp_folds
@@ -247,24 +248,14 @@ def ism_snp_folds(args):
         # explicit image/branch nor the marker supplied one.
         announce_gcp_image(args, marker)
 
-    # subset folds (skip discovery when explicit --f_list or --folds is given)
-    if args.fold_subset_list is not None:
-        fold_index = utils.parse_fold_list(args.fold_subset_list)
-    elif args.num_folds is not None:
-        if args.num_folds <= 0:
-            raise ValueError(f"--folds must be > 0, got {args.num_folds}")
-        fold_index = list(range(args.num_folds))
-    else:
-        if gcs_models_dir is not None:
-            fold_index = stage_cache.discover_model_folds_gcs(gcs_models_dir)
-        else:
-            fold_index = utils.discover_model_folds(args.models_dir)
-        print(f"Found {len(fold_index)} folds")
-        if not fold_index:
-            raise ValueError(f"No models found in {args.models_dir}")
-
-    # remember local layout before GCP staging rewrites args.models_dir
-    local_models_dir = args.models_dir
+    # resolve (fold_cross, rel_model_path) before GCP staging rewrites args.models_dir
+    model_folds = fold_utils.select_model_folds(
+        args.models_dir,
+        crosses=args.crosses,
+        num_folds=args.num_folds,
+        fold_subset_list=args.fold_subset_list,
+        gcs_models_dir=gcs_models_dir,
+    )
 
     primary_out_dir = args.out_dir
 
@@ -354,61 +345,59 @@ def ism_snp_folds(args):
 
     jobs = []
 
-    for ci in range(args.crosses):
-        for fi in fold_index:
-            fold_cross = f"f{fi}c{ci}"
-            name = f"{args.name}-{fold_cross}"
+    for fold_cross, rel_model in model_folds:
+        name = f"{args.name}-{fold_cross}"
+        model_file = f"{models_root}/{rel_model}"
 
-            rel_model = (
-                f"{fold_cross}/train/model_best.pth"
-                if gcs_models_dir is not None
-                else utils.fold_model_relpath(local_models_dir, fold_cross)
+        if gcp_backend:
+            # In-container output must live under /workspace/out so entry.sh's
+            # rsync uploads it to <gcp_output_dir>/<fold_cross>/scores.h5.
+            fold_out_dir = f"/workspace/out/{fold_cross}"
+            gcp_extra["labels"] = run_identity.identity_labels(
+                run_id, "ism_snp", fold_cross
             )
-            model_file = f"{models_root}/{rel_model}"
+        else:
+            fold_out_dir = f"{primary_out_dir}/{fold_cross}"
+        if not gcp_backend:
+            os.makedirs(fold_out_dir, exist_ok=True)
 
-            if gcp_backend:
-                # In-container output must live under /workspace/out so entry.sh's
-                # rsync uploads it to <gcp_output_dir>/<fold_cross>/scores.h5.
-                fold_out_dir = f"/workspace/out/{fold_cross}"
-                gcp_extra["labels"] = run_identity.identity_labels(
-                    run_id, "ism_snp", fold_cross
-                )
-            else:
-                fold_out_dir = f"{primary_out_dir}/{fold_cross}"
-            if not gcp_backend:
-                os.makedirs(fold_out_dir, exist_ok=True)
+        cmd_job = cmd_base if gcp_backend else f"{cmd_base} time "
+        cmd_job += build_ism_snp_cmd(args, model_file, fold_out_dir)
 
-            scores_file = f"{fold_out_dir}/scores.h5"
-            if gcp_backend:
-                # Per-fold resume: skip folds whose scores.h5 already exists in
-                # GCS and is marked completed (from a prior attempt).
-                gcs_scores = f"{args.gcp_output_dir}/{fold_cross}/scores.h5"
-                already_done = stage_cache.check_progress_h5_gcs(
-                    gcs_scores, "completed"
-                )
-            else:
-                already_done = check_progress_h5(scores_file, "completed")
+        scores_file = f"{fold_out_dir}/scores.h5"
+        if gcp_backend:
+            # Per-fold resume: skip folds whose scores.h5 already exists in
+            # GCS and is marked completed (from a prior attempt).
+            gcs_scores = f"{args.gcp_output_dir}/{fold_cross}/scores.h5"
+            already_done = stage_cache.check_progress_h5_gcs(gcs_scores, "completed")
+        else:
+            marker = Path(fold_out_dir, "cmd.txt")
+            already_done = (
+                check_progress_h5(scores_file, "completed")
+                and marker.exists()
+                and marker.read_text() == cmd_job
+            )
             if not already_done:
-                cmd_job = cmd_base if gcp_backend else f"{cmd_base} time "
-                cmd_job += build_ism_snp_cmd(args, model_file, fold_out_dir)
-
-                if slurmrunner is None:
-                    jobs.append(cmd_job)
-                else:
-                    j = slurmrunner.Job(
-                        cmd_job,
-                        f"{name}",
-                        f"{fold_out_dir}.out",
-                        f"{fold_out_dir}.err",
-                        f"{fold_out_dir}.sb",
-                        queue=args.queue,
-                        gpu=1,
-                        cpu=4,
-                        mem=30000,
-                        time="7-0:0:0",
-                        **gcp_extra,
-                    )
-                    jobs.append(j)
+                Path(scores_file).unlink(missing_ok=True)
+                marker.write_text(cmd_job)
+        if not already_done:
+            if slurmrunner is None:
+                jobs.append(cmd_job)
+            else:
+                j = slurmrunner.Job(
+                    cmd_job,
+                    f"{name}",
+                    f"{fold_out_dir}.out",
+                    f"{fold_out_dir}.err",
+                    f"{fold_out_dir}.sb",
+                    queue=args.queue,
+                    gpu=1,
+                    cpu=4,
+                    mem=30000,
+                    time="7-0:0:0",
+                    **gcp_extra,
+                )
+                jobs.append(j)
 
     if slurmrunner is None:
         utils.exec_par(jobs, args.parallel_jobs, verbose=True)
@@ -421,7 +410,7 @@ def ism_snp_folds(args):
             update_sleep=60,
         )
 
-    fold_crosses = [f"f{fi}c{ci}" for ci in range(args.crosses) for fi in fold_index]
+    fold_crosses = [fc for fc, _ in model_folds]
 
     #######################################################
     # GCP: fetch per-fold scores back, then ensemble locally

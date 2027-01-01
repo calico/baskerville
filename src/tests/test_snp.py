@@ -1087,28 +1087,70 @@ def test_snp_folds_passes_head():
 
 
 def test_snp_folds_flat_release_layout_and_f_list(tmp_path):
-    """discover_model_folds, fold_model_relpath, and parse_fold_list handle release dirs."""
+    """fold_utils handles flat/nested layouts, duplicate --f_list checks, and asymmetric crosses."""
     from baskerville import utils
+    from baskerville.helpers import fold_utils
 
     release = tmp_path / "models"
     for fi in (0, 1, 13):
         (release / f"f{fi}c0").mkdir(parents=True)
         (release / f"f{fi}c0" / "model_best.pth").write_bytes(b"")
-    assert utils.discover_model_folds(str(release)) == [0, 1, 13]
+    assert fold_utils.discover_model_folds(str(release)) == [0, 1, 13]
     assert utils.detect_model_folds(str(release)) == 2
-    assert utils.fold_model_relpath(str(release), "f13c0") == "f13c0/model_best.pth"
+    assert (
+        fold_utils.fold_model_relpath(str(release), "f13c0") == "f13c0/model_best.pth"
+    )
 
     nested = tmp_path / "train_models"
     (nested / "f0c0" / "train").mkdir(parents=True)
     (nested / "f0c0" / "train" / "model_best.pth").write_bytes(b"")
-    assert utils.discover_model_folds(str(nested)) == [0]
+    assert fold_utils.discover_model_folds(str(nested)) == [0]
     assert utils.detect_model_folds(str(nested)) == 1
-    assert utils.fold_model_relpath(str(nested), "f0c0") == "f0c0/train/model_best.pth"
+    assert (
+        fold_utils.fold_model_relpath(str(nested), "f0c0")
+        == "f0c0/train/model_best.pth"
+    )
 
-    assert utils.parse_fold_list(" 0, 1, 13 ") == [0, 1, 13]
-    for bad in ("", " , ", "0,-1"):
+    # Asymmetric crosses discover actual (cross, fold) pairs independently.
+    asym = tmp_path / "asym"
+    for fc, nested_layout in (("f0c0", False), ("f13c0", False), ("f2c1", True)):
+        d = asym / fc / "train" if nested_layout else asym / fc
+        d.mkdir(parents=True)
+        (d / "model_best.pth").write_bytes(b"")
+    assert fold_utils.select_model_folds(str(asym), crosses=2) == [
+        ("f0c0", "f0c0/model_best.pth"),
+        ("f13c0", "f13c0/model_best.pth"),
+        ("f2c1", "f2c1/train/model_best.pth"),
+    ]
+
+    assert fold_utils.parse_fold_list(" 0, 1, 13 ") == [0, 1, 13]
+    for bad in ("", " , ", "0,-1", "0,13,13"):
         with pytest.raises(ValueError):
-            utils.parse_fold_list(bad)
+            fold_utils.parse_fold_list(bad)
+
+
+def test_logdinf_odd_and_single_bin_local_windows():
+    """window_bins=1 and odd widths include the right extent; window_bins<=0 raises."""
+    ref = torch.zeros(1, 1, 8)
+    alt = torch.zeros(1, 1, 8)
+    alt[0, 0, 4] = 3.0  # SNP bin
+    alt[0, 0, 5] = 7.0  # bin snp + 1 (included for window_bins=3, excluded for 1)
+    local_mask = np.array([True])
+
+    s1 = compute_scores_cov(
+        ref, alt, ["logDinf"], local_mask=local_mask, snp_seq_bin=4, window_bins=1
+    )
+    np.testing.assert_allclose(s1["logDinf"], [np.log2(4.0)], rtol=2e-3)
+
+    s3 = compute_scores_cov(
+        ref, alt, ["logDinf"], local_mask=local_mask, snp_seq_bin=4, window_bins=3
+    )
+    np.testing.assert_allclose(s3["logDinf"], [np.log2(8.0)], rtol=2e-3)
+
+    with pytest.raises(ValueError, match="window_bins"):
+        compute_scores_cov(
+            ref, alt, ["logDinf"], local_mask=local_mask, snp_seq_bin=4, window_bins=0
+        )
 
 
 def test_observed_bases():
