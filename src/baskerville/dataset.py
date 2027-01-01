@@ -852,24 +852,17 @@ def make_strand_transform(targets_df, targets_strand_df):
     Returns:
         scipy.sparse.csr_matrix: Sparse matrix to sum strand pairs.
     """
-
-    # initialize sparse matrix
-    strand_transform = dok_matrix((targets_df.shape[0], targets_strand_df.shape[0]))
-
-    # fill in matrix
-    ti = 0
-    sti = 0
-    for _, target in targets_df.iterrows():
-        strand_transform[ti, sti] = True
-        if target.strand_pair == target.name:
-            sti += 1
-        else:
-            if target.identifier[-1] == "-":
-                sti += 1
-        ti += 1
-    strand_transform = strand_transform.tocsr()
-
-    return strand_transform
+    rep, pair = strand_collapse(targets_df)
+    if len(rep) != len(targets_strand_df):
+        raise ValueError(
+            f"targets_strand_df length ({len(targets_strand_df)}) != "
+            f"collapsed strand count ({len(rep)})"
+        )
+    strand_transform = dok_matrix((len(targets_df), len(rep)))
+    for col, (r, p) in enumerate(zip(rep, pair)):
+        strand_transform[r, col] = True
+        strand_transform[p, col] = True
+    return strand_transform.tocsr()
 
 
 def mutate_sequence(seq_indexes, snp_rate, del_rate, max_del_bp=10):
@@ -921,24 +914,35 @@ def mutate_sequence(seq_indexes, snp_rate, del_rate, max_del_bp=10):
             seq_indexes[-del_size:] = deleted_nucs
 
 
-GENE_ASSAYS = {"RNA", "RNA3", "CAGE"}
+GENE_ASSAYS = {"RNA", "RNA3", "CAGE", "JUNCTION"}
 
 
 def gene_track_mask(targets_df) -> np.ndarray:
     """Boolean mask over targets selecting gene-appropriate tracks.
 
-    Uses the ``gene`` column if present (truthy = include); otherwise falls
-    back to matching ``assay`` (case-insensitively) against :data:`GENE_ASSAYS`.
-    Raises ``ValueError`` if neither column is present.
+    Uses the ``gene`` column if present (truthy = include), else ``assay``,
+    else ``description`` prefixes before ':' (as in ``target_groups``),
+    matched case-insensitively against :data:`GENE_ASSAYS`.
     """
     if "gene" in targets_df.columns:
         return targets_df["gene"].astype(bool).values
     if "assay" in targets_df.columns:
-        return targets_df["assay"].str.upper().isin(GENE_ASSAYS).values
+        return (
+            targets_df["assay"]
+            .astype(str)
+            .str.strip()
+            .str.upper()
+            .isin(GENE_ASSAYS)
+            .values
+        )
+    if "description" in targets_df.columns:
+        desc = targets_df["description"].astype(str)
+        if len(desc) > 0 and desc.str.match(r"^[A-Za-z][A-Za-z0-9_]*:").all():
+            prefix = desc.str.split(":", n=1).str[0].str.upper()
+            return prefix.isin(GENE_ASSAYS).values
     raise ValueError(
-        "Targets file must have a 'gene' or 'assay' column to compute "
-        "gene scores. Add a binary 'gene' column to opt tracks in/out, "
-        f"or an 'assay' column (gene assays: {sorted(GENE_ASSAYS)})."
+        "Targets file must have a 'gene' column, an 'assay' column, or "
+        f"'ASSAY:...' descriptions (gene assays: {sorted(GENE_ASSAYS)})."
     )
 
 
@@ -954,7 +958,7 @@ def gene_targets(targets_df):
 
 
 def gene_sum_tracks(targets_df) -> np.ndarray:
-    """Boolean mask over targets for assays summed across bins (RNA3, CAGE).
+    """Boolean mask over targets for assays summed across bins (RNA3, CAGE, JUNCTION).
 
     Uses ``assay`` when non-empty, falling back to the ``description`` prefix
     before ``:``. All other tracks use density (RNA rule).
@@ -971,7 +975,12 @@ def gene_sum_tracks(targets_df) -> np.ndarray:
     if "assay" in targets_df.columns:
         col = targets_df["assay"].fillna("").astype(str).str.strip()
         assay = col.where(col != "", assay)
-    return assay.str.strip().str.upper().isin({"RNA3", "CAGE"}).to_numpy(copy=True)
+    return (
+        assay.str.strip()
+        .str.upper()
+        .isin({"RNA3", "CAGE", "JUNCTION"})
+        .to_numpy(copy=True)
+    )
 
 
 def strand_pair_indices(targets_df):

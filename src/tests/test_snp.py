@@ -16,6 +16,7 @@ from baskerville.scripts.hound_snp_folds import build_snp_cmd
 from baskerville import dna
 from baskerville import snps
 from baskerville.snps import (
+    compute_scores_cov,
     parse_mix_dtype,
     partition_snp_stats,
     realign_preds,
@@ -977,6 +978,16 @@ def test_predict_variant_realigns_without_stitch(indel_nt):
     torch.testing.assert_close(ap[0], alt)
 
 
+def test_stack_shifts_views_single_shift():
+    """One shift comes back as a view of the cached prediction (no copy); several are stacked."""
+    from baskerville.snps import stack_shifts
+
+    a, b = torch.rand(3, 8), torch.rand(3, 8)
+    one = stack_shifts([a])
+    assert one.shape == (1, 3, 8) and one.data_ptr() == a.data_ptr()
+    torch.testing.assert_close(stack_shifts([a, b]), torch.stack([a, b]))
+
+
 def test_frame_gene_masks():
     """Gene masks follow exons into shifted and alternate allele coordinates."""
     from types import SimpleNamespace
@@ -1064,6 +1075,174 @@ def test_refalt_track_swap_keeps_original_labels(tmp_path):
     for path, indices in [(first, [2, 5]), (second, [7, 9])]:
         pd.testing.assert_frame_equal(
             pd.read_csv(path, sep="\t", index_col=0), targets.loc[indices]
+        )
+
+
+def test_logdinf_is_max_unnormalized_log_difference():
+    from baskerville import dataset
+
+    torch.manual_seed(0)
+    ref = torch.rand(2, 4, 16) * 5  # shifts x tracks x bins
+    alt = ref.clone()
+    alt[:, 0, 1] += 3.0  # outside local window [6, 10)
+    alt[:, 1, 7] += 4.0  # inside local window
+    alt[:, 2, 12] += 2.0  # minus strand of (-, +) pair
+    alt[:, 3, 5] += 1.5  # plus strand of (-, +) pair
+
+    targets = pd.DataFrame(
+        {
+            "identifier": ["u0", "u1", "pair-", "pair+"],
+            "strand_pair": [0, 1, 3, 2],
+        }
+    )
+    st = dataset.make_strand_transform(targets, dataset.targets_prep_strand(targets))
+    local_mask = np.array([True, False, False, False])
+    scores = compute_scores_cov(
+        ref,
+        alt,
+        ["covgene/logDinf", "logD2"],
+        strand_transform=st,
+        local_mask=local_mask,
+        snp_seq_bin=8,
+        window_bins=4,
+    )
+    log_diff = torch.log2(alt + 1) - torch.log2(ref + 1)
+    per_track = log_diff.abs().amax(dim=2).mean(dim=0).numpy()
+    per_track[0] = log_diff[:, 0, 6:10].abs().amax(dim=1).mean(dim=0).item()
+    want = np.array([per_track[0], per_track[1], per_track[2] + per_track[3]])
+    assert set(scores) == {"covgene/logDinf", "logD2"}
+    np.testing.assert_allclose(scores["covgene/logDinf"], want, rtol=2e-3, atol=1e-3)
+
+
+def test_make_strand_transform_handles_minus_before_plus():
+    """Stranded pairs in (-, +) order sum into their own experiment column."""
+    from baskerville import dataset
+
+    targets = pd.DataFrame(
+        {
+            "identifier": ["a+", "a-", "b-", "b+", "c-", "c+", "u"],
+            "strand_pair": [1, 0, 3, 2, 5, 4, 6],
+        }
+    )
+    collapsed = dataset.targets_prep_strand(targets)
+    assert list(collapsed["identifier"]) == ["a+", "b+", "c+", "u"]
+    st = dataset.make_strand_transform(targets, collapsed)
+    vals = np.array([1.0, 10.0, 20.0, 2.0, 30.0, 3.0, 4.0])
+    np.testing.assert_allclose(vals @ st, [11.0, 22.0, 33.0, 4.0])
+
+
+def test_gene_track_mask_junction_and_description_prefix():
+    """gene_track_mask and gene_sum_tracks include JUNCTION and fall back to ASSAY: descriptions."""
+    from baskerville.dataset import gene_sum_tracks, gene_track_mask
+
+    junc = pd.DataFrame({"assay": ["junction", "rna", "chip"]})
+    assert gene_track_mask(junc).tolist() == [True, True, False]
+    assert gene_sum_tracks(junc).tolist() == [True, False, False]
+
+    junc_desc = pd.DataFrame(
+        {
+            "assay": ["JUNCTION", "", "RNA"],
+            "description": [
+                "JUNCTION:donor:adipose",
+                "JUNCTION:acceptor:adipose",
+                "RNA:Brain",
+            ],
+        }
+    )
+    assert gene_sum_tracks(junc_desc).tolist() == [True, True, False]
+
+    desc = pd.DataFrame(
+        {"description": ["RNA:Opossum.Brain", "CHIP:H3K27ac", "CAGE:Liver", "ATAC:Gut"]}
+    )
+    assert gene_track_mask(desc).tolist() == [True, False, True, False]
+
+    non_gene_desc = pd.DataFrame({"description": ["CHIP:H3K27ac", "ATAC:Gut"]})
+    assert gene_track_mask(non_gene_desc).tolist() == [False, False]
+
+    explicit = pd.DataFrame({"gene": [0, 1], "assay": ["rna", "chip"]})
+    assert gene_track_mask(explicit).tolist() == [False, True]
+
+    for bad_desc in (
+        ["sample 0", "sample 1"],
+        ["Sample 1: rep A", "Sample 2: rep B"],
+        ["RNA:Brain", "sample 1"],
+    ):
+        with pytest.raises(ValueError, match="ASSAY"):
+            gene_track_mask(pd.DataFrame({"description": bad_desc}))
+
+
+def test_snp_folds_passes_head():
+    args = argparse.Namespace(head=2, params_file="p.json", vcf_file="v.vcf")
+    cmd = build_snp_cmd(args, "m.pth", 0, 1)
+    assert "--head 2" in cmd
+    args.head = 0
+    assert "--head" not in build_snp_cmd(args, "m.pth", 0, 1).split()
+
+
+def test_snp_folds_flat_release_layout_and_f_list(tmp_path):
+    """fold_utils handles flat/nested layouts, duplicate --f_list checks, and asymmetric crosses."""
+    from baskerville import utils
+    from baskerville.helpers import fold_utils
+
+    release = tmp_path / "models"
+    for fi in (0, 1, 13):
+        (release / f"f{fi}c0").mkdir(parents=True)
+        (release / f"f{fi}c0" / "model_best.pth").write_bytes(b"")
+    assert fold_utils.discover_model_folds(str(release)) == [0, 1, 13]
+    assert utils.detect_model_folds(str(release)) == 2
+    assert (
+        fold_utils.fold_model_relpath(str(release), "f13c0") == "f13c0/model_best.pth"
+    )
+
+    nested = tmp_path / "train_models"
+    (nested / "f0c0" / "train").mkdir(parents=True)
+    (nested / "f0c0" / "train" / "model_best.pth").write_bytes(b"")
+    assert fold_utils.discover_model_folds(str(nested)) == [0]
+    assert utils.detect_model_folds(str(nested)) == 1
+    assert (
+        fold_utils.fold_model_relpath(str(nested), "f0c0")
+        == "f0c0/train/model_best.pth"
+    )
+
+    # Asymmetric crosses discover actual (cross, fold) pairs independently.
+    asym = tmp_path / "asym"
+    for fc, nested_layout in (("f0c0", False), ("f13c0", False), ("f2c1", True)):
+        d = asym / fc / "train" if nested_layout else asym / fc
+        d.mkdir(parents=True)
+        (d / "model_best.pth").write_bytes(b"")
+    assert fold_utils.select_model_folds(str(asym), crosses=2) == [
+        ("f0c0", "f0c0/model_best.pth"),
+        ("f13c0", "f13c0/model_best.pth"),
+        ("f2c1", "f2c1/train/model_best.pth"),
+    ]
+
+    assert fold_utils.parse_fold_list(" 0, 1, 13 ") == [0, 1, 13]
+    for bad in ("", " , ", "0,-1", "0,13,13"):
+        with pytest.raises(ValueError):
+            fold_utils.parse_fold_list(bad)
+
+
+def test_logdinf_odd_and_single_bin_local_windows():
+    """window_bins=1 and odd widths include the right extent; window_bins<=0 raises."""
+    ref = torch.zeros(1, 1, 8)
+    alt = torch.zeros(1, 1, 8)
+    alt[0, 0, 4] = 3.0  # SNP bin
+    alt[0, 0, 5] = 7.0  # bin snp + 1 (included for window_bins=3, excluded for 1)
+    local_mask = np.array([True])
+
+    s1 = compute_scores_cov(
+        ref, alt, ["logDinf"], local_mask=local_mask, snp_seq_bin=4, window_bins=1
+    )
+    np.testing.assert_allclose(s1["logDinf"], [np.log2(4.0)], rtol=2e-3)
+
+    s3 = compute_scores_cov(
+        ref, alt, ["logDinf"], local_mask=local_mask, snp_seq_bin=4, window_bins=3
+    )
+    np.testing.assert_allclose(s3["logDinf"], [np.log2(8.0)], rtol=2e-3)
+
+    with pytest.raises(ValueError, match="window_bins"):
+        compute_scores_cov(
+            ref, alt, ["logDinf"], local_mask=local_mask, snp_seq_bin=4, window_bins=0
         )
 
 
