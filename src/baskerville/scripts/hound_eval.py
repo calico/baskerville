@@ -102,6 +102,24 @@ def main(argv=None):
         help="Step across positions [Default: %(default)s]",
     )
     parser.add_argument(
+        "--avg_pool",
+        default=None,
+        type=int,
+        help="Mean-pool adjacent bins (in squashed space) before coverage metrics",
+    )
+    parser.add_argument(
+        "--untransform",
+        default=False,
+        action="store_true",
+        help="Undo clip_soft/sqrt/exp75 squashing (no unscaling) before coverage metrics",
+    )
+    parser.add_argument(
+        "--log1p_squashed",
+        default=False,
+        action="store_true",
+        help="Apply log2(x + 1) to squashed (_sqrt/_exp75) tracks before coverage metrics",
+    )
+    parser.add_argument(
         "-tg",
         "--targets_gene_file",
         default=None,
@@ -140,6 +158,7 @@ def main(argv=None):
         extra_crop_bp=params_train.get("extra_crop_bp"),
         extra_crop_bins=params_train.get("extra_crop_bins"),
         skip_genes=not params_model.get("heads_gene"),
+        seq_length=params_model.get("seq_length"),
     )
     targets_df = eval_data.targets_df
     if args.genes_gtf and not eval_data.has_coverage:
@@ -150,7 +169,10 @@ def main(argv=None):
             params_model["strand_pair"] = dataset.strand_pair_indices(targets_df)
         if not np.array_equal(targets_df.index, np.arange(eval_data.num_targets)):
             output_slice = targets_df.index.to_numpy(copy=True)
-    seqnn_model = seqnn.SeqNN(params_model, output_slice=output_slice)
+    model_params = {k: v for k, v in params_model.items() if k != "pretrained_model"}
+    seqnn_model = seqnn.SeqNN(model_params, output_slice=output_slice)
+    if getattr(seqnn_model, "model_di", None) is None:
+        seqnn_model.model_di = params_train.get("model_di")
     seqnn_model.restore(args.model_file)
     seqnn_model.ensemble_rc = args.rc
     seqnn_model.ensemble_shifts = args.shifts
@@ -193,6 +215,10 @@ def main(argv=None):
         return_values=return_values,
         step=args.step,
         zarr_store=zarr_path,
+        avg_pool=args.avg_pool,
+        untransform=args.untransform,
+        log1p_squashed=args.log1p_squashed,
+        values_dtype="float32" if args.rank else "float16",
     )
 
     #######################################################
@@ -203,8 +229,9 @@ def main(argv=None):
         eval_r = cov_results["r"]
         eval_r2 = cov_results["r2"]
 
-        print("Coverage PearsonR: %7.5f" % np.mean(eval_r))
-        print("Coverage R2:       %7.5f" % np.mean(eval_r2))
+        # zero-variance tracks give NaN
+        print("Coverage PearsonR: %7.5f" % np.nanmean(eval_r))
+        print("Coverage R2:       %7.5f" % np.nanmean(eval_r2))
 
         # write target-level statistics
         targets_acc_df = pd.DataFrame(
@@ -233,7 +260,7 @@ def main(argv=None):
                 spear_ti = spearmanr(eval_preds_ti, eval_targets_ti)[0]
                 eval_spearmanr.append(spear_ti)
             targets_acc_df["spearmanr"] = eval_spearmanr
-            print("Coverage SpearmanR: %7.5f" % np.mean(eval_spearmanr))
+            print("Coverage SpearmanR: %7.5f" % np.nanmean(eval_spearmanr))
 
         targets_acc_df.to_csv(
             f"{args.out_dir}/acc.txt", sep="\t", index=False, float_format="%.5f"

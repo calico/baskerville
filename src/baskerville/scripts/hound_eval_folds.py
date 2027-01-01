@@ -84,6 +84,24 @@ def main():
     )
     # eval options
     parser.add_argument(
+        "--avg_pool",
+        default=None,
+        type=int,
+        help="hound_eval --avg_pool: mean-pool adjacent bins before coverage metrics",
+    )
+    parser.add_argument(
+        "--untransform",
+        default=False,
+        action="store_true",
+        help="hound_eval --untransform: undo squashing before coverage metrics",
+    )
+    parser.add_argument(
+        "--log1p_squashed",
+        default=False,
+        action="store_true",
+        help="hound_eval --log1p_squashed: log2(x + 1) on squashed tracks before coverage metrics",
+    )
+    parser.add_argument(
         "--aggregate_genes",
         action="store_true",
         help="Aggregate predictions per unique gene across sequences [Default: %(default)s]",
@@ -167,6 +185,12 @@ def main():
         default=None,
         type=int,
         help="Run a subset of folds [Default: %(default)s]",
+    )
+    parser.add_argument(
+        "--f_list",
+        dest="fold_subset_list",
+        default=None,
+        help="Subset of folds to evaluate (comma-separated, e.g. 0,1,2,3,13,14)",
     )
     parser.add_argument(
         "--name",
@@ -344,12 +368,25 @@ def eval_folds(args):
     # count folds
     num_folds = len([dkey for dkey in data_stats if dkey.startswith("fold")])
 
-    # focus on initial folds
-    if args.fold_subset is None:
-        num_folds_score = num_folds
+    # focus on initial or explicit subset of folds
+    fold_subset_list = getattr(args, "fold_subset_list", None)
+    if fold_subset_list is not None:
+        parts = [s.strip() for s in fold_subset_list.split(",") if s.strip()]
+        if not parts:
+            raise ValueError("--f_list must specify at least one fold index.")
+        fold_index = [int(s) for s in parts]
+        if num_folds > 0 and any(fi < 0 or fi >= num_folds for fi in fold_index):
+            raise ValueError(
+                f"--f_list fold index out of range [0, {num_folds}): {fold_index}"
+            )
+        if len(set(fold_index)) != len(fold_index):
+            raise ValueError(f"--f_list contains duplicate fold indices: {fold_index}")
     else:
-        num_folds_score = min(args.fold_subset, num_folds)
-    fold_index = [fold_i for fold_i in range(num_folds_score)]
+        if args.fold_subset is None:
+            num_folds_score = num_folds
+        else:
+            num_folds_score = min(args.fold_subset, num_folds)
+        fold_index = [fold_i for fold_i in range(num_folds_score)]
 
     if args.queue == "standard":
         num_cpu = 16
@@ -408,6 +445,14 @@ def eval_folds(args):
             # model existence: GCS in marker mode (weights aren't local), the
             # staged/local tree otherwise.
             if not _model_present(gcp_backend, gcs_models_dir, train_dir, fold_cross):
+                if fold_subset_list is not None:
+                    where = (
+                        gcs_models_dir if gcs_models_dir is not None else args.out_dir
+                    )
+                    raise FileNotFoundError(
+                        f"Requested fold {fold_cross} has no model_best.pth under {where} "
+                        "(expected at f*c*/train/ or f*c*/)."
+                    )
                 continue
             found_model = True
 
@@ -471,8 +516,16 @@ def eval_folds(args):
                         not gtfs[di] or exists(f"{output}/covgene_metrics.tsv")
                     )
                     if not gcp_backend:
+                        has_transforms = bool(
+                            (args.avg_pool and args.avg_pool > 1)
+                            or args.untransform
+                            or args.log1p_squashed
+                        )
                         marker = Path(eval_fold_dir, "cmd.txt")
-                        done &= not marker.exists() or marker.read_text() == cmd
+                        if marker.exists():
+                            done &= marker.read_text() == cmd
+                        elif has_transforms:
+                            done = False
                     if done and not args.restart:
                         print(f"{output} already evaluated.")
                         continue
@@ -525,7 +578,7 @@ def eval_folds(args):
     if not found_model:
         where = gcs_models_dir if gcs_models_dir is not None else args.out_dir
         raise FileNotFoundError(
-            f"No model_best.pth found under {where} (expected at f*c*/train/). "
+            f"No model_best.pth found under {where} (expected at f*c*/train/ or f*c*/). "
             "Check the models directory."
         )
 
@@ -583,6 +636,12 @@ def eval_options(args, targets_gene):
         opts += f" --shifts {args.shifts}"
     if args.aggregate_genes:
         opts += " --aggregate_genes"
+    if args.avg_pool is not None:
+        opts += f" --avg_pool {args.avg_pool}"
+    if args.untransform:
+        opts += " --untransform"
+    if args.log1p_squashed:
+        opts += " --log1p_squashed"
     if targets_gene:
         opts += f" --targets_gene_file {targets_gene}"
     if args.rank_corr or args.save:
