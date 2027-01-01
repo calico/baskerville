@@ -544,7 +544,7 @@ def test_eval_folds_f_list_and_flat_release_layout(tmp_path, monkeypatch, capsys
     assert any(f"{out}/f0c0/model_best.pth" in c and "--split fold0" in c for c in cmds)
     assert any(f"{out}/f3c0/model_best.pth" in c and "--split fold3" in c for c in cmds)
 
-    for bad in ("0,99", " , "):
+    for bad in ("0,99", " , ", "0,0"):
         with pytest.raises(ValueError, match="f_list"):
             hef.eval_folds(
                 MockArgs(
@@ -555,3 +555,68 @@ def test_eval_folds_f_list_and_flat_release_layout(tmp_path, monkeypatch, capsys
                     test_only=True,
                 )
             )
+
+    # Explicit --f_list rejects missing models instead of silently skipping them
+    with pytest.raises(FileNotFoundError, match="f2c0"):
+        hef.eval_folds(
+            MockArgs(
+                out_dir=str(out),
+                backend="slurm",
+                data_dirs=[str(data)],
+                fold_subset_list="0,2",
+                test_only=True,
+            )
+        )
+
+
+def test_eval_folds_transforms_require_cmd_marker(tmp_path, monkeypatch):
+    """Existing local acc.txt without cmd.txt is reused only when no transforms are requested."""
+    out = tmp_path / "models"
+    eval_dir = out / "f0c0" / "eval" / "fold0"
+    eval_dir.mkdir(parents=True)
+    (out / "f0c0" / "train").mkdir(parents=True)
+    (out / "f0c0" / "train" / "model_best.pth").write_bytes(b"")
+    (eval_dir / "acc.txt").write_text("ok\n")
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "statistics.json").write_text(json.dumps({"fold0": {}}))
+
+    jobs_plain = _patch_gcp(monkeypatch, num_folds=1)
+    hef.eval_folds(
+        MockArgs(
+            out_dir=str(out),
+            backend="slurm",
+            data_dirs=[str(data)],
+            test_only=True,
+        )
+    )
+    assert jobs_plain == []
+
+    jobs_tf = _patch_gcp(monkeypatch, num_folds=1)
+    hef.eval_folds(
+        MockArgs(
+            out_dir=str(out),
+            backend="slurm",
+            data_dirs=[str(data)],
+            test_only=True,
+            avg_pool=2,
+            untransform=True,
+            log1p_squashed=True,
+        )
+    )
+    assert len(jobs_tf) == 1
+    assert " --avg_pool 2 --untransform --log1p_squashed" in jobs_tf[0].cmd
+
+
+def test_read_fold_splits_flat_checkpoint_prefers_adjacent_folds_json(tmp_path):
+    """Flat f0c0/model_best.pth reads f0c0/folds.json, ignoring a stale f0c0/train/folds.json."""
+    from baskerville.helpers import fold_utils
+
+    fold_dir = tmp_path / "models" / "f0c0"
+    train_dir = fold_dir / "train"
+    train_dir.mkdir(parents=True)
+    (fold_dir / "model_best.pth").write_bytes(b"")
+    (fold_dir / "folds.json").write_text(json.dumps({"test_fold": 0, "valid_fold": 1}))
+    (train_dir / "folds.json").write_text(json.dumps({"test_fold": 2, "valid_fold": 3}))
+
+    assert fold_utils.read_fold_splits(str(train_dir), 4, 0, 0) == (0, 1)

@@ -30,15 +30,22 @@ def read_fold_splits(train_dir, num_folds, fi, ci):
     recomputing via the same ``dataset.compute_fold_splits`` if the file is
     missing (e.g. models trained before folds.json existed or flat release dirs).
     """
+    train_dir = os.path.normpath(train_dir)
     parent_dir = os.path.dirname(train_dir)
-    for folds_file in (f"{train_dir}/folds.json", f"{parent_dir}/folds.json"):
+    model_path = _local_model_path(train_dir)
+    is_flat_release = os.path.dirname(model_path) == parent_dir and os.path.isfile(
+        model_path
+    )
+    candidates = (
+        (f"{parent_dir}/folds.json",)
+        if is_flat_release
+        else (f"{train_dir}/folds.json", f"{parent_dir}/folds.json")
+    )
+    for folds_file in candidates:
         if os.path.isfile(folds_file):
             with open(folds_file) as f:
                 folds_log = json.load(f)
             return folds_log["test_fold"], folds_log["valid_fold"]
-    is_flat_release = not os.path.isdir(train_dir) and os.path.isfile(
-        f"{parent_dir}/model_best.pth"
-    )
     if not is_flat_release:
         print(
             f"Warning: {train_dir}/folds.json not found; falling back to computed fold splits "
@@ -61,7 +68,7 @@ def fold_model_relpath(models_dir, fold_cross, filename="model_best.pth"):
 
 def _local_model_path(train_dir):
     """Return {train_dir}/model_best.pth, or flat {parent}/model_best.pth if only that exists."""
-    fold_dir = os.path.dirname(train_dir)
+    fold_dir = os.path.dirname(os.path.normpath(train_dir))
     models_dir = os.path.dirname(fold_dir)
     fold_cross = os.path.basename(fold_dir)
     return os.path.join(models_dir, fold_model_relpath(models_dir, fold_cross))

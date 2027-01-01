@@ -237,6 +237,7 @@ class SeqNN:
         avg_pool: int | None = None,
         untransform: bool = False,
         log1p_squashed: bool = False,
+        values_dtype: str = "float16",
     ):
         """Evaluate model on data.
 
@@ -257,6 +258,9 @@ class SeqNN:
                 before computing coverage metrics.
             log1p_squashed: Apply log2(x + 1) to squashed (_sqrt/_exp75) tracks before computing
                 coverage metrics.
+            values_dtype: Storage dtype for returned/saved coverage values
+                (``"float16"`` or ``"float32"``). Use ``"float32"`` when computing
+                Spearman ranks so large untransformed values aren't clamped to 65504.
 
         Returns:
             dict with keys:
@@ -265,6 +269,10 @@ class SeqNN:
                   outside scored groups), or None without data.target_hist
                 - 'gene': dict with 'r', 'r2', 'preds', 'targets', 'masks' (if gene head)
         """
+        if values_dtype not in ("float16", "float32"):
+            raise ValueError(
+                f"values_dtype ({values_dtype}) must be 'float16' or 'float32'"
+            )
         if avg_pool is not None and (avg_pool < 1 or data.target_length % avg_pool):
             raise ValueError(
                 f"avg_pool ({avg_pool}) must be a positive divisor of "
@@ -382,8 +390,8 @@ class SeqNN:
                     else min(target_chunk, num_targets)
                 )
                 cshape = (cov_seq_chunk or batch_size, tchunk, targets_length)
-                preds = _create_array("preds", vshape, cshape, "float16")
-                targets = _create_array("targets", vshape, cshape, "float16")
+                preds = _create_array("preds", vshape, cshape, values_dtype)
+                targets = _create_array("targets", vshape, cshape, values_dtype)
                 w_preds = _RowWriter(preds, cov_seq_chunk)
                 w_targets = _RowWriter(targets, cov_seq_chunk)
 
@@ -448,8 +456,8 @@ class SeqNN:
                     if eval_metric_spec is not None:
                         eval_metric_spec.update(yc, y)
                     if return_values:
-                        w_preds.add(si, _stepped_f16(yc, step))
-                        w_targets.add(si, _stepped_f16(y, step))
+                        w_preds.add(si, _stepped_values(yc, step, values_dtype))
+                        w_targets.add(si, _stepped_values(y, step, values_dtype))
 
                 # update gene metrics
                 if has_gene and yg is not None and yh.has_gene:
@@ -1110,3 +1118,11 @@ def _stepped_f16(x, step):
     x = x if step == 1 else x[:, :, ::step]
     f16 = torch.finfo(torch.float16).max
     return x.detach().clamp(-f16, f16).to(torch.float16).cpu().numpy()
+
+
+def _stepped_values(x, step, dtype="float16"):
+    """Every step-th bin of a (batch, tracks, bins) tensor in ``dtype``."""
+    if dtype == "float16":
+        return _stepped_f16(x, step)
+    x = x if step == 1 else x[:, :, ::step]
+    return x.detach().float().cpu().numpy()

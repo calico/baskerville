@@ -261,3 +261,93 @@ def test_hound_eval_forwards_train_model_di(tmp_path, monkeypatch):
     )
     assert len(created) == 2
     assert created[1].model_di == 0
+
+
+def test_spearman_uses_float32_to_avoid_float16_clipping():
+    """values_dtype='float32' preserves ranking above float16 max (65504); default stays float16."""
+    from scipy.stats import spearmanr
+
+    # Squashed values whose sum_sqrt inverse equals [3, 8, 90600, 160800] vs [3, 8, 160800, 90600]
+    p_vals = np.array([3.0, 8.0, 90600.0, 160800.0], dtype=np.float32)
+    t_vals = np.array([3.0, 8.0, 160800.0, 90600.0], dtype=np.float32)
+    preds = torch.from_numpy(np.sqrt(p_vals + 1.0) - 1.0).reshape(1, 1, 4)
+    targets = torch.from_numpy(np.sqrt(t_vals + 1.0) - 1.0).reshape(1, 1, 4)
+    data = _TinyCovDataset(torch.zeros(1, 4, 16), targets, ["sum_sqrt"])
+
+    out_f32 = SeqNN.eval(
+        _TinyEvalModel(preds),
+        data,
+        return_values=True,
+        untransform=True,
+        values_dtype="float32",
+    )["coverage"]
+    assert out_f32["preds"].dtype == np.float32
+    assert out_f32["targets"].dtype == np.float32
+    rho_f32 = spearmanr(
+        out_f32["preds"].flatten(), out_f32["targets"].flatten()
+    ).statistic
+    np.testing.assert_allclose(rho_f32, 0.8, atol=1e-6)
+
+    out_f16 = SeqNN.eval(
+        _TinyEvalModel(preds),
+        data,
+        return_values=True,
+        untransform=True,
+    )["coverage"]
+    assert out_f16["preds"].dtype == np.float16
+    rho_f16 = spearmanr(
+        out_f16["preds"].flatten(), out_f16["targets"].flatten()
+    ).statistic
+    np.testing.assert_allclose(rho_f16, 1.0, atol=1e-6)
+
+    with pytest.raises(ValueError, match="values_dtype"):
+        SeqNN.eval(_TinyEvalModel(preds), data, values_dtype="bfloat16")
+
+
+def test_hound_eval_strips_pretrained_model(tmp_path, monkeypatch):
+    """hound_eval strips model.pretrained_model before constructing SeqNN."""
+    import json
+    from baskerville.scripts import hound_eval
+
+    params_file = tmp_path / "params.json"
+    params_file.write_text(
+        json.dumps(
+            {
+                "train": {},
+                "model": {
+                    "seq_length": 16,
+                    "pretrained_model": "/nonexistent/base.pth",
+                },
+            }
+        )
+    )
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    fake_ds = SimpleNamespace(
+        has_coverage=False, targets_df=pd.DataFrame(), num_targets=0
+    )
+    seen = []
+
+    class _FakeSeqNN:
+        def __init__(self, params_model, output_slice=None):
+            seen.append(dict(params_model))
+
+        def restore(self, path):
+            pass
+
+        def eval(self, *args, **kwargs):
+            return {}
+
+    monkeypatch.setattr(hound_eval.dataset, "SeqDataset", lambda *a, **kw: fake_ds)
+    monkeypatch.setattr(hound_eval.seqnn, "SeqNN", _FakeSeqNN)
+
+    hound_eval.main(
+        [
+            "-o",
+            str(tmp_path / "out"),
+            str(params_file),
+            str(tmp_path / "model.pth"),
+            str(data_dir),
+        ]
+    )
+    assert seen and "pretrained_model" not in seen[0]

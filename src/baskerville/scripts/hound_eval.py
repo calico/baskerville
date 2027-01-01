@@ -169,7 +169,8 @@ def main(argv=None):
             params_model["strand_pair"] = dataset.strand_pair_indices(targets_df)
         if not np.array_equal(targets_df.index, np.arange(eval_data.num_targets)):
             output_slice = targets_df.index.to_numpy(copy=True)
-    seqnn_model = seqnn.SeqNN(params_model, output_slice=output_slice)
+    model_params = {k: v for k, v in params_model.items() if k != "pretrained_model"}
+    seqnn_model = seqnn.SeqNN(model_params, output_slice=output_slice)
     if getattr(seqnn_model, "model_di", None) is None:
         seqnn_model.model_di = params_train.get("model_di")
     seqnn_model.restore(args.model_file)
@@ -217,6 +218,7 @@ def main(argv=None):
         avg_pool=args.avg_pool,
         untransform=args.untransform,
         log1p_squashed=args.log1p_squashed,
+        values_dtype="float32" if args.rank else "float16",
     )
 
     #######################################################

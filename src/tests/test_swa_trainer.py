@@ -277,18 +277,23 @@ def test_hound_swa_averages_float64_strips_orig_mod_and_refreshes_bn(tmp_path):
 
 
 def test_train_folds_transfer_flat_release_layout(tmp_path, monkeypatch):
-    """_transfer_relpath resolves flat f{k}c0/model_best.pth and --f_list selects non-contiguous folds."""
+    """fold_model_relpath resolves flat f{k}c0/model_best.pth and --f_list selects non-contiguous folds."""
+    from baskerville.helpers import fold_utils
+
     release_dir = tmp_path / "models"
     for fi in (0, 13):
         (release_dir / f"f{fi}c0").mkdir(parents=True)
         (release_dir / f"f{fi}c0" / "model_best.pth").write_bytes(b"")
-    assert htf._transfer_relpath(str(release_dir), "f0c0") == "f0c0/model_best.pth"
+    assert (
+        fold_utils.fold_model_relpath(str(release_dir), "f0c0") == "f0c0/model_best.pth"
+    )
 
     train_layout = tmp_path / "train_models"
     (train_layout / "f0c0" / "train").mkdir(parents=True)
     (train_layout / "f0c0" / "train" / "model_best.pth").write_bytes(b"")
     assert (
-        htf._transfer_relpath(str(train_layout), "f0c0") == "f0c0/train/model_best.pth"
+        fold_utils.fold_model_relpath(str(train_layout), "f0c0")
+        == "f0c0/train/model_best.pth"
     )
 
     data_dir = tmp_path / "data"

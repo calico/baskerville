@@ -351,7 +351,8 @@ def main():
 
                 # write params.json (inject pretrained path under --transfer)
                 if args.transfer:
-                    pretrained_model = f"{args.transfer}/{_transfer_relpath(args.transfer, fold_cross)}"
+                    rel = fold_utils.fold_model_relpath(args.transfer, fold_cross)
+                    pretrained_model = f"{args.transfer}/{rel}"
                 else:
                     pretrained_model = None
                 make_rep_params(args.params_file, rep_dir, pretrained_model)
@@ -790,7 +791,7 @@ def _stage_train_params(args, fold_crosses, container_transfer_dir):
     mapping = {}
     with tempfile.TemporaryDirectory() as scratch:
         for fold_cross in fold_crosses:
-            rel = _transfer_relpath(args.transfer, fold_cross)
+            rel = fold_utils.fold_model_relpath(args.transfer, fold_cross)
             pretrained_model = f"{container_transfer_dir}/{rel}"
             rep_dir = os.path.join(scratch, fold_cross)
             os.makedirs(rep_dir, exist_ok=True)
@@ -1029,17 +1030,6 @@ def _test_eval_cmd(args, evals, params_file, model_file, data_dirs, out_root):
             cmd += " --rc"
         cmd += f" {params_file} {model_file} {data_dirs[di]}"
     return cmd
-
-
-def _transfer_relpath(transfer_dir, fold_cross):
-    """Relative model_best.pth path under transfer_dir (supports train/ and flat release layouts)."""
-    nested = f"{fold_cross}/train/model_best.pth"
-    flat = f"{fold_cross}/model_best.pth"
-    if not os.path.isfile(f"{transfer_dir}/{nested}") and os.path.isfile(
-        f"{transfer_dir}/{flat}"
-    ):
-        return flat
-    return nested
 
 
 def make_rep_params(params_file, rep_dir, pretrained_model):

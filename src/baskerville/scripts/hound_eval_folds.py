@@ -379,6 +379,8 @@ def eval_folds(args):
             raise ValueError(
                 f"--f_list fold index out of range [0, {num_folds}): {fold_index}"
             )
+        if len(set(fold_index)) != len(fold_index):
+            raise ValueError(f"--f_list contains duplicate fold indices: {fold_index}")
     else:
         if args.fold_subset is None:
             num_folds_score = num_folds
@@ -443,6 +445,14 @@ def eval_folds(args):
             # model existence: GCS in marker mode (weights aren't local), the
             # staged/local tree otherwise.
             if not _model_present(gcp_backend, gcs_models_dir, train_dir, fold_cross):
+                if fold_subset_list is not None:
+                    where = (
+                        gcs_models_dir if gcs_models_dir is not None else args.out_dir
+                    )
+                    raise FileNotFoundError(
+                        f"Requested fold {fold_cross} has no model_best.pth under {where} "
+                        "(expected at f*c*/train/ or f*c*/)."
+                    )
                 continue
             found_model = True
 
@@ -506,8 +516,16 @@ def eval_folds(args):
                         not gtfs[di] or exists(f"{output}/covgene_metrics.tsv")
                     )
                     if not gcp_backend:
+                        has_transforms = bool(
+                            (args.avg_pool and args.avg_pool > 1)
+                            or args.untransform
+                            or args.log1p_squashed
+                        )
                         marker = Path(eval_fold_dir, "cmd.txt")
-                        done &= not marker.exists() or marker.read_text() == cmd
+                        if marker.exists():
+                            done &= marker.read_text() == cmd
+                        elif has_transforms:
+                            done = False
                     if done and not args.restart:
                         print(f"{output} already evaluated.")
                         continue
