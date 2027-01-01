@@ -106,6 +106,12 @@ def main():
         help="Mixed precision dtype",
     )
     ism_group.add_argument(
+        "--allow_tf32",
+        default=False,
+        action="store_true",
+        help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
+    )
+    ism_group.add_argument(
         "--compile",
         default=False,
         action="store_true",
@@ -550,6 +556,11 @@ def build_ism_bed_cmd(args, model_file, out_dir):
 
     if args.mix_dtype != "float32":
         cmd_parts.extend(["-m", args.mix_dtype])
+
+    if getattr(args, "mix_dtype", "float32") == "float32" and getattr(
+        args, "allow_tf32", False
+    ):
+        cmd_parts.append("--allow_tf32")
 
     if args.compile:
         cmd_parts.append("--compile")

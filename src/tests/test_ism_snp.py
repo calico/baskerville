@@ -381,3 +381,73 @@ def test_ism_snp_indel_uses_allele_mask_and_bins(static_model_dir, monkeypatch):
         assert ref_bins[0] == pytest.approx(2.0)
         assert alt_bins[0] == pytest.approx(1.0)
         assert alt_gom[0, 0].sum().item() == ref_gom[0, 0].sum().item() - 1
+
+
+@pytest.mark.parametrize(
+    "extra_flags,expected",
+    [
+        ([], [True]),
+        (["--allow_tf32"], [False]),
+        (["-m", "bfloat16"], []),
+    ],
+)
+def test_ism_snp_cli_configures_float32_precision(
+    static_model_dir, monkeypatch, tmp_path, extra_flags, expected
+):
+    """hound_ism_snp configures strict IEEE under float32 unless --allow_tf32 is passed."""
+    test_dir = str(pathlib.Path(__file__).parent)
+    calls = []
+    monkeypatch.setattr(
+        hound_ism_snp,
+        "configure_float32_precision",
+        lambda *, strict_ieee: calls.append(strict_ieee),
+    )
+    hound_ism_snp.main(
+        [
+            "-f",
+            f"{test_dir}/data/sc3.fa.gz",
+            "-t",
+            f"{test_dir}/data/targets_sc3_me.txt",
+            "-o",
+            str(tmp_path),
+            "-l",
+            "2",
+            "--stats",
+            "logSUM",
+            *extra_flags,
+            f"{test_dir}/data/params_sc3.json",
+            f"{static_model_dir}/sc3_model.pth",
+            f"{test_dir}/data/sc3_snps.vcf",
+        ]
+    )
+    assert calls == expected
+
+
+def test_ism_snp_folds_passes_allow_tf32():
+    import argparse
+    from baskerville.scripts.hound_ism_snp_folds import build_ism_snp_cmd
+
+    args = argparse.Namespace(
+        mut_down=0,
+        genome_fasta="g.fa",
+        genes_gtf=None,
+        head=0,
+        mut_len=128,
+        mix_dtype="float32",
+        allow_tf32=True,
+        compile=False,
+        rc=False,
+        shifts="0",
+        snp_stats="logSUM",
+        targets_file="t.txt",
+        targets_gene_file=None,
+        mut_up=0,
+        params_file="p.json",
+        vcf_file="v.vcf",
+    )
+    assert "--allow_tf32" in build_ism_snp_cmd(args, "m.pth", "out").split()
+    args.allow_tf32 = False
+    assert "--allow_tf32" not in build_ism_snp_cmd(args, "m.pth", "out").split()
+    args.allow_tf32 = True
+    args.mix_dtype = "bfloat16"
+    assert "--allow_tf32" not in build_ism_snp_cmd(args, "m.pth", "out").split()
