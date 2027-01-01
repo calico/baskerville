@@ -112,6 +112,18 @@ def main(argv=None):
         help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
     )
     parser.add_argument(
+        "--delta_hydra",
+        default=False,
+        action="store_true",
+        help="Exact dual-stream BF16 delta scoring for Hydra (d_state=1) models (strict IEEE FP32 ref + batched BF16 deltas)",
+    )
+    parser.add_argument(
+        "--delta_batch_size",
+        default=4,
+        type=int,
+        help="Number of alternate alleles to batch per window under --delta_hydra",
+    )
+    parser.add_argument(
         "--compile",
         default=False,
         action="store_true",

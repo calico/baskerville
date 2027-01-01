@@ -6,6 +6,7 @@ import pytest
 import torch
 
 from baskerville.hardware import (
+    assert_strict_ieee_fp32,
     check_mixed_precision,
     configure_float32_precision,
     warn_if_hydra3_float32,
@@ -162,3 +163,35 @@ def test_warn_if_hydra3_float32(capsys):
 
     assert warn_if_hydra3_float32(None, torch.float32) is False
     assert capsys.readouterr().err == ""
+
+
+def test_assert_strict_ieee_fp32(monkeypatch, tmp_path, restore_tf32_flags):
+    """assert_strict_ieee_fp32 passes under strict IEEE and raises otherwise."""
+    monkeypatch.setenv("TRITON_CACHE_DIR", str(tmp_path / "triton"))
+    configure_float32_precision(strict_ieee=True)
+    assert_strict_ieee_fp32("unit test")
+
+    configure_float32_precision(strict_ieee=False)
+    with pytest.raises(RuntimeError, match="non-IEEE"):
+        assert_strict_ieee_fp32("unit test")
+
+    configure_float32_precision(strict_ieee=True)
+    monkeypatch.delenv("TRITON_F32_DEFAULT", raising=False)
+    with pytest.raises(RuntimeError, match="TRITON_F32_DEFAULT"):
+        assert_strict_ieee_fp32("unit test")
+
+
+def test_assert_strict_ieee_fp32_legacy_fallback(monkeypatch):
+    """Legacy PyTorch without fp32_precision falls back to allow_tf32 checks."""
+    fake_cudnn = SimpleNamespace(allow_tf32=False)
+    fake_matmul = SimpleNamespace(allow_tf32=False)
+    monkeypatch.setattr(torch.backends, "cudnn", fake_cudnn)
+    monkeypatch.setattr(torch.backends, "cuda", SimpleNamespace(matmul=fake_matmul))
+    monkeypatch.setenv("TRITON_F32_DEFAULT", "ieee")
+    assert_strict_ieee_fp32("legacy test")
+
+    fake_cudnn.allow_tf32 = True
+    fake_matmul.allow_tf32 = True
+    with pytest.raises(RuntimeError, match="cudnn.allow_tf32") as exc_info:
+        assert_strict_ieee_fp32("legacy test")
+    assert "cuda.matmul.allow_tf32" in str(exc_info.value)

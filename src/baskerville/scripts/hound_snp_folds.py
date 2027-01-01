@@ -126,6 +126,18 @@ def main():
         help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
     )
     snp_group.add_argument(
+        "--delta_hydra",
+        default=False,
+        action="store_true",
+        help="Exact dual-stream BF16 delta scoring for Hydra (d_state=1) models (strict IEEE FP32 ref + batched BF16 deltas)",
+    )
+    snp_group.add_argument(
+        "--delta_batch_size",
+        default=4,
+        type=int,
+        help="Number of alternate alleles to batch per window under --delta_hydra",
+    )
+    snp_group.add_argument(
         "--compile",
         default=False,
         action="store_true",
@@ -689,6 +701,12 @@ def build_snp_cmd(args, model_file, start_i, end_i, out_dir=None, fold_cross=Non
     ):
         cmd_parts.append("--allow_tf32")
 
+    if getattr(args, "delta_hydra", False):
+        cmd_parts.append("--delta_hydra")
+        delta_batch_size = getattr(args, "delta_batch_size", 4)
+        if delta_batch_size != 4:
+            cmd_parts.extend(["--delta_batch_size", str(delta_batch_size)])
+
     if hasattr(args, "compile") and args.compile:
         cmd_parts.append("--compile")
 
@@ -709,7 +727,7 @@ def build_snp_cmd(args, model_file, start_i, end_i, out_dir=None, fold_cross=Non
         cmd_parts.append("--rc")
 
     if hasattr(args, "shifts") and args.shifts != "0":
-        cmd_parts.extend(["--shifts", args.shifts])
+        cmd_parts.append(f"--shifts={args.shifts}")
 
     if hasattr(args, "gene_cov_t") and args.gene_cov_t >= 0:
         cmd_parts.extend(["--gene_cov_t", str(args.gene_cov_t)])

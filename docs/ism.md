@@ -46,6 +46,8 @@ python -m baskerville.scripts.hound_ism_bed \
 - `-o, --out_dir`: Output directory for results (default: `ism_bed_out`)
 - `-m, --mix_dtype`: Mixed precision dtype (`float16`, `bfloat16`, `float32`; default `float32` disables TF32 across cuDNN, cuBLAS, and Triton for strict IEEE float32)
 - `--allow_tf32`: Allow TF32 for float32 ops when `--mix_dtype float32` (faster on Ampere+ GPUs, but adds 10-bit rounding noise)
+- `--delta_hydra`: Enable exact dual-stream delta scoring for decoder-free Hydra (`d_state=1`, `ngroups=1`) models with a `Final` coverage head. Caches the strict IEEE float32 reference and batches mutations through `bfloat16` trunk/scan delta ops on CUDA (`float32` on CPU). Cannot be combined with `--allow_tf32`, `--mix_dtype float16`, or `gene/` head stats.
+- `--delta_batch_size`: Number of alternate mutations to batch per window under `--delta_hydra` (default: `4`). The head projects one mutation at a time. With multiple shifts, each batch recomputes reference blocks from the cached stem to save memory.
 - `--head`: Model head to use for predictions (default: 0)
 
 **Mutation Region Definition**

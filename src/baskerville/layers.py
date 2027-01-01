@@ -659,6 +659,50 @@ class Hydra(nn.Module):
             self.d_inner, self.d_model, bias=bias, **factory_kwargs
         )
 
+    def split_projections(self, zxbcdt):
+        """Split the input projection and put both scan directions on the batch axis."""
+        z, xBC, dt = torch.split(
+            zxbcdt,
+            [
+                self.d_inner,
+                self.d_inner + 2 * (2 * self.ngroups * self.d_state),
+                2 * self.nheads,
+            ],
+            dim=-1,
+        )
+
+        dt = torch.cat(
+            (dt[:, :, : self.nheads], torch.flip(dt[:, :, self.nheads :], (1,))), dim=0
+        )
+        return z, xBC, dt
+
+    def split_xbc(self, xBC):
+        """Return the diagonal input and bidirectional scan inputs."""
+        # Split into 3 main branches: X, B, C
+        # These correspond to V, K, Q respectively in the SSM/attention duality
+        x, BC = torch.split(
+            xBC, [self.d_inner, 2 * (2 * self.ngroups * self.d_state)], dim=-1
+        )
+        x_og = x
+        x = torch.cat((x, torch.flip(x, (1,))), dim=0)
+        BC = torch.cat(
+            (
+                BC[:, :, : 2 * self.ngroups * self.d_state],
+                torch.flip(BC[:, :, 2 * self.ngroups * self.d_state :], (1,)),
+            ),
+            dim=0,
+        )
+        B, C = torch.split(
+            BC, [self.ngroups * self.d_state, self.ngroups * self.d_state], dim=-1
+        )
+
+        return (
+            x_og,
+            rearrange(x, "b l (h p) -> b l h p", p=self.headdim),
+            rearrange(B, "b l (g n) -> b l g n", g=self.ngroups),
+            rearrange(C, "b l (g n) -> b l g n", g=self.ngroups),
+        )
+
     def forward(self, u, seq_idx=None):
         """
         u: (B, L, D)
@@ -686,19 +730,7 @@ class Hydra(nn.Module):
             {} if self.dt_limit == (0.0, float("inf")) else dict(dt_limit=self.dt_limit)
         )
 
-        z, xBC, dt = torch.split(
-            zxbcdt,
-            [
-                self.d_inner,
-                self.d_inner + 2 * (2 * self.ngroups * self.d_state),
-                2 * self.nheads,
-            ],
-            dim=-1,
-        )
-
-        dt = torch.cat(
-            (dt[:, :, : self.nheads], torch.flip(dt[:, :, self.nheads :], (1,))), dim=0
-        )
+        z, xBC, dt = self.split_projections(zxbcdt)
         dt = F.softplus(dt + self.dt_bias)  # (2 * B, L, nheads)
 
         # 1D Convolution
@@ -706,30 +738,13 @@ class Hydra(nn.Module):
             self.conv1d(xBC.transpose(1, 2)).transpose(1, 2)
         )  # (B, L, self.d_inner + 2 * (2 * ngroups * d_state))
 
-        # Split into 3 main branches: X, B, C
-        # These correspond to V, K, Q respectively in the SSM/attention duality
-        x, BC = torch.split(
-            xBC, [self.d_inner, 2 * (2 * self.ngroups * self.d_state)], dim=-1
-        )
-        x_og = x
-        x = torch.cat((x, torch.flip(x, (1,))), dim=0)
-        BC = torch.cat(
-            (
-                BC[:, :, : 2 * self.ngroups * self.d_state],
-                torch.flip(BC[:, :, 2 * self.ngroups * self.d_state :], (1,)),
-            ),
-            dim=0,
-        )
-        B, C = torch.split(
-            BC, [self.ngroups * self.d_state, self.ngroups * self.d_state], dim=-1
-        )
-
+        x_og, x, B, C = self.split_xbc(xBC)
         y = scan(
-            rearrange(x, "b l (h p) -> b l h p", p=self.headdim),
+            x,
             dt,
             A,
-            rearrange(B, "b l (g n) -> b l g n", g=self.ngroups),
-            rearrange(C, "b l (g n) -> b l g n", g=self.ngroups),
+            B,
+            C,
             chunk_size=self.chunk_size,
             seq_idx=seq_idx,
             initial_states=initial_states,

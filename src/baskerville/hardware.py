@@ -51,6 +51,49 @@ def configure_float32_precision(strict_ieee: bool = True) -> None:
     os.environ["TRITON_CACHE_DIR"] = str(cache_dir / precision)
 
 
+def assert_strict_ieee_fp32(context: str) -> None:
+    """Raise RuntimeError unless cuDNN, cuBLAS, and Triton are in strict IEEE FP32 mode."""
+    problems: list[str] = []
+
+    cudnn_conv = getattr(torch.backends.cudnn, "conv", None)
+    if cudnn_conv is not None and hasattr(cudnn_conv, "fp32_precision"):
+        if cudnn_conv.fp32_precision != "ieee":
+            problems.append(
+                f"cudnn.conv.fp32_precision={cudnn_conv.fp32_precision!r} (expected 'ieee')"
+            )
+    elif getattr(torch.backends.cudnn, "allow_tf32", None) is not False:
+        problems.append(
+            f"cudnn.allow_tf32={getattr(torch.backends.cudnn, 'allow_tf32', None)!r} (expected False)"
+        )
+
+    cudnn_rnn = getattr(torch.backends.cudnn, "rnn", None)
+    if cudnn_rnn is not None and hasattr(cudnn_rnn, "fp32_precision"):
+        if cudnn_rnn.fp32_precision != "ieee":
+            problems.append(
+                f"cudnn.rnn.fp32_precision={cudnn_rnn.fp32_precision!r} (expected 'ieee')"
+            )
+
+    matmul = torch.backends.cuda.matmul
+    if hasattr(matmul, "fp32_precision"):
+        if matmul.fp32_precision != "ieee":
+            problems.append(
+                f"cuda.matmul.fp32_precision={matmul.fp32_precision!r} (expected 'ieee')"
+            )
+    elif getattr(matmul, "allow_tf32", None) is not False:
+        problems.append(
+            f"cuda.matmul.allow_tf32={getattr(matmul, 'allow_tf32', None)!r} (expected False)"
+        )
+
+    triton_f32 = os.environ.get("TRITON_F32_DEFAULT", "")
+    if triton_f32.lower() != "ieee":
+        problems.append(f"TRITON_F32_DEFAULT={triton_f32!r} (expected 'ieee')")
+
+    if problems:
+        raise RuntimeError(
+            f"Strict IEEE FP32 required in {context}, got non-IEEE state: {'; '.join(problems)}."
+        )
+
+
 def warn_if_hydra3_float32(model: torch.nn.Module, mix_dtype: torch.dtype) -> bool:
     """Warn on stderr if a model with Hydra3 layers is scored with float32."""
     if mix_dtype != torch.float32 or not isinstance(model, torch.nn.Module):
