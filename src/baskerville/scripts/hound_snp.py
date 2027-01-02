@@ -106,6 +106,12 @@ def main(argv=None):
         help="Mixed precision dtype",
     )
     parser.add_argument(
+        "--allow_tf32",
+        default=False,
+        action="store_true",
+        help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
+    )
+    parser.add_argument(
         "--compile",
         default=False,
         action="store_true",

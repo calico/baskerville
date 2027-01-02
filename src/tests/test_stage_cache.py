@@ -183,3 +183,40 @@ def test_prefixes_require_env(monkeypatch):
         stage_cache.output_prefix()
     monkeypatch.setenv("GCPRUNNER_OUTPUT_PREFIX", "gs://my-bucket/output/")
     assert stage_cache.output_prefix() == "gs://my-bucket/output"
+
+
+def test_discover_model_folds_gcs(monkeypatch):
+    """GCS fold discovery finds non-contiguous nested and flat folds for the cross."""
+    from types import SimpleNamespace
+
+    blob_names = [
+        "out/run1/f0c0/train/model_best.pth",
+        "out/run1/f2c0/train/model_best.pth",
+        "out/run1/f13c0/model_best.pth",
+        "out/run1/f1c1/train/model_best.pth",
+        "out/run1/f4c0/train/other.txt",
+    ]
+
+    class FakeBucket:
+        def list_blobs(self, prefix):
+            return [SimpleNamespace(name=n) for n in blob_names if n.startswith(prefix)]
+
+    class FakeClient:
+        def bucket(self, name):
+            assert name == "my-bucket"
+            return FakeBucket()
+
+    monkeypatch.setattr(stage_cache, "Client", FakeClient)
+    assert stage_cache.discover_model_folds_gcs("gs://my-bucket/out/run1") == [
+        0,
+        2,
+        13,
+    ]
+    assert stage_cache.discover_model_checkpoints_gcs(
+        "gs://my-bucket/out/run1", crosses=2
+    ) == [
+        (0, 0, "f0c0/train/model_best.pth"),
+        (0, 2, "f2c0/train/model_best.pth"),
+        (0, 13, "f13c0/model_best.pth"),
+        (1, 1, "f1c1/train/model_best.pth"),
+    ]

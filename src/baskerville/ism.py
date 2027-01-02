@@ -78,6 +78,9 @@ class ISM:
         self.cov_stats = cov_stats or []
         self.covgene_stats = covgene_stats or []
         self.gene_stats = gene_stats or []
+        self.sum_tracks = (
+            dataset.gene_sum_tracks(targets_df) if targets_df is not None else None
+        )
 
     @property
     def has_genes(self):
@@ -93,6 +96,7 @@ class ISM:
         plus_mask=None,
         minus_mask=None,
         gene_strands=None,
+        gene_bins=None,
     ):
         """Compute ISM scores for a sequence.
 
@@ -125,7 +129,12 @@ class ISM:
             cov_results[stat] = np.zeros((mut_len, 4, cov_targets), dtype=np.float16)
 
         # gene-track width for covgene/ results
-        covgene_targets = int(plus_mask.sum()) if plus_mask is not None else cov_targets
+        if plus_mask is None:
+            covgene_targets = cov_targets
+        elif plus_mask.dtype == torch.bool:
+            covgene_targets = int(plus_mask.sum())
+        else:
+            covgene_targets = len(plus_mask)
 
         # initialize gene results
         covgene_results = []
@@ -217,6 +226,7 @@ class ISM:
                             gene_results,
                             mi - mut_start,
                             ni,
+                            gene_bins=gene_bins,
                         )
 
         return ISMResult(cov=cov_results, covgene=covgene_results, gene=gene_results)
@@ -235,6 +245,7 @@ class ISM:
         gene_results,
         pos_idx,
         nuc_idx,
+        gene_bins=None,
     ):
         """Compute covgene and gene scores for all genes at one mutation."""
         num_genes = gene_out_mask.shape[1]
@@ -249,15 +260,25 @@ class ISM:
                 rp = ref_cov.unsqueeze(0)[:, :, gene_mask]
                 ap = alt_cov.unsqueeze(0)[:, :, gene_mask]
 
+                sum_tracks = self.sum_tracks
                 if gene_strands is not None and plus_mask is not None:
-                    if gene_strands[gi] == "+":
-                        rp = rp[:, plus_mask, :]
-                        ap = ap[:, plus_mask, :]
-                    else:
-                        rp = rp[:, minus_mask, :]
-                        ap = ap[:, minus_mask, :]
+                    mask = plus_mask if gene_strands[gi] == "+" else minus_mask
+                    rp = rp[:, mask, :]
+                    ap = ap[:, mask, :]
+                    if sum_tracks is not None:
+                        mask_np = mask.cpu().numpy() if torch.is_tensor(mask) else mask
+                        sum_tracks = sum_tracks[mask_np]
 
-                scores = snps.compute_scores_cov(rp, ap, self.covgene_stats)
+                exon_bins = (
+                    gene_bins[gi] if gene_bins is not None else float(gene_mask.sum())
+                )
+                scores = snps.compute_scores_cov(
+                    rp,
+                    ap,
+                    self.covgene_stats,
+                    exon_bins=exon_bins,
+                    sum_tracks=sum_tracks,
+                )
                 for stat in self.covgene_stats:
                     covgene_results[gi][stat][pos_idx, nuc_idx] = scores[stat]
 

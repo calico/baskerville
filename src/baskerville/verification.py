@@ -39,7 +39,6 @@ import datetime
 import io
 import json
 import math
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -214,20 +213,11 @@ def head_index(params_json, species: str) -> int:
         heads = natsorted(k for k in json.load(f)["model"] if k.startswith("head"))
     if f"head_{species}" in heads:
         return heads.index(f"head_{species}")
-    matches = [i for i, h in enumerate(heads) if h.endswith(f"_{species}")]
+    pat = re.compile(rf"head_\d+_{re.escape(species)}")
+    matches = [i for i, h in enumerate(heads) if pat.fullmatch(h)]
     if len(matches) != 1:
         raise ValueError(f"expected exactly one {species} head in {heads}")
     return matches[0]
-
-
-def remap_legacy_heads(state_dict: dict) -> dict:
-    """Rename legacy "heads.<i>" keys to "heads_cov.<i>" (as SeqNN.restore does)."""
-    if any(k.startswith(("heads_cov.", "heads_gene.")) for k in state_dict):
-        return state_dict
-    return {
-        (k.replace("heads.", "heads_cov.", 1) if k.startswith("heads.") else k): v
-        for k, v in state_dict.items()
-    }
 
 
 def run_forward(
@@ -238,46 +228,56 @@ def run_forward(
     weights_path is None -> Layer A (synthetic weights); otherwise Layer B.
     allow_legacy renames legacy "heads." keys before the strict load.
     """
-    from baskerville.seqnn import SeqNN
+    from baskerville import hardware
+    from baskerville.seqnn import SeqNN, remap_legacy_heads
 
     with open(params_json) as f:
         params = json.load(f)
     device = "cuda" if needs_cuda(params_json) else "cpu"
-    if device == "cuda":
-        torch.backends.cudnn.allow_tf32 = False
-        # Triton kernels (Hydra, Mamba) default to TF32 dots, which drift ~1e-3 across GPUs; the
-        # references were generated with fp32 dots. Process-wide, and read when a kernel is
-        # compiled: kernels compiled earlier in the process keep TF32, so verify in a fresh one.
-        os.environ["TRITON_F32_DEFAULT"] = "ieee"
-    # SeqNN.__init__ prints the full module; keep CLI/test output clean.
-    with contextlib.redirect_stdout(io.StringIO()):
-        snn = SeqNN(params["model"])
-    snn.set_device(device)
-    if weights_path is not None:
-        sd = torch.load(weights_path, map_location="cpu", weights_only=True)
-        # Deliberately not routed through SeqNN.restore: that drops
-        # weights_only=True, loads onto self.device, and remaps legacy
-        # heads. keys -- key remapping could mask genuine architecture
-        # drift and defeat this guard, which requires an exact strict
-        # match against the pinned architecture. Only the safe
-        # torch.compile _orig_mod. prefix strip is applied, so an
-        # end-user's compiled checkpoint still verifies. Legacy head renaming
-        # is opt-in and keeps the load strict.
-        if any("_orig_mod." in k for k in sd):
-            sd = {k.replace("_orig_mod.", ""): v for k, v in sd.items()}
-        if allow_legacy:
-            sd = remap_legacy_heads(sd)
-        snn.model.load_state_dict(sd, strict=True)
-    else:
-        fill_synthetic_weights(snn.model)
-    snn.model.eval()
-    snn.model.to(device)
+    # Triton reads precision/cache settings when kernels are compiled, so GPU
+    # verification should run in a fresh process.
+    precision_ctx = (
+        hardware.float32_precision(strict_ieee=True)
+        if device == "cuda"
+        else contextlib.nullcontext()
+    )
+    with precision_ctx:
+        # Strip pretrained_model so stale training paths don't block verification.
+        model_params = {
+            k: v for k, v in params["model"].items() if k != "pretrained_model"
+        }
+        # SeqNN.__init__ prints the full module; keep CLI/test output clean.
+        with contextlib.redirect_stdout(io.StringIO()):
+            snn = SeqNN(model_params)
+        snn.set_device(device)
+        if weights_path is not None:
+            sd = torch.load(weights_path, map_location="cpu", weights_only=True)
+            # Deliberately not routed through SeqNN.restore: that drops
+            # weights_only=True, loads onto self.device, and remaps legacy
+            # heads. keys -- key remapping could mask genuine architecture
+            # drift and defeat this guard, which requires an exact strict
+            # match against the pinned architecture. Only the safe
+            # torch.compile _orig_mod. prefix strip is applied, so an
+            # end-user's compiled checkpoint still verifies. Legacy head renaming
+            # is opt-in and keeps the load strict.
+            if any("_orig_mod." in k for k in sd):
+                sd = {k.replace("_orig_mod.", ""): v for k, v in sd.items()}
+            if allow_legacy:
+                sd = remap_legacy_heads(sd)
+            snn.model.load_state_dict(sd, strict=True)
+        else:
+            fill_synthetic_weights(snn.model)
+        snn.model.eval()
+        snn.model.to(device)
 
-    oh = synthetic_one_hot(snn.seq_length)
-    x = torch.from_numpy(oh)[None].to(device)  # (1, 4, L)
-    with torch.no_grad():
-        out = snn.model(x, head_index(params_json, species))
-    return out.coverage[0].float().cpu().numpy()  # (C, T)
+        model_di = getattr(snn, "model_di", None)
+        if model_di is None:
+            model_di = params.get("train", {}).get("model_di")
+        oh = synthetic_one_hot(snn.seq_length)
+        x = torch.from_numpy(oh)[None].to(device)  # (1, 4, L)
+        with torch.no_grad():
+            out = snn.model(x, head_index(params_json, species), di=model_di)
+        return out.coverage[0].float().cpu().numpy()  # (C, T)
 
 
 def _sample_indices(n_total: int, seed: int = SAMPLE_SEED, n: int = N_SAMPLES):

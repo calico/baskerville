@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -249,6 +250,46 @@ def stage_dir(
 # ---------------------------------------------------------------------------
 # resume support
 # ---------------------------------------------------------------------------
+
+
+def discover_model_checkpoints_gcs(
+    gcs_models_dir: str, crosses: int = 1, filename: str = "model_best.pth"
+) -> list[tuple[int, int, str]]:
+    """List ``(cross, fold, rel_path)`` checkpoints in GCS across ``0..crosses-1``.
+
+    Supports both ``f<fi>c<ci>/train/<filename>`` and flat ``f<fi>c<ci>/<filename>``
+    layouts; prefers nested ``train/`` if both exist for the same ``(ci, fi)``.
+    """
+    bucket_name, prefix = split_gcs_uri(gcs_models_dir.rstrip("/"))
+    dir_prefix = f"{prefix.rstrip('/')}/" if prefix else ""
+    pat = re.compile(rf"^f(\d+)c(\d+)/(train/)?{re.escape(filename)}$")
+    found: dict[tuple[int, int], tuple[bool, str]] = {}
+    for blob in Client().bucket(bucket_name).list_blobs(prefix=dir_prefix):
+        rel = blob.name[len(dir_prefix) :]
+        m = pat.match(rel)
+        if not m:
+            continue
+        fi, ci = int(m.group(1)), int(m.group(2))
+        if ci >= crosses:
+            continue
+        is_nested = m.group(3) is not None
+        prev = found.get((ci, fi))
+        if prev is None or (is_nested and not prev[0]):
+            found[(ci, fi)] = (is_nested, rel)
+    return [(ci, fi, found[(ci, fi)][1]) for ci, fi in sorted(found)]
+
+
+def discover_model_folds_gcs(
+    gcs_models_dir: str, cross: int = 0, filename: str = "model_best.pth"
+) -> list[int]:
+    """GCS analogue of ``fold_utils.discover_model_folds``."""
+    return [
+        fi
+        for ci, fi, _ in discover_model_checkpoints_gcs(
+            gcs_models_dir, crosses=cross + 1, filename=filename
+        )
+        if ci == cross
+    ]
 
 
 def detect_model_folds_gcs(gcs_models_dir: str, cross: int = 0) -> int:

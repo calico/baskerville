@@ -105,13 +105,197 @@ def test_head_index_exact_and_species_suffix(tmp_path):
     )
     with pytest.raises(ValueError):
         V.head_index(ambiguous, "human")
+    non_numbered = tmp_path / "params_non_numbered.json"
+    non_numbered.write_text(json.dumps({"model": {"head_non_human": {}}}))
+    with pytest.raises(ValueError):
+        V.head_index(non_numbered, "human")
 
 
-def test_remap_legacy_heads():
-    sd = {"trunk.0.w": 1, "heads.0.0.weight": 2, "heads.1.0.bias": 3}
-    out = V.remap_legacy_heads(sd)
-    assert set(out) == {"trunk.0.w", "heads_cov.0.0.weight", "heads_cov.1.0.bias"}
-    already_cov = {"heads_cov.0.0.weight": 2}
-    assert V.remap_legacy_heads(already_cov) is already_cov
-    already_gene = {"heads_gene.0.0.weight": 2, "heads.0.0.weight": 3}
-    assert V.remap_legacy_heads(already_gene) is already_gene
+def _tiny_sp_params(**overrides):
+    params = {
+        "model": {
+            "seq_length": 64,
+            "act_func": "silu",
+            "trunk": [
+                {
+                    "name": "ConvDNA",
+                    "out_channels": 8,
+                    "kernel_size": 3,
+                    "pool_size": 2,
+                },
+                {
+                    "name": "ConvTower",
+                    "in_channels": 8,
+                    "out_channels": 8,
+                    "kernel_size": 3,
+                    "divisible_by": 4,
+                    "norm_type": "batch_sp_v2",
+                    "pool_size": 2,
+                    "repeat": 1,
+                    "num_species": 3,
+                },
+            ],
+            "head_0_mouse": {
+                "name": "Final",
+                "in_channels": 8,
+                "num_targets": 2,
+                "act_func": "silu",
+            },
+        }
+    }
+    for section, values in overrides.items():
+        params.setdefault(section, {}).update(values)
+    return params
+
+
+def test_run_forward_legacy_heads(tmp_path):
+    import json
+    from baskerville.seqnn import SeqNN
+
+    params = _tiny_sp_params()
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(params))
+
+    snn = SeqNN(params["model"])
+    snn.set_device("cpu")
+    V.fill_synthetic_weights(snn.model)
+    sd = snn.model.state_dict()
+    modern_ckpt = tmp_path / "modern.pth"
+    torch.save(sd, modern_ckpt)
+
+    legacy_sd = {
+        (k.replace("heads_cov.", "heads.", 1) if k.startswith("heads_cov.") else k): v
+        for k, v in sd.items()
+    }
+    assert any(k.startswith("heads.") for k in legacy_sd)
+    legacy_ckpt = tmp_path / "legacy.pth"
+    torch.save(legacy_sd, legacy_ckpt)
+
+    with pytest.raises(RuntimeError):
+        V.run_forward(params_file, legacy_ckpt, "mouse", allow_legacy=False)
+
+    want = V.run_forward(params_file, modern_ckpt, "mouse")
+    got = V.run_forward(params_file, legacy_ckpt, "mouse", allow_legacy=True)
+    np.testing.assert_allclose(got, want, rtol=1e-6, atol=1e-6)
+
+
+def test_run_forward_forwards_model_di_and_ignores_pretrained(tmp_path):
+    import json
+    from baskerville.seqnn import SeqNN
+
+    stale_pretrained = str(tmp_path / "missing_pretrained.pth")
+    base_params = _tiny_sp_params(model={"pretrained_model": stale_pretrained})
+    snn = SeqNN(
+        {k: v for k, v in base_params["model"].items() if k != "pretrained_model"}
+    )
+    snn.set_device("cpu")
+    V.fill_synthetic_weights(snn.model)
+    sd = snn.model.state_dict()
+    for k, v in sd.items():
+        if k.endswith("running_mean") and v.ndim == 2:
+            v[0] = 0.0
+            v[1] = 3.0
+            v[2] = 5.0
+    ckpt = tmp_path / "model.pth"
+    torch.save(sd, ckpt)
+
+    x = torch.from_numpy(V.synthetic_one_hot(64))[None]
+    snn.model.load_state_dict(sd, strict=True)
+    snn.model.eval()
+    with torch.no_grad():
+        want = {
+            di: snn.model(x, 0, di=di).coverage[0].float().numpy() for di in (0, 1, 2)
+        }
+    assert not np.allclose(want[2], want[0])
+    assert not np.allclose(want[2], want[1])
+
+    # model.model_di (also verifies stale pretrained_model is stripped)
+    p_model_di = tmp_path / "params_model_di.json"
+    p_model_di.write_text(
+        json.dumps(
+            _tiny_sp_params(model={"model_di": 2, "pretrained_model": stale_pretrained})
+        )
+    )
+    got_model_di = V.run_forward(p_model_di, ckpt, "mouse")
+    np.testing.assert_allclose(got_model_di, want[2], rtol=1e-6, atol=1e-6)
+
+    # train.model_di fallback (matches hound_eval)
+    p_train_di = tmp_path / "params_train_di.json"
+    p_train_di.write_text(
+        json.dumps(
+            _tiny_sp_params(
+                model={"pretrained_model": stale_pretrained}, train={"model_di": 2}
+            )
+        )
+    )
+    got_train_di = V.run_forward(p_train_di, ckpt, "mouse")
+    np.testing.assert_allclose(got_train_di, want[2], rtol=1e-6, atol=1e-6)
+
+    # model.model_di takes precedence over train.model_di
+    p_both = tmp_path / "params_both.json"
+    p_both.write_text(
+        json.dumps(_tiny_sp_params(model={"model_di": 1}, train={"model_di": 2}))
+    )
+    got_both = V.run_forward(p_both, ckpt, "mouse")
+    np.testing.assert_allclose(got_both, want[1], rtol=1e-6, atol=1e-6)
+
+
+def test_run_forward_cuda_uses_strict_ieee_and_restores(monkeypatch, tmp_path):
+    import json
+    import os
+    from pathlib import Path
+    from baskerville import hardware, seqnn
+
+    params_file = tmp_path / "params.json"
+    params_file.write_text(json.dumps(_tiny_sp_params()))
+    base_cache = tmp_path / "triton"
+    monkeypatch.setenv("TRITON_CACHE_DIR", str(base_cache))
+    monkeypatch.delenv("TRITON_F32_DEFAULT", raising=False)
+    hardware.configure_float32_precision(strict_ieee=False)
+    monkeypatch.setenv("TRITON_CACHE_DIR", str(base_cache))
+    monkeypatch.delenv("TRITON_F32_DEFAULT", raising=False)
+
+    monkeypatch.setattr(V, "needs_cuda", lambda _: True)
+    seen = {}
+
+    class _FakeOut:
+        coverage = torch.zeros((1, 2, 16), dtype=torch.float32)
+
+    class _FakeModel(torch.nn.Module):
+        def to(self, device):
+            return self
+
+        def forward(self, x, head_i, di=None):
+            seen["cudnn_tf32"] = torch.backends.cudnn.allow_tf32
+            seen["matmul_tf32"] = torch.backends.cuda.matmul.allow_tf32
+            seen["matmul_prec"] = torch.get_float32_matmul_precision()
+            seen["triton_default"] = os.environ.get("TRITON_F32_DEFAULT")
+            seen["triton_cache"] = Path(os.environ["TRITON_CACHE_DIR"])
+            return _FakeOut()
+
+    class _FakeSeqNN:
+        def __init__(self, params):
+            self.seq_length = 64
+            self.model = _FakeModel()
+
+        def set_device(self, device):
+            self.device = device
+
+    monkeypatch.setattr(seqnn, "SeqNN", _FakeSeqNN)
+    monkeypatch.setattr(V, "fill_synthetic_weights", lambda m: None)
+    monkeypatch.setattr(torch.Tensor, "to", lambda self, device: self)
+
+    V.run_forward(params_file, None, "mouse")
+
+    assert seen == {
+        "cudnn_tf32": False,
+        "matmul_tf32": False,
+        "matmul_prec": "highest",
+        "triton_default": "ieee",
+        "triton_cache": base_cache / "ieee",
+    }
+    assert torch.backends.cudnn.allow_tf32 is True
+    assert torch.backends.cuda.matmul.allow_tf32 is True
+    assert torch.get_float32_matmul_precision() == "high"
+    assert "TRITON_F32_DEFAULT" not in os.environ
+    assert Path(os.environ["TRITON_CACHE_DIR"]) == base_cache

@@ -35,7 +35,8 @@ python -m baskerville.scripts.hound_snp \
 **Output and Performance**
 
 - `-o, --out_dir`: Output directory for results (default: `snp_out`)
-- `-m, --mix_dtype`: Mixed precision dtype (`float16`, `bfloat16`, `float32`)
+- `-m, --mix_dtype`: Mixed precision dtype (`float16`, `bfloat16`, `float32`; default `float32` disables TF32 across cuDNN, cuBLAS, and Triton for strict IEEE float32)
+- `--allow_tf32`: Allow TF32 for float32 ops when `--mix_dtype float32` (faster on Ampere+ GPUs, but adds 10-bit rounding noise)
 - `--head`: Model head to use for predictions (default: 0)
 
 **Variant Processing**
@@ -69,7 +70,7 @@ Gene-specific scoring (`covgene/`, `gene/`) is unaffected — gene scores always
   - `logSUM`: Log-transformed sum difference
   - `D1`: L1 norm of difference vector
   - `D2`: L2 norm of difference vector
-  - `logD1/logD2`: Log-transformed norms
+  - `logD1/logD2/logDinf`: Log-transformed norms (logDinf: the largest per-bin log difference)
   - `REF/ALT`: Raw reference and alternative predictions. (Unreasonably large for any more than a few variants!)
 
 ### Score Normalization

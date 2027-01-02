@@ -516,8 +516,11 @@ def _gcp_output_dir(monkeypatch, tmp_path, script, *options):
     [
         ("hound_snp_folds", ["-j", "2"]),
         ("hound_snp_folds", ["-m", "bfloat16"]),
+        ("hound_snp_folds", ["--allow_tf32"]),
         ("hound_ism_snp_folds", ["-m", "bfloat16"]),
+        ("hound_ism_snp_folds", ["--allow_tf32"]),
         ("hound_ism_bed_folds", ["-m", "bfloat16"]),
+        ("hound_ism_bed_folds", ["--allow_tf32"]),
     ],
 )
 def test_folds_gcp_output_dir_keyed_on_command(monkeypatch, tmp_path, script, option):
@@ -543,3 +546,119 @@ def test_collect_coverage_without_gene_pairs(tmp_path):
         thresholds = h5["covgene/logFC_quantiles"][:]
         assert thresholds.shape == (1, len(h5["quantiles"]))
         assert np.isnan(thresholds).all()
+
+
+def test_snp_folds_local_resume_requires_matching_cmd(tmp_path, monkeypatch):
+    """Local shard resume rejects stale/unmarked shards when scoring options change."""
+    from baskerville.scripts import hound_snp_folds as hsf
+
+    models_dir = tmp_path / "models"
+    (models_dir / "f0c0").mkdir(parents=True)
+    (models_dir / "f0c0" / "model_best.pth").write_bytes(b"")
+    vcf_file = tmp_path / "test.vcf"
+    create_mock_vcf(str(vcf_file), num_snps=1)
+    out_dir = tmp_path / "snp_out"
+    job_dir = out_dir / "f0c0" / "job0"
+    job_dir.mkdir(parents=True)
+    scores_file = job_dir / "scores.h5"
+    with h5py.File(scores_file, "w") as h5f:
+        h5f.create_dataset("progress_status", data=b"completed")
+    (job_dir / "cmd.txt").write_text("stale command")
+
+    ran = []
+    unlinked_before_run = []
+
+    def fake_exec(cmds, *a, **kw):
+        unlinked_before_run.append(not scores_file.exists())
+        ran.extend(cmds)
+        if cmds:
+            with h5py.File(scores_file, "w") as h5f:
+                h5f.create_dataset("progress_status", data=b"completed")
+
+    monkeypatch.setattr(hsf, "slurmrunner", None)
+    monkeypatch.setattr(hsf.utils, "exec_par", fake_exec)
+    monkeypatch.setattr(hsf, "check_progress_h5", lambda p, *a: os.path.exists(p))
+    monkeypatch.setattr(hsf, "collect_scores", lambda *a, **kw: None)
+    monkeypatch.setattr(hsf, "ensemble_scores", lambda *a, **kw: None)
+
+    args = MockArgs(
+        params_file=f"{pathlib.Path(__file__).parent}/data/params_sc3.json",
+        models_dir=str(models_dir),
+        vcf_file=str(vcf_file),
+        out_dir=str(out_dir),
+        head=2,
+        snp_stats="logDinf",
+    )
+    hsf.snp_folds(args)
+    assert len(ran) == 1
+    assert "--head 2" in ran[0] and "--stats logDinf" in ran[0]
+    assert unlinked_before_run == [True]
+
+    # Completed shard matching cmd.txt is skipped on rerun.
+    ran.clear()
+    hsf.snp_folds(args)
+    assert ran == []
+
+
+def test_ism_folds_gcs_marker_uses_discovered_flat_relpath(tmp_path, monkeypatch):
+    """In GCS marker mode, flat f13c0/model_best.pth is passed verbatim instead of train/."""
+    import sys
+    from types import SimpleNamespace
+    from baskerville.helpers import stage_cache
+    from baskerville.scripts import hound_ism_snp_folds as hisf
+
+    class FakeBucket:
+        def list_blobs(self, prefix):
+            return [SimpleNamespace(name="out/run1/f13c0/model_best.pth")]
+
+    class FakeClient:
+        def bucket(self, name):
+            return FakeBucket()
+
+    class CapturedJob(Exception):
+        pass
+
+    monkeypatch.setattr(stage_cache, "Client", FakeClient)
+    monkeypatch.setattr(
+        stage_cache,
+        "read_run_marker",
+        lambda path: {"output_dir_gcs": "gs://bucket/out/run1"},
+    )
+    monkeypatch.setattr(stage_cache, "apply_run_marker", lambda args, marker: [])
+    monkeypatch.setattr(stage_cache, "cache_prefix", lambda: "gs://cache")
+    monkeypatch.setattr(stage_cache, "output_prefix", lambda: "gs://out")
+    monkeypatch.setattr(
+        stage_cache,
+        "stage_file",
+        lambda path, type_, **kw: ("a" * 64, f"/cache/{type_}"),
+    )
+    monkeypatch.setattr(stage_cache, "check_progress_h5_gcs", lambda *a, **kw: False)
+    monkeypatch.setattr(hisf, "resolve_image_arg", lambda *a, **kw: None)
+    monkeypatch.setattr(hisf, "announce_gcp_image", lambda *a, **kw: None)
+
+    class StopRunner:
+        def Job(self, cmd, *a, **kw):
+            raise CapturedJob(cmd)
+
+    monkeypatch.setattr(hisf, "make_runner", lambda args, **kw: StopRunner())
+    test_dir = pathlib.Path(__file__).parent
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "hound_ism_snp_folds",
+            "--backend",
+            "gcp",
+            "-f",
+            f"{test_dir}/data/sc3.fa.gz",
+            "-t",
+            f"{test_dir}/data/targets_sc3_me.txt",
+            f"{test_dir}/data/params_sc3.json",
+            str(tmp_path / "models"),
+            f"{test_dir}/data/sc3_snps.vcf",
+        ],
+    )
+    with pytest.raises(CapturedJob) as exc:
+        hisf.main()
+    assert "/workspace/models/f13c0/model_best.pth" in str(exc.value)
+    assert "/workspace/models/f13c0/train/model_best.pth" not in str(exc.value)
