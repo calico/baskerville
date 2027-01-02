@@ -94,8 +94,9 @@ def detect_model_folds(
     """
     fold = 0
     while True:
-        ckpt_path = os.path.join(models_dir, f"f{fold}c{cross}", train_subdir, filename)
-        if os.path.isfile(ckpt_path):
+        nested = os.path.join(models_dir, f"f{fold}c{cross}", train_subdir, filename)
+        flat = os.path.join(models_dir, f"f{fold}c{cross}", filename)
+        if os.path.isfile(nested) or (train_subdir == "train" and os.path.isfile(flat)):
             fold += 1
         else:
             break

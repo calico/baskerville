@@ -100,6 +100,16 @@ hound_train -o train_out params.json data_me
 
 Observe progress, including validation metrics in `train_out/log.txt`.
 
+### Data augmentation and wider datasets
+
+Three keys under `train` configure sequence augmentation during training:
+
+- `augment_rc` (bool, default `true`): randomly reverse-complement sequences and swap strand-paired targets.
+- `augment_shift` (int, default `1`): randomly shift sequences by up to this many base pairs.
+- `augment_crop` (bool, default `false`): randomly jitter the crop position across whole pooled bins when the stored dataset is wider than `model.seq_length`.
+
+To train with crop jitter, generate the dataset with `hound_data -l` set wider than `model.seq_length` so the difference is divisible by `2 * pool_width`, and set `"augment_crop": true` under `train`. `SeqDataset` derives the margin automatically from `statistics.json["seq_length"]` and `model.seq_length`, center-cropping during evaluation and quantile-map calibration and sampling random whole-bin crops during training. Existing legacy datasets that carry a nonzero `"pad_bp"` in `statistics.json` migrate in metadata by expanding `sequences.bed` intervals by `+/- pad_bp` and removing `"pad_bp"` from `statistics.json`.
+
 ### Per-track loss weights
 
 Every track contributes equally to the loss by default. Two knobs change that: the targets table's `weight` column, which travels with the data (see [targets docs](targets.md)), and `train.loss_weight`, a list of rules that multiply it for one run.
@@ -186,10 +196,12 @@ hound_eval -o eval_out --rc params.json train_out/model_best.pth data_me
 
 `eval_out/acc.txt` contains the coverage accuracy metrics for each track.
 
-Add `--genes_gtf genes.gtf` to score expression from full-resolution coverage. Select both strands of each pair with the binary `gene` column, or omit it to select RNA, RNA3 and CAGE by `assay`.
+Add `--genes_gtf genes.gtf` to score expression from full-resolution coverage. Select both strands of each pair with the binary `gene` column, or omit it to select RNA, RNA3, CAGE, and JUNCTION by `assay` (or `ASSAY:...` description prefixes).
 
-RNA divides observed exon coverage by observed exon length in bins (`observed_exon_bp / pool_width`). RNA3 and CAGE sum coverage over observed exon bins without extrapolating to unobserved regions. Both rules apply before log₂(x + 1), or log₂(x / c + 1) when `--pseudo_qtl` sets each track's offset `c` from that quantile of positive measured targets. For tracks selected by `gene` without an assay label, the `description` prefix before `:` identifies RNA3 and CAGE. Other tracks use the RNA rule.
+RNA divides observed exon coverage by observed exon length in bins (`observed_exon_bp / pool_width`). RNA3, CAGE, and JUNCTION sum coverage over observed exon bins without extrapolating to unobserved regions. Both rules apply before log₂(x + 1), or log₂(x / c + 1) when `--pseudo_qtl` sets each track's offset `c` from that quantile of positive measured targets. For tracks selected by `gene` without an assay label, the `description` prefix before `:` identifies RNA3, CAGE, and JUNCTION. Other tracks use the RNA rule.
 
 Eligible intervals are written to `genes.bed`. Intervals overlapping another gene on the same strand are excluded. Overlapping windows downweight shared bins by base coverage multiplicity. Use `--span` to replace exons with gene spans for all assays and `--seq_step N` to score every Nth window.
 
 GTF scoring writes `covgene_*` outputs, following the `covgene/` variant scores: per-track `acc_covgene.txt`, per-gene `covgene_metrics.tsv`, and `covgene_*.tsv.gz` matrices. A native gene head writes `gene_*` outputs: `acc_gene.txt`, and with `--save`, `gene_preds.tsv.gz` and `gene_targets.tsv.gz`.
+
+Three options transform predictions and targets alike before the coverage metrics, in this order: `--avg_pool N` mean-pools N adjacent bins in squashed space, `--untransform` undoes target squashing without unscaling, and `--log1p_squashed` takes log2(x + 1) of squashed tracks. Mastiff's original held-out evaluation used `--rc --avg_pool 2 --untransform --log1p_squashed`. Specificity is skipped when any of them is set, and GTF scoring always uses the raw predictions, before any of these options.

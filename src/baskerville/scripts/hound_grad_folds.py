@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 import os
 from baskerville import utils
+from baskerville.helpers import fold_utils
 
 try:
     import slurmrunner
@@ -73,6 +74,12 @@ def main():
         help="Number of folds to evaluate",
     )
     fold_group.add_argument(
+        "--f_list",
+        dest="fold_subset_list",
+        default=None,
+        help="Subset of folds to evaluate (encoded as comma-separated string)",
+    )
+    fold_group.add_argument(
         "--name", default="grad", help="SLURM name prefix [Default: %(default)s]"
     )
     fold_group.add_argument(
@@ -104,12 +111,12 @@ def main():
     global slurmrunner
     slurmrunner = make_runner(args, slurm_module=slurmrunner)
 
-    # count folds
-    if args.num_folds is None:
-        args.num_folds = utils.detect_model_folds(args.models_dir)
-        print(f"Found {args.num_folds} folds")
-        if args.num_folds == 0:
-            raise ValueError(f"No models found in {args.models_dir}")
+    model_folds = fold_utils.select_model_folds(
+        args.models_dir,
+        crosses=args.crosses,
+        num_folds=args.num_folds,
+        fold_subset_list=args.fold_subset_list,
+    )
 
     if args.queue == "standard":
         num_cpu = 16
@@ -128,51 +135,56 @@ def main():
 
     jobs = []
 
-    for ci in range(args.crosses):
-        for fi in range(args.num_folds):
-            it_dir = f"{args.out_dir}/f{fi}c{ci}"
-            os.makedirs(it_dir, exist_ok=True)
-            model_file = f"{args.models_dir}/f{fi}c{ci}/train/model_best.pth"
-            if os.path.isfile(model_file):
-                out_dir = it_dir
-                grad_file = f"{out_dir}/scores.h5"
-                if os.path.isfile(grad_file):
-                    print(f"{grad_file} already exists, skipping.")
-                    continue
+    for fold_cross, rel_model in model_folds:
+        model_file = f"{args.models_dir}/{rel_model}"
+        if not os.path.isfile(model_file):
+            if args.fold_subset_list is not None:
+                raise FileNotFoundError(
+                    f"Requested fold {fold_cross} has no model_best.pth under "
+                    f"{args.models_dir} (expected at f*c*/train/ or f*c*/)."
+                )
+            continue
+        it_dir = f"{args.out_dir}/{fold_cross}"
+        os.makedirs(it_dir, exist_ok=True)
+        out_dir = it_dir
+        grad_file = f"{out_dir}/scores.h5"
+        if os.path.isfile(grad_file):
+            print(f"{grad_file} already exists, skipping.")
+            continue
 
-                cmd_job = f"{cmd_base} time "
+        cmd_job = f"{cmd_base} time "
 
-                cmd_job += " hound_grad"
-                if args.bigwig:
-                    cmd_job += " --bigwig"
-                cmd_job += f" -f {args.genome_fasta}"
-                cmd_job += f" --head {args.head}"
-                if args.log_transform:
-                    cmd_job += " --log"
-                cmd_job += f" -o {out_dir}"
-                if args.rc:
-                    cmd_job += " --rc"
-                cmd_job += f" -t {args.targets_file}"
-                cmd_job += f" {args.params_file}"
-                cmd_job += f" {model_file}"
-                cmd_job += f" {args.gene_gtf}"
+        cmd_job += " hound_grad"
+        if args.bigwig:
+            cmd_job += " --bigwig"
+        cmd_job += f" -f {args.genome_fasta}"
+        cmd_job += f" --head {args.head}"
+        if args.log_transform:
+            cmd_job += " --log"
+        cmd_job += f" -o {out_dir}"
+        if args.rc:
+            cmd_job += " --rc"
+        cmd_job += f" -t {args.targets_file}"
+        cmd_job += f" {args.params_file}"
+        cmd_job += f" {model_file}"
+        cmd_job += f" {args.gene_gtf}"
 
-                if slurmrunner is None:
-                    jobs.append(cmd_job)
-                else:
-                    name = f"{args.name}-grad-f{fi}c{ci}"
-                    job = slurmrunner.Job(
-                        cmd_job,
-                        name=name,
-                        out_file=f"{out_dir}/grad.out",
-                        err_file=f"{out_dir}/grad.err",
-                        queue=args.queue,
-                        cpu=num_cpu,
-                        gpu=num_gpu,
-                        mem=30000,
-                        time=f"{time_base}:00:00",
-                    )
-                    jobs.append(job)
+        if slurmrunner is None:
+            jobs.append(cmd_job)
+        else:
+            name = f"{args.name}-grad-{fold_cross}"
+            job = slurmrunner.Job(
+                cmd_job,
+                name=name,
+                out_file=f"{out_dir}/grad.out",
+                err_file=f"{out_dir}/grad.err",
+                queue=args.queue,
+                cpu=num_cpu,
+                gpu=num_gpu,
+                mem=30000,
+                time=f"{time_base}:00:00",
+            )
+            jobs.append(job)
 
     # Execute jobs
     if slurmrunner is None:

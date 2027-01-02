@@ -974,9 +974,16 @@ def compute_scores_cov(
 
     # precompute windowed slices for local targets
     if local_mask is not None and local_mask.any():
+        if window_bins <= 0:
+            raise ValueError(f"window_bins ({window_bins}) must be positive.")
         lm = torch.tensor(local_mask, device=ref_preds.device)
         ws = max(0, snp_seq_bin - window_bins // 2)
-        we = min(seq_len, snp_seq_bin + window_bins // 2)
+        we = min(seq_len, snp_seq_bin + (window_bins + 1) // 2)
+        if ws >= we:
+            raise ValueError(
+                f"Empty local window [{ws}, {we}) for snp_seq_bin={snp_seq_bin}, "
+                f"window_bins={window_bins}, seq_len={seq_len}."
+            )
         ref_win = ref_preds[:, lm, ws:we]
         alt_win = alt_preds[:, lm, ws:we]
     else:
@@ -1081,6 +1088,21 @@ def compute_scores_cov(
             )
         strand_clip_save("logD2", score_d2, d2=True)
         del altref_log_diff, score_d2
+
+    # max log difference, un-normalized (junction sQTL statistic).
+    # With strand pairs the two strands' values are summed, as for nDinf.
+    if "logDinf" in bare_stats:
+        altref_log_diff = torch.log2(alt_preds + 1) - torch.log2(ref_preds + 1)
+        score = torch.linalg.vector_norm(altref_log_diff, ord=float("inf"), dim=2).mean(
+            dim=0
+        )
+        if lm is not None:
+            win_log_diff = torch.log2(alt_win + 1) - torch.log2(ref_win + 1)
+            score[lm] = torch.linalg.vector_norm(
+                win_log_diff, ord=float("inf"), dim=2
+            ).mean(dim=0)
+        strand_clip_save("logDinf", score)
+        del altref_log_diff, score
 
     # normalized distribution scores (for splicing QTL detection)
     nD_stats = {"nD1", "nD2", "nDinf", "JSD", "lnD1", "lnD2", "lnDinf", "lJSD"}
@@ -1528,7 +1550,13 @@ def predict_variant(
         ref_cov, alt_cov, ref_gene, alt_gene = alt_cov, ref_cov, alt_gene, ref_gene
     rp_gene = torch.stack(ref_gene) if ref_gene else None
     ap_gene = torch.stack(alt_gene) if alt_gene else None
-    return torch.stack(ref_cov), torch.stack(alt_cov), rp_gene, ap_gene, score_gom
+    return stack_shifts(ref_cov), stack_shifts(alt_cov), rp_gene, ap_gene, score_gom
+
+
+def stack_shifts(preds):
+    """Stack per-shift predictions into SxTxL. One shift is returned as a view, not a copy: a
+    full-size head's coverage is gigabytes, and scoring only reads it."""
+    return preds[0].unsqueeze(0) if len(preds) == 1 else torch.stack(preds)
 
 
 def _allele_intervals(gene, span=False, indel_size=0, var_pos=0):
