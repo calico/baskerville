@@ -66,6 +66,7 @@ def _seq_length(params_json: Path) -> int:
 def run_generate(args):
     family = args.family
     root = Path(args.models_root)
+    legacy = family in V.LEGACY_FAMILIES
 
     # plan all forwards up front so the progress bar has a total
     plan = []  # (species, fold|None)  fold None == synthetic
@@ -100,7 +101,7 @@ def run_generate(args):
                 V.make_meta(family, species, None, "synthetic", out),
             )
         else:
-            out = V.run_forward(pinned, src_weights[species][fold], species)
+            out = V.run_forward(pinned, src_weights[species][fold], species, legacy)
             V.save_fingerprint(
                 V.real_ref_path(family, species, fold),
                 V.fingerprint(out),
@@ -137,6 +138,7 @@ def run_verify(args):
                     V.params_path(family, species),
                     V.convention_weights(family, species, fold),
                     species,
+                    family in V.LEGACY_FAMILIES,
                 )
                 ref = V.load_fingerprint(V.real_ref_path(family, species, fold))
             else:

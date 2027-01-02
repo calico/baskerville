@@ -1,3 +1,4 @@
+import contextlib
 import os
 from pathlib import Path
 import sys
@@ -49,6 +50,38 @@ def configure_float32_precision(strict_ieee: bool = True) -> None:
     if cache_dir.name in ("ieee", "tf32"):
         cache_dir = cache_dir.parent
     os.environ["TRITON_CACHE_DIR"] = str(cache_dir / precision)
+
+
+@contextlib.contextmanager
+def float32_precision(strict_ieee: bool = True):
+    """Temporarily apply ``configure_float32_precision`` and restore on exit."""
+    cudnn_allow = torch.backends.cudnn.allow_tf32
+    cudnn_fp32 = {
+        attr: getattr(torch.backends.cudnn, attr).fp32_precision
+        for attr in ("conv", "rnn")
+        if hasattr(getattr(torch.backends.cudnn, attr, None), "fp32_precision")
+    }
+    matmul_allow = torch.backends.cuda.matmul.allow_tf32
+    matmul_fp32 = getattr(torch.backends.cuda.matmul, "fp32_precision", None)
+    matmul_prec = torch.get_float32_matmul_precision()
+    env_keys = ("TRITON_F32_DEFAULT", "TRITON_CACHE_DIR")
+    prev_env = {k: os.environ.get(k) for k in env_keys}
+    try:
+        configure_float32_precision(strict_ieee=strict_ieee)
+        yield
+    finally:
+        torch.backends.cudnn.allow_tf32 = cudnn_allow
+        for attr, val in cudnn_fp32.items():
+            getattr(torch.backends.cudnn, attr).fp32_precision = val
+        torch.backends.cuda.matmul.allow_tf32 = matmul_allow
+        if matmul_fp32 is not None:
+            torch.backends.cuda.matmul.fp32_precision = matmul_fp32
+        torch.set_float32_matmul_precision(matmul_prec)
+        for k, val in prev_env.items():
+            if val is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = val
 
 
 def warn_if_hydra3_float32(model: torch.nn.Module, mix_dtype: torch.dtype) -> bool:

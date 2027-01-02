@@ -8,6 +8,7 @@ import torch
 from baskerville.hardware import (
     check_mixed_precision,
     configure_float32_precision,
+    float32_precision,
     warn_if_hydra3_float32,
 )
 from baskerville.layers import Hydra3
@@ -135,6 +136,43 @@ def test_configure_float32_precision_legacy_pytorch_fallback(monkeypatch, tmp_pa
     assert recorded_matmul_prec == ["highest"]
     assert os.environ["TRITON_F32_DEFAULT"] == "ieee"
     assert Path(os.environ["TRITON_CACHE_DIR"]) == tmp_path / "ieee"
+
+
+def test_float32_precision_context_manager_restores_state(
+    monkeypatch, tmp_path, restore_tf32_flags
+):
+    """Context manager applies strict IEEE settings and restores flags/env on exit and error."""
+    base_cache = tmp_path / "triton"
+    monkeypatch.setenv("TRITON_CACHE_DIR", str(base_cache))
+    monkeypatch.delenv("TRITON_F32_DEFAULT", raising=False)
+    configure_float32_precision(strict_ieee=False)
+    monkeypatch.setenv("TRITON_CACHE_DIR", str(base_cache))
+    monkeypatch.delenv("TRITON_F32_DEFAULT", raising=False)
+
+    with float32_precision(strict_ieee=True):
+        assert torch.backends.cudnn.allow_tf32 is False
+        assert torch.backends.cuda.matmul.allow_tf32 is False
+        assert torch.get_float32_matmul_precision() == "highest"
+        assert os.environ["TRITON_F32_DEFAULT"] == "ieee"
+        assert Path(os.environ["TRITON_CACHE_DIR"]) == base_cache / "ieee"
+
+    assert torch.backends.cudnn.allow_tf32 is True
+    assert torch.backends.cuda.matmul.allow_tf32 is True
+    assert torch.get_float32_matmul_precision() == "high"
+    assert "TRITON_F32_DEFAULT" not in os.environ
+    assert Path(os.environ["TRITON_CACHE_DIR"]) == base_cache
+
+    monkeypatch.setenv("TRITON_F32_DEFAULT", "tf32")
+    with pytest.raises(RuntimeError, match="boom"):
+        with float32_precision(strict_ieee=True):
+            assert os.environ["TRITON_F32_DEFAULT"] == "ieee"
+            raise RuntimeError("boom")
+
+    assert torch.backends.cudnn.allow_tf32 is True
+    assert torch.backends.cuda.matmul.allow_tf32 is True
+    assert torch.get_float32_matmul_precision() == "high"
+    assert os.environ["TRITON_F32_DEFAULT"] == "tf32"
+    assert Path(os.environ["TRITON_CACHE_DIR"]) == base_cache
 
 
 class _DummyHydra3(Hydra3):

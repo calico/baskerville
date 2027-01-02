@@ -64,6 +64,10 @@ RMSE_THRESHOLD = 1e-3
 FAMILIES = ("borzoi", "borzoi_prime", "cerberus")
 SPECIES = ("human", "mouse")
 
+# Families whose published checkpoints store coverage heads under the old
+# "heads.<i>" keys rather than "heads_cov.<i>".
+LEGACY_FAMILIES: frozenset[str] = frozenset()
+
 # src/baskerville/verification.py -> repo root
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -203,49 +207,77 @@ def needs_cuda(params_json) -> bool:
 
 
 def head_index(params_json, species: str) -> int:
+    """Head position for a species: "head_<species>", or the one head named
+    "head_<i>_<species>" in multi-species models such as Mastiff."""
     with open(params_json) as f:
         heads = natsorted(k for k in json.load(f)["model"] if k.startswith("head"))
-    return heads.index(f"head_{species}")
+    if f"head_{species}" in heads:
+        return heads.index(f"head_{species}")
+    pat = re.compile(rf"head_\d+_{re.escape(species)}")
+    matches = [i for i, h in enumerate(heads) if pat.fullmatch(h)]
+    if len(matches) != 1:
+        raise ValueError(f"expected exactly one {species} head in {heads}")
+    return matches[0]
 
 
-def run_forward(params_json, weights_path, species: str) -> np.ndarray:
+def run_forward(
+    params_json, weights_path, species: str, allow_legacy: bool = False
+) -> np.ndarray:
     """Run a deterministic fp32 forward, returning the (C, T) coverage array.
 
     weights_path is None -> Layer A (synthetic weights); otherwise Layer B.
+    allow_legacy renames legacy "heads." keys before the strict load.
     """
-    from baskerville.seqnn import SeqNN
+    from baskerville import hardware
+    from baskerville.seqnn import SeqNN, remap_legacy_heads
 
     with open(params_json) as f:
         params = json.load(f)
     device = "cuda" if needs_cuda(params_json) else "cpu"
-    if device == "cuda":
-        torch.backends.cudnn.allow_tf32 = False
-    # SeqNN.__init__ prints the full module; keep CLI/test output clean.
-    with contextlib.redirect_stdout(io.StringIO()):
-        snn = SeqNN(params["model"])
-    snn.set_device(device)
-    if weights_path is not None:
-        sd = torch.load(weights_path, map_location="cpu", weights_only=True)
-        # Deliberately not routed through SeqNN.restore: that drops
-        # weights_only=True, loads onto self.device, and remaps legacy
-        # heads. keys -- key remapping could mask genuine architecture
-        # drift and defeat this guard, which requires an exact strict
-        # match against the pinned architecture. Only the safe
-        # torch.compile _orig_mod. prefix strip is applied, so an
-        # end-user's compiled checkpoint still verifies.
-        if any("_orig_mod." in k for k in sd):
-            sd = {k.replace("_orig_mod.", ""): v for k, v in sd.items()}
-        snn.model.load_state_dict(sd, strict=True)
-    else:
-        fill_synthetic_weights(snn.model)
-    snn.model.eval()
-    snn.model.to(device)
+    # Triton reads precision/cache settings when kernels are compiled, so GPU
+    # verification should run in a fresh process.
+    precision_ctx = (
+        hardware.float32_precision(strict_ieee=True)
+        if device == "cuda"
+        else contextlib.nullcontext()
+    )
+    with precision_ctx:
+        # Strip pretrained_model so stale training paths don't block verification.
+        model_params = {
+            k: v for k, v in params["model"].items() if k != "pretrained_model"
+        }
+        # SeqNN.__init__ prints the full module; keep CLI/test output clean.
+        with contextlib.redirect_stdout(io.StringIO()):
+            snn = SeqNN(model_params)
+        snn.set_device(device)
+        if weights_path is not None:
+            sd = torch.load(weights_path, map_location="cpu", weights_only=True)
+            # Deliberately not routed through SeqNN.restore: that drops
+            # weights_only=True, loads onto self.device, and remaps legacy
+            # heads. keys -- key remapping could mask genuine architecture
+            # drift and defeat this guard, which requires an exact strict
+            # match against the pinned architecture. Only the safe
+            # torch.compile _orig_mod. prefix strip is applied, so an
+            # end-user's compiled checkpoint still verifies. Legacy head renaming
+            # is opt-in and keeps the load strict.
+            if any("_orig_mod." in k for k in sd):
+                sd = {k.replace("_orig_mod.", ""): v for k, v in sd.items()}
+            if allow_legacy:
+                sd = remap_legacy_heads(sd)
+            snn.model.load_state_dict(sd, strict=True)
+        else:
+            fill_synthetic_weights(snn.model)
+        snn.model.eval()
+        snn.model.to(device)
 
-    oh = synthetic_one_hot(snn.seq_length)
-    x = torch.from_numpy(oh)[None].to(device)  # (1, 4, L)
-    with torch.no_grad():
-        out = snn.model(x, head_index(params_json, species))
-    return out.coverage[0].float().cpu().numpy()  # (C, T)
+        model_di = getattr(snn, "model_di", None)
+        if model_di is None:
+            model_di = params.get("train", {}).get("model_di")
+        oh = synthetic_one_hot(snn.seq_length)
+        x = torch.from_numpy(oh)[None].to(device)  # (1, 4, L)
+        with torch.no_grad():
+            out = snn.model(x, head_index(params_json, species), di=model_di)
+        return out.coverage[0].float().cpu().numpy()  # (C, T)
 
 
 def _sample_indices(n_total: int, seed: int = SAMPLE_SEED, n: int = N_SAMPLES):
@@ -367,7 +399,8 @@ def verify(family: str, species: str, r_threshold: float = R_THRESHOLD):
     folds = discover_real_folds(family, species)
     if folds:
         fold = folds[0]
-        out = run_forward(pp, convention_weights(family, species, fold), species)
+        weights = convention_weights(family, species, fold)
+        out = run_forward(pp, weights, species, family in LEGACY_FAMILIES)
         ref = load_fingerprint(real_ref_path(family, species, fold))
     else:
         fold = None
