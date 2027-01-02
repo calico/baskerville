@@ -130,8 +130,19 @@ def plot_logo_pair(
             f"expected matching (length, 4) arrays, got {a.shape} and {b.shape}"
         )
 
-    lo = float(min(a.min(), b.min()))
-    hi = float(max(a.max(), b.max()))
+    # Logomaker stacks positive and negative letters separately at each position.
+    lo = float(
+        min(
+            np.minimum(a, 0.0).sum(axis=1).min(),
+            np.minimum(b, 0.0).sum(axis=1).min(),
+        )
+    )
+    hi = float(
+        max(
+            np.maximum(a, 0.0).sum(axis=1).max(),
+            np.maximum(b, 0.0).sum(axis=1).max(),
+        )
+    )
     pad = 0.05 * max(abs(lo), abs(hi), 1e-6)
     ylim = (lo - pad, hi + pad)
 
