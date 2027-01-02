@@ -103,6 +103,69 @@ def plot_ism_logo(
     return fig, (ax_logo, ax_heat)
 
 
+def plot_logo_pair(
+    scores_a: np.ndarray,
+    scores_b: np.ndarray,
+    *,
+    labels: tuple[str, str] = ("Ref", "Alt"),
+    variant_offset: int | None = None,
+    title: str | None = None,
+    figsize: tuple[float, float] = (12.0, 2.4),
+) -> tuple[plt.Figure, tuple[plt.Axes, plt.Axes]]:
+    """Render two stacked sequence logos with a shared y-scale.
+
+    Args:
+        scores_a, scores_b: arrays of shape (length, 4) for ACGT.
+        labels: y-axis labels for the top and bottom panels.
+        variant_offset: optional 0-based position marked with a vertical line.
+        title: optional figure suptitle.
+        figsize: matplotlib figure size.
+    """
+    import logomaker
+
+    a = np.asarray(scores_a, dtype=float)
+    b = np.asarray(scores_b, dtype=float)
+    if a.ndim != 2 or a.shape[1] != 4 or b.shape != a.shape:
+        raise ValueError(
+            f"expected matching (length, 4) arrays, got {a.shape} and {b.shape}"
+        )
+
+    # Logomaker stacks positive and negative letters separately at each position.
+    lo = float(
+        min(
+            np.minimum(a, 0.0).sum(axis=1).min(),
+            np.minimum(b, 0.0).sum(axis=1).min(),
+        )
+    )
+    hi = float(
+        max(
+            np.maximum(a, 0.0).sum(axis=1).max(),
+            np.maximum(b, 0.0).sum(axis=1).max(),
+        )
+    )
+    pad = 0.05 * max(abs(lo), abs(hi), 1e-6)
+    ylim = (lo - pad, hi + pad)
+
+    fig, (ax_a, ax_b) = plt.subplots(2, 1, figsize=figsize, sharex=True)
+    for ax, arr, label in ((ax_a, a, labels[0]), (ax_b, b, labels[1])):
+        logomaker.Logo(pd.DataFrame(arr, columns=list("ACGT")), ax=ax)
+        ax.set_ylim(*ylim)
+        ax.axhline(0.0, color="k", linewidth=0.8)
+        ax.set_ylabel(label, fontsize=9)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        if variant_offset is not None:
+            ax.axvline(
+                variant_offset, color="k", linestyle="--", linewidth=0.8, alpha=0.7
+            )
+    ax_a.tick_params(labelbottom=False)
+    ax_b.set_xlabel("position")
+    if title:
+        fig.suptitle(title, fontsize=10)
+    fig.tight_layout()
+    return fig, (ax_a, ax_b)
+
+
 def ism_track_switcher(
     targets_df: pd.DataFrame,
     ref_seq: np.ndarray,
