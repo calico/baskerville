@@ -77,9 +77,9 @@ The model weights can be obtained by using the download script (requires only `c
 ```
 
 For best accuracy, average predictions across the 6 folds and across forward
-and reverse-complement inputs (`--rc` in the scoring scripts, or in Python set
-both `model.strand_pair = dataset.strand_pair_indices(targets_df)` and
-`model.ensemble_rc = True` so stranded tracks are swapped when reversing).
+and reverse-complement inputs (`--rc` in the scoring scripts; see
+[docs/targets.md](../../docs/targets.md) and the [notebooks](../../notebooks)
+for stranded reverse-complement pairing in Python).
 
 ## Verify your download
 
