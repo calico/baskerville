@@ -34,8 +34,19 @@ esac
 if [ "$FOLD" = "all" ]; then
   FOLDS="0 1 2 3 13 14"
 else
-  FOLDS="$FOLD"
+  FOLDS="$(printf '%s' "$FOLD" | tr ',' ' ')"
 fi
+
+download_file() {
+  url="$1"
+  dest="$2"
+  tmp="${dest}.tmp.$$"
+  trap 'rm -f "$tmp"' EXIT INT TERM
+  echo ">> $url"
+  curl -fL --retry 3 -o "$tmp" "$url"
+  mv -f "$tmp" "$dest"
+  trap - EXIT INT TERM
+}
 
 download_variant() {
   subdir="$1"
@@ -46,10 +57,9 @@ download_variant() {
   for f in $FOLDS; do
     outdir="$modeldir/f${f}c0"
     mkdir -p "$outdir"
-    echo ">> $base/f${f}c0/model_best.pth"
-    curl -fL --retry 3 -o "$outdir/model_best.pth" "$base/f${f}c0/model_best.pth"
+    download_file "$base/f${f}c0/model_best.pth" "$outdir/model_best.pth"
   done
-  curl -fL --retry 3 -o "$modeldir/LICENSE" "$base/LICENSE"
+  download_file "$base/LICENSE" "$modeldir/LICENSE"
   echo "done -> $modeldir/"
 }
 
