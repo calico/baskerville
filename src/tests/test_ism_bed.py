@@ -605,3 +605,75 @@ class TestIsmBedIntegration:
                 except Exception as e:
                     # Print for debugging but don't fail the test
                     print(f"Integration test encountered: {e}")
+
+
+@pytest.mark.parametrize(
+    "extra_flags,expected",
+    [
+        ([], [True]),
+        (["--allow_tf32"], [False]),
+        (["-m", "bfloat16"], []),
+    ],
+)
+def test_ism_bed_cli_configures_float32_precision(
+    static_model_dir, monkeypatch, tmp_path, extra_flags, expected
+):
+    """hound_ism_bed configures strict IEEE under float32 unless --allow_tf32 is passed."""
+    test_dir = str(pathlib.Path(__file__).parent)
+    bed_file = tmp_path / "regions.bed"
+    bed_file.write_text("chrI\t990\t1010\tregion1\t0\t+\n")
+    calls = []
+    monkeypatch.setattr(
+        hound_ism_bed,
+        "configure_float32_precision",
+        lambda *, strict_ieee: calls.append(strict_ieee),
+    )
+    hound_ism_bed.main(
+        [
+            "-f",
+            f"{test_dir}/data/sc3.fa.gz",
+            "-t",
+            f"{test_dir}/data/targets_sc3_me.txt",
+            "-o",
+            str(tmp_path / "out"),
+            "-l",
+            "2",
+            "--stats",
+            "logSUM",
+            *extra_flags,
+            f"{test_dir}/data/params_sc3.json",
+            f"{static_model_dir}/sc3_model.pth",
+            str(bed_file),
+        ]
+    )
+    assert calls == expected
+
+
+def test_ism_bed_folds_passes_allow_tf32():
+    import argparse
+    from baskerville.scripts.hound_ism_bed_folds import build_ism_bed_cmd
+
+    args = argparse.Namespace(
+        mut_down=0,
+        genome_fasta="g.fa",
+        genes_gtf=None,
+        head=0,
+        mut_len=128,
+        mix_dtype="float32",
+        allow_tf32=True,
+        compile=False,
+        rc=False,
+        shifts="0",
+        snp_stats="logSUM",
+        targets_file="t.txt",
+        targets_gene_file=None,
+        mut_up=0,
+        params_file="p.json",
+        bed_file="b.bed",
+    )
+    assert "--allow_tf32" in build_ism_bed_cmd(args, "m.pth", "out").split()
+    args.allow_tf32 = False
+    assert "--allow_tf32" not in build_ism_bed_cmd(args, "m.pth", "out").split()
+    args.allow_tf32 = True
+    args.mix_dtype = "bfloat16"
+    assert "--allow_tf32" not in build_ism_bed_cmd(args, "m.pth", "out").split()

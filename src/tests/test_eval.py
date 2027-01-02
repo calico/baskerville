@@ -712,7 +712,7 @@ class TestSeqNNEval:
             bins = untransform(bins[None], tracks.iloc[[track]])[0].astype(float)
             w = np.r_[weights(0, first), weights(2, second)]
             mean = np.average(bins, weights=w)
-            expected = np.log2(mean * length / width + 1)
+            expected = np.log2((bins @ w) / (length / width) + 1)
             assert targets.loc[gene, "RNA+"] == pytest.approx(expected, abs=5e-4)
             var = np.average((bins - mean) ** 2, weights=w)
             assert variance.loc[gene, "RNA+"] == pytest.approx(var, abs=5e-4)

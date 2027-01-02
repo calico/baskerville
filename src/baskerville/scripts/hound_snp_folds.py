@@ -120,6 +120,12 @@ def main():
         help="Mixed precision dtype",
     )
     snp_group.add_argument(
+        "--allow_tf32",
+        default=False,
+        action="store_true",
+        help="Allow TF32 for float32 ops (cuDNN, cuBLAS, Triton) instead of strict IEEE float32",
+    )
+    snp_group.add_argument(
         "--compile",
         default=False,
         action="store_true",
@@ -677,6 +683,11 @@ def build_snp_cmd(args, model_file, start_i, end_i, out_dir=None, fold_cross=Non
 
     if hasattr(args, "mix_dtype") and args.mix_dtype != "float32":
         cmd_parts.extend(["-m", args.mix_dtype])
+
+    if getattr(args, "mix_dtype", "float32") == "float32" and getattr(
+        args, "allow_tf32", False
+    ):
+        cmd_parts.append("--allow_tf32")
 
     if hasattr(args, "compile") and args.compile:
         cmd_parts.append("--compile")
